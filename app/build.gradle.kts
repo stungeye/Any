@@ -42,6 +42,13 @@ android {
       excludes += "/META-INF/{AL2.0,LGPL2.1}"
     }
   }
+
+  lint {
+    warningsAsErrors = true
+    // These warn when a newer AGP, library, or SDK comes out, which would fail an unchanged build.
+    // They stay in the report. Versions are bumped on purpose, as [build] work.
+    informational += setOf("AndroidGradlePluginVersion", "GradleDependency", "OldTargetApi")
+  }
 }
 
 kotlin {

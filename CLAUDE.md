@@ -39,7 +39,7 @@ Tidy only when it pays: when it makes known work easier, removes dead weight, or
 
 ### Verifying and reporting
 
-Before calling work done, run the focused tests, then `testDebugUnitTest` and `lintDebug` (commands in `docs/build-and-release.md`). Report what ran, what passed, and what could not be checked.
+Before calling work done, run the focused tests, then the standard check in `docs/build-and-release.md`. Report what ran, what passed, and what could not be checked.
 
 ## Commits
 

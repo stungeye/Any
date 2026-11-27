@@ -23,7 +23,7 @@ Log new bugs or debt you find in `docs/issues-and-fixes.md`. Do not fix them unl
 
 ## 3. Verify
 
-- Run the focused tests, then `testDebugUnitTest` and `lintDebug`.
+- Run the focused tests, then the standard check in `docs/build-and-release.md`.
 - Run `connectedDebugAndroidTest` when screens or navigation changed and a device is available. If none is, say so.
 - Check the result against every task and acceptance check.
 - Sanity-check nearby flows that are easy to break.

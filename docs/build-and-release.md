@@ -4,18 +4,18 @@ Commands, toolchain, devices, gotchas, signing, and release steps. Builds run on
 
 ## Commands (Windows PowerShell)
 
-From the repo root, name one or more tasks:
+From the repo root, name one or more tasks. No `JAVA_HOME` setup is needed (see Toolchain).
+
+The standard check, run before calling any work done. It needs no device:
 
 ```powershell
-.\gradlew.bat --console=plain testDebugUnitTest lintDebug
+.\gradlew.bat --console=plain testDebugUnitTest lintDebug compileDebugAndroidTestKotlin
 ```
-
-No `JAVA_HOME` setup is needed (see Toolchain).
 
 | Task                            | What it does                                     |
 | ------------------------------- | ------------------------------------------------ |
 | `testDebugUnitTest`             | JVM unit tests                                   |
-| `lintDebug`                     | Android lint. Should report 0 issues             |
+| `lintDebug`                     | Android lint. Fails on any warning               |
 | `assembleDebug`                 | Debug APK                                        |
 | `compileDebugAndroidTestKotlin` | Compiles UI tests without a device               |
 | `connectedDebugAndroidTest`     | UI tests. Needs a device or emulator             |
@@ -37,6 +37,14 @@ No `JAVA_HOME` setup is needed (see Toolchain).
 - Dependencies were all on the latest stable versions on 2026-11-27. All versions live in `gradle/libs.versions.toml`.
 
 ## Gotchas
+
+### Lint gate
+
+`app/build.gradle.kts` sets `warningsAsErrors = true`, so `lintDebug` fails on any warning. Three checks are kept as informational: `AndroidGradlePluginVersion`, `GradleDependency`, and `OldTargetApi`. They warn when a newer version comes out, which would fail a build that nothing changed. They still appear in the report (`app/build/reports/lint-results-debug.txt`). Read it when upgrading.
+
+### Gradle daemon crash
+
+The daemon once crashed during `lintAnalyzeDebug` with `EXCEPTION_ACCESS_VIOLATION` in a JIT compiler thread. It was a JVM bug, not a build error. Rerunning worked. Delete the `hs_err_pid*.log` and `replay_pid*.log` files it leaves in the repo root.
 
 ### Gradle wrapper checksum
 
