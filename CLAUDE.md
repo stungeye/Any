@@ -1,0 +1,68 @@
+# Any: Agent Context
+
+Write docs, commit messages, and user-facing text in plain language: short sentences, concrete words, no filler. Dates are `YYYY-MM-DD`.
+
+## Active work
+
+If `docs/PLAN.md` exists, it is the active work and the working notes for it. Read its Handoff section first, then follow `docs/feature-forge.md`. If it does not exist, there is no active work: plan new work with `docs/mind-meld.md`, or fix one logged issue with a mend brief from the same doc.
+
+There is no NOTES.md in this project. Decisions in progress go in `docs/PLAN.md`. Lasting decisions go in the doc that owns the topic (see the doc map).
+
+## How we write code
+
+The goal is code that is simple, modular, testable, and easy for a person or an agent to understand and change.
+
+- **Simple.** Build the smallest design that meets the goal. No speculative abstractions, layers, or options. Explicit beats clever.
+- **Modular.** Each function, composable, and class has one job. Code that changes together lives together (package by feature).
+- **Testable.** Logic lives in plain Kotlin and ViewModels, not in composables. Dependencies come in through the constructor as interfaces, so tests pass fakes. Composables take state and lambdas.
+- **Understandable.** Names say what things are for. Comments explain only a non-obvious why. Follow the conventions in `docs/technical-details.md`.
+- **In scope.** Change only what the task needs. Log anything else you notice in `docs/issues-and-fixes.md` instead of fixing it in passing.
+
+### Red/green TDD
+
+Every behaviour change starts with a failing test.
+
+1. Write the narrowest test for the next small behaviour.
+2. Run it and confirm it fails for the expected reason.
+3. Make the smallest change that passes it.
+4. Re-run the relevant tests. Tidy only once green.
+
+Use the lightest test that gives confidence:
+
+- JVM unit tests (`app/src/test/`) for logic, mapping, and ViewModels (fakes, `runTest`, a main-dispatcher rule).
+- Compose UI tests (`app/src/androidTest/`) for screen behaviour and navigation. These need a device.
+- A manual device check only where automation is not practical. Say so, and say what you checked instead.
+
+### Tidying
+
+Tidy only when it pays: when it makes known work easier, removes dead weight, or stops a bad pattern spreading. Never tidy for taste. The change-cost check in `docs/tidying-code.md` decides whether code needs a tidy before a change ("make the change easy, then make the easy change"). Structure changes and behaviour changes never share a commit.
+
+### Verifying and reporting
+
+Before calling work done, run the focused tests, then `testDebugUnitTest` and `lintDebug` (commands in `docs/build-and-release.md`). Report what ran, what passed, and what could not be checked.
+
+## Commits
+
+Commit only after the human's OK. Code, tests, docs, and plan changes for one step go in one commit. Start the message with a prefix:
+
+- `[feature]` new behaviour, for example `[feature] Phase 2: Item list screen`
+- `[fix]` an issue repair, for example `[fix] Issue 4: Crash on empty list`
+- `[tidy]` structure only
+- `[build]` dependencies, toolchain, Gradle
+- `[docs]` docs or plans only
+- `[release]` version bump and release prep
+
+## Doc map
+
+Read a doc when the task needs it. When a change alters something a doc describes, update that doc in the same commit.
+
+- `README.md`: what the app is, its screens and stack, and where the code lives. For people new to the project.
+- `docs/technical-details.md`: hard constraints, product rules, architecture, and Kotlin/Android conventions. Read before changing app behaviour.
+- `docs/build-and-release.md`: commands (PowerShell), toolchain, devices, gotchas, signing, release, and the smoke test. Read before building, testing, upgrading, or releasing.
+- `docs/PLAN.md`: the active plan. Only exists while work is in progress.
+- `docs/issues-and-fixes.md`: open issues. Read when fixing or logging one.
+- `docs/no-fix-issues.md`: issues decided as not worth fixing. Read when work touches that behaviour.
+- `docs/mind-meld.md`: how the human and agent agree on what to build: a plan or a mend brief.
+- `docs/feature-forge.md`: how to build it: phases, end-of-phase steps, closing issues, archiving.
+- `docs/tidying-code.md`: structure-only changes, tailored to Kotlin and Compose.
+- `docs/archive/plans/` and `docs/archive/issues/`: finished plans and fixed issues. Read only for the history of a decision.
