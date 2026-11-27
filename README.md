@@ -33,7 +33,7 @@ Kotlin source root: `app/src/main/kotlin/com/stungeye/any/`.
 
 ## How work happens
 
-Work is planned before it is built. The human and the agent first agree on what to build (`docs/mind-meld.md`). That becomes either a phased plan in `docs/PLAN.md` or a short brief for a single fix. Then it is built one phase at a time with red/green TDD (`docs/feature-forge.md`), with a review and a commit at the end of each phase. Known problems are logged in `docs/issues-and-fixes.md`; ones not worth fixing go to `docs/no-fix-issues.md`. Finished plans and fixed issues move to `docs/archive/`.
+Work is planned before it is built. The human and the agent first agree on what to build (`docs/mind-meld.md`). That becomes either a phased plan in `docs/PLAN.md` or a short brief for a single fix. Then it is built one phase at a time with red/green TDD (`docs/feature-forge.md`), with a local commit for each green step and a review at the end of each phase. Known problems are logged in `docs/issues-and-fixes.md`; ones not worth fixing go to `docs/no-fix-issues.md`. Finished plans and fixed issues move to `docs/archive/`.
 
 ## Build and test
 

@@ -32,15 +32,46 @@ There is no dependency injection framework. The ViewModel factory lambda in `Mai
 
 ## Conventions
 
-These are the target shape for new code. `docs/tidying-code.md` moves old code toward them.
+These are the target shape for all new code, and the one place they are written down. `docs/tidying-code.md` has the moves that bring old code toward them.
 
-- **Packages by feature:** `ui/<feature>/` holds a feature's route, screen, ViewModel, and UI state. `data/<area>/` holds repositories and models.
-- **Route and screen:** `XRoute` gets the ViewModel, collects state with `collectAsStateWithLifecycle()`, and passes it down. `XScreen` is stateless: it takes the `UiState`, event lambdas, and `modifier`. (The template uses two `MainScreen` overloads instead.)
-- **State:** one immutable `UiState` per screen, exposed as `StateFlow`. Use a sealed interface when the screen has distinct states (loading, error, content).
+### Structure
+
+- **Packages by feature:** `ui/<feature>/` holds a feature's route, screen, ViewModel, and UI state. `data/<area>/` holds repositories and models. Not packages by type.
+- **Dependencies:** passed into constructors as interfaces, so tests use fakes. Pass in a `CoroutineDispatcher` where code switches dispatchers. If several screens come to share dependencies, wire them in one place rather than in each screen.
+- **Libraries:** every dependency goes through `gradle/libs.versions.toml`. Remove ones nothing uses.
+
+### Compose
+
+- **Route and screen:** `XRoute` gets the ViewModel, collects state with `collectAsStateWithLifecycle()`, and passes it down. `XScreen` is stateless: it takes the `UiState`, event lambdas, and `modifier`. Previews and UI tests use the stateless screen. (The template uses two `MainScreen` overloads instead.)
+- **Modifier:** every reusable composable takes `modifier: Modifier = Modifier` as its first optional parameter and applies it once, to its root.
+- **State hoisting:** state lives in the lowest common owner. Leaf composables do not reach for a ViewModel.
+- **No logic in composables** beyond layout decisions. Formatting and branching on data go in the ViewModel or a plain function, where a unit test can reach them.
+- **Previews** for each stateless screen, covering its main states.
 - **Navigation:** screens take navigation lambdas such as `onItemClick: (NavKey) -> Unit`. Only `Navigation.kt` touches the back stack. Pass IDs in keys, not whole objects.
-- **Dependencies:** passed into constructors as interfaces, so tests use fakes. If several screens come to share dependencies, wire them in one place rather than in each screen.
+
+### ViewModels and data
+
+- **State:** one immutable `UiState` per screen, exposed as `StateFlow`. The `MutableStateFlow` stays private. Use a sealed interface when the screen has distinct states (loading, error, content), with an exhaustive `when` and no `else`.
+- **No Android UI types:** no `Context`, `Resources`, or Compose types in a ViewModel.
 - **Errors:** ViewModels report error types. The UI layer maps them to string resources.
-- **Tests:** JVM tests mirror the main package under `app/src/test/kotlin/`. Compose UI tests go under `app/src/androidTest/kotlin/` and drive the stateless screen.
+- **Data access:** repositories own it. ViewModels do not call the network or disk directly.
+
+### Kotlin
+
+- `val` and read-only types (`List`, not `MutableList`) in state and public APIs.
+- No `!!`. Use a guard, a default, or a type that cannot be null.
+- Extension functions only where they read naturally at the call site.
+
+### Tests
+
+- **Where:** JVM tests mirror the main package under `app/src/test/kotlin/`. Compose UI tests go under `app/src/androidTest/kotlin/` and drive the stateless screen.
+- **Names** state the behaviour: `refresh_withNetworkError_showsError`. Backtick names with spaces work in `app/src/test/` only, not in `androidTest`.
+- **One behaviour per test.** No duplicate tests.
+- **Shared fakes and rules** live in one place, not copied into each test file.
+
+### Lint
+
+- Lint stays at zero issues, unused resources included. A `@Suppress` or lint `ignore` carries a comment saying why.
 
 ## Manifest
 

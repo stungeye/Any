@@ -43,7 +43,7 @@ Before calling work done, run the focused tests, then `testDebugUnitTest` and `l
 
 ## Commits
 
-Commit only after the human's OK. Code, tests, docs, and plan changes for one step go in one commit. Start the message with a prefix:
+Commit each step locally as soon as it is green, so tidyings and behaviour changes stay in separate commits. A step is one tidying, or the behaviour change for a phase or brief together with its tests, docs, and plan updates. Never push. The human's OK at the end of a phase or brief covers all of its commits, and pushing is their call. If they ask for changes, make them before going on. Start each message with a prefix:
 
 - `[feature]` new behaviour, for example `[feature] Phase 2: Item list screen`
 - `[fix]` an issue repair, for example `[fix] Issue 4: Crash on empty list`
@@ -57,7 +57,7 @@ Commit only after the human's OK. Code, tests, docs, and plan changes for one st
 Read a doc when the task needs it. When a change alters something a doc describes, update that doc in the same commit.
 
 - `README.md`: what the app is, its screens and stack, and where the code lives. For people new to the project.
-- `docs/technical-details.md`: hard constraints, product rules, architecture, and Kotlin/Android conventions. Read before changing app behaviour.
+- `docs/technical-details.md`: hard constraints, product rules, architecture, and Kotlin/Android conventions. Read before writing or changing code.
 - `docs/build-and-release.md`: commands (PowerShell), toolchain, devices, gotchas, signing, release, and the smoke test. Read before building, testing, upgrading, or releasing.
 - `docs/PLAN.md`: the active plan. Only exists while work is in progress.
 - `docs/issues-and-fixes.md`: open issues. Read when fixing or logging one.

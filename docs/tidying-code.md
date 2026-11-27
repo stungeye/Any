@@ -69,38 +69,11 @@ The sections below are the moves to choose from once a tidying is worth doing. T
 11. **Narrow visibility:** make things `private` or `internal` unless something outside needs them.
 12. **Comments:** add one only for a non-obvious why. Delete comments that repeat the code. Turn a `TODO` into a logged issue or do it.
 
-### Kotlin
+### Toward the conventions
 
-- Prefer `val` and read-only types (`List`, not `MutableList`) in state and public APIs.
-- Model a closed set of states with a sealed interface and an exhaustive `when` with no `else`.
-- Replace `!!` with a guard, a default, or a type that cannot be null.
-- Unwind nested scope functions (`let`, `also`, `apply`, `run`) into plain statements when they hurt reading.
-- Use an extension function only where it reads naturally at the call site.
+When code breaks a convention in `docs/technical-details.md`, move it toward the convention with the general moves above or one of these:
 
-### Compose
-
-- **Route and screen:** a stateful `XRoute` gets the ViewModel and collects its state; a stateless `XScreen` takes the `UiState` and event lambdas. Previews and UI tests use the stateless screen.
-- **Modifier:** every reusable composable takes `modifier: Modifier = Modifier` as its first optional parameter and applies it once, to its root.
-- **Hoist state** to the lowest common owner. Leaf composables do not reach for a ViewModel.
-- **Previews** for each stateless screen, covering its main states.
-- **No logic in composables** beyond layout decisions. Move formatting and branching on data into the ViewModel or a plain function, where a unit test can reach it.
-
-### ViewModels and data
-
-- One immutable `UiState` per screen, exposed as `StateFlow`. The `MutableStateFlow` stays private.
-- No `Context`, `Resources`, or Compose types in a ViewModel. Map errors to string resource IDs in the UI layer.
-- Dependencies come in through the constructor as interfaces. Pass in a `CoroutineDispatcher` where code switches dispatchers.
-- Repositories own data access. ViewModels do not call the network or disk directly.
-
-### Project and build
-
-- Package by feature (`ui/<feature>/`, `data/<area>/`), not by type.
-- Every dependency goes through `gradle/libs.versions.toml`. Remove ones nothing uses.
-- Lint stays at zero issues. A `@Suppress` or lint `ignore` carries a comment saying why.
-- No unused resources (lint's `UnusedResources`).
-
-### Tests
-
-- A test name states the behaviour: `refresh_withNetworkError_showsError`. Backtick names with spaces work in `app/src/test/` only, not in `androidTest`.
-- One behaviour per test. Delete duplicate tests.
-- Shared fakes and rules live in one place, not copied into each test file.
+- **Kotlin:** unwind nested scope functions (`let`, `also`, `apply`, `run`) into plain statements when they hurt reading. Replace `!!` with a guard, a default, or a non-null type.
+- **Compose:** split a composable that both collects state and draws into an `XRoute` and a stateless `XScreen`. Move formatting and branching on data out of composables into the ViewModel or a plain function.
+- **Tests:** delete duplicate tests. Move copied fakes and rules into one shared place.
+- **Build:** remove unused dependencies and resources.

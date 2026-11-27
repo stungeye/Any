@@ -2,7 +2,7 @@
 
 Open issues only. Each entry gives just enough context to fix it without repeating the investigation. Fix one with a mend brief from `docs/mind-meld.md`, or schedule it in a plan.
 
-Next issue number: 4. Numbers are never reused.
+Next issue number: 5. Numbers are never reused.
 
 Statuses:
 
@@ -58,3 +58,13 @@ Status: NEEDS DECISION. Identified: 2026-11-27. Effort: Small.
 - Direction: pick one style and make a tool enforce it, so tidying never spends effort on formatting. Options: ktfmt (Google or Kotlinlang style) through the Spotless Gradle plugin with a `spotlessCheck` in the verify step, or an `.editorconfig` that matches Android Studio's formatter.
 - Decision needed: which style, and whether formatting is checked in the build.
 - Acceptance: one style, set in the repo. Reformatting an unchanged file produces no diff.
+
+## Issue 4: Screen tests need a device (Medium)
+
+Status: OPEN. Identified: 2026-11-27. Effort: Small.
+
+- Files: `gradle/libs.versions.toml`, `app/build.gradle.kts`, `app/src/test/`, `CLAUDE.md`, `docs/technical-details.md`
+- Compose UI tests run only in `app/src/androidTest/`, so red/green for screen behaviour stalls whenever no device is attached.
+- Decided 2026-11-27: add Robolectric so tests of stateless screens run on the JVM under `testDebugUnitTest`. Do it as the first step of the first feature plan, not before: a test written now would cover the template screen that Issue 2 removes. `androidTest` keeps navigation smoke tests and real-device checks.
+- Watch for: Robolectric may not support SDK 37 yet. If not, pin the tests to 36 in `app/src/test/resources/robolectric.properties`. The first run downloads a large Android runtime jar.
+- Acceptance: a stateless-screen test using `createComposeRule()` runs in `testDebugUnitTest` with no device attached. `CLAUDE.md` and `docs/technical-details.md` say which screen tests go where.
