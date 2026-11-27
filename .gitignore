@@ -14,3 +14,7 @@ local.properties
 *.jks
 *.keystore
 keystore.properties
+
+# JVM crash logs from a Gradle daemon crash (see docs/build-and-release.md)
+hs_err_pid*.log
+replay_pid*.log

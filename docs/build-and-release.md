@@ -51,7 +51,7 @@ The standard check, run before calling any work done. It needs no device. Format
 
 ### Gradle daemon crash
 
-The daemon once crashed during `lintAnalyzeDebug` with `EXCEPTION_ACCESS_VIOLATION` in a JIT compiler thread. It was a JVM bug, not a build error. Rerunning worked. Delete the `hs_err_pid*.log` and `replay_pid*.log` files it leaves in the repo root.
+The daemon once crashed during `lintAnalyzeDebug` with `EXCEPTION_ACCESS_VIOLATION` in a JIT compiler thread. It was a JVM bug, not a build error. Rerunning worked. Delete the `hs_err_pid*.log` and `replay_pid*.log` files it leaves in the repo root. `.gitignore` covers them, so they cannot be committed by accident.
 
 ### Gradle wrapper checksum
 
