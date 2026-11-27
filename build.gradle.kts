@@ -3,4 +3,19 @@ plugins {
   alias(libs.plugins.android.application) apply false
   alias(libs.plugins.compose.compiler) apply false
   alias(libs.plugins.kotlin.serialization) apply false
+  alias(libs.plugins.spotless)
+}
+
+// One code style for all Kotlin, including build scripts. See docs/build-and-release.md.
+spotless {
+  kotlin {
+    target("**/*.kt")
+    targetExclude("**/build/**")
+    ktfmt(libs.versions.ktfmt.get()).kotlinlangStyle()
+  }
+  kotlinGradle {
+    target("**/*.gradle.kts")
+    targetExclude("**/build/**")
+    ktfmt(libs.versions.ktfmt.get()).kotlinlangStyle()
+  }
 }

@@ -15,6 +15,7 @@ Any is a Kotlin Android app. What it does is not decided yet; the first plan wil
 | Navigation | Navigation 3                                       |
 | State      | AndroidX ViewModel, `StateFlow`, lifecycle-aware collection |
 | Tests      | JUnit 4, kotlinx-coroutines-test, Compose UI test  |
+| Formatting | ktfmt (kotlinlang style) through Spotless          |
 
 ## Start here
 

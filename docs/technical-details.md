@@ -69,8 +69,9 @@ These are the target shape for all new code, and the one place they are written 
 - **One behaviour per test.** No duplicate tests.
 - **Shared fakes and rules** live in one place, not copied into each test file.
 
-### Lint
+### Formatting and lint
 
+- Formatting belongs to ktfmt (kotlinlang style), applied by `spotlessApply`. Do not format by hand or tidy for layout.
 - Lint stays at zero issues, unused resources included. A `@Suppress` or lint `ignore` carries a comment saying why.
 
 ## Manifest

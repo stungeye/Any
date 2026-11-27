@@ -6,14 +6,20 @@ Commands, toolchain, devices, gotchas, signing, and release steps. Builds run on
 
 From the repo root, name one or more tasks. No `JAVA_HOME` setup is needed (see Toolchain).
 
-The standard check, run before calling any work done. It needs no device:
+The standard check, run before calling any work done. It needs no device. Format first with `spotlessApply`, so the check fails only on real problems:
 
 ```powershell
-.\gradlew.bat --console=plain testDebugUnitTest lintDebug compileDebugAndroidTestKotlin
+.\gradlew.bat --console=plain spotlessApply
+```
+
+```powershell
+.\gradlew.bat --console=plain spotlessCheck testDebugUnitTest lintDebug compileDebugAndroidTestKotlin
 ```
 
 | Task                            | What it does                                     |
 | ------------------------------- | ------------------------------------------------ |
+| `spotlessApply`                 | Formats all Kotlin and `.gradle.kts` files       |
+| `spotlessCheck`                 | Fails if any file is not formatted               |
 | `testDebugUnitTest`             | JVM unit tests                                   |
 | `lintDebug`                     | Android lint. Fails on any warning               |
 | `assembleDebug`                 | Debug APK                                        |
@@ -34,6 +40,7 @@ The standard check, run before calling any work done. It needs no device:
 - `gradle/gradle-daemon-jvm.properties` runs the Gradle daemon on Java 25, also downloaded on demand, so builds do not depend on `JAVA_HOME`.
 - Android Studio must support the AGP version. Rabbit 2 (2026.2.2 Patch 3) syncs and runs this project. Older versions do not: Panda 4 supports up to AGP 9.2, Rabbit 1 up to 9.4.
 - SDK packages: `platforms/android-37.0` and `platforms/android-37.1`.
+- Formatting: ktfmt in kotlinlang style (4-space indents), run by the Spotless plugin from the root `build.gradle.kts`. ktfmt has no options, so style is never a decision. Android Studio's own Reformat Code does not match it exactly. Install the ktfmt plugin in Android Studio and set its style to Kotlinlang, or run `spotlessApply` before committing. `kotlin.code.style=official` in `gradle.properties` matches it closely.
 - Dependencies were all on the latest stable versions on 2026-11-27. All versions live in `gradle/libs.versions.toml`.
 
 ## Gotchas

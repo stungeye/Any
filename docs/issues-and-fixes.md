@@ -49,16 +49,6 @@ Status: OPEN. Identified: 2026-11-27. Effort: Small.
 - Direction: replace all of this as part of the first feature plan, rather than polishing it on its own. Keep the route/screen split and the repository interface pattern.
 - Acceptance: no template screen, text, icon, or placeholder test remains.
 
-## Issue 3: Code style setting does not match the code (Low)
-
-Status: NEEDS DECISION. Identified: 2026-11-27. Effort: Small.
-
-- Files: `gradle.properties`, `app/build.gradle.kts`, all Kotlin files
-- The template's Kotlin uses 2-space indents (ktfmt's Google style), but `gradle.properties` sets `kotlin.code.style=official`, which is 4 spaces. Reformatting a file in Android Studio will reindent the whole file and bury the real change in the diff.
-- Direction: pick one style and make a tool enforce it, so tidying never spends effort on formatting. Options: ktfmt (Google or Kotlinlang style) through the Spotless Gradle plugin with a `spotlessCheck` in the verify step, or an `.editorconfig` that matches Android Studio's formatter.
-- Decision needed: which style, and whether formatting is checked in the build.
-- Acceptance: one style, set in the repo. Reformatting an unchanged file produces no diff.
-
 ## Issue 4: Screen tests need a device (Medium)
 
 Status: OPEN. Identified: 2026-11-27. Effort: Small.
