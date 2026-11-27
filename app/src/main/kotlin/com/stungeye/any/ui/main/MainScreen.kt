@@ -91,7 +91,7 @@ internal fun MainScreen(data: List<String>, modifier: Modifier = Modifier) {
 @Composable
 fun Greeting(name: String, modifier: Modifier = Modifier) {
   Text(
-    text = "Hello $name !",
+    text = "Hello $name!",
     modifier = modifier.padding(16.dp, 16.dp),
     style = MaterialTheme.typography.bodyLarge
   )

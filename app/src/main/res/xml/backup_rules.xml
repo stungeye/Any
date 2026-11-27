@@ -2,7 +2,8 @@
    Sample backup rules file; uncomment and customize as necessary.
    See https://developer.android.com/guide/topics/data/autobackup
    for details.
-   Note: This file is ignored for devices older than API 31
+   Note: This file is only used on devices running API 30 and lower.
+   API 31+ uses data_extraction_rules.xml instead.
    See https://developer.android.com/about/versions/12/backup-restore
 -->
 <full-backup-content>

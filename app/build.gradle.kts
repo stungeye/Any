@@ -6,7 +6,12 @@ plugins {
 
 android {
   namespace = "com.stungeye.any"
-  compileSdk = 37
+  // 37.1 is required by Compose 1.13+ (BOM 2026.11.01). targetSdk stays at 37.
+  compileSdk {
+    version = release(37) {
+      minorApiLevel = 1
+    }
+  }
   defaultConfig {
     applicationId = "com.stungeye.any"
     minSdk = 24
