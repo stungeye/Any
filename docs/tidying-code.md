@@ -40,7 +40,7 @@ Then decide:
 ## Tidy first, tidy after, tidy pass
 
 - **Tidy first:** before a phase or fix, when the change-cost check finds a signal. In a plan, the mind meld records it on the phase's "Tidy first" line, and it is done before the phase's other tasks.
-- **Tidy after:** once a change is green, check two things. Did this change leave duplication, dead code, or a break from the conventions? And does the next known change (the next phase, or an open issue in the same code) hit a signal here? Tidy only what one of those finds. Otherwise "Tidy after: none".
+- **Tidy after:** once a change is green and committed, check two things. Did this change leave duplication, dead code, or a break from the conventions? And does the next known change (the next phase, or an open issue in the same code) hit a signal here? Tidy only what one of those finds. Otherwise "Tidy after: none".
 - **Tidy pass:** a planned sweep, written as a plan with `docs/mind-meld.md`. Survey the code and list candidates in a table: where, which tidying, the reason it is worth it (one of the three above, naming the signal or the known change), and the risk. Drop any candidate with no reason. The human picks which ones to do.
 
 ## Rules

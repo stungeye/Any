@@ -44,14 +44,16 @@ Topics to draw from. Pick the ones that apply; this is not a questionnaire.
 
 ## 3. Play it back
 
-Summarize:
+For a mend brief, skip this step and write the brief (4b). The brief is the play-back.
+
+For a plan, summarize:
 
 - **North Star:** the single main goal.
 - **Constraints:** hard limits and non-negotiables.
 - **Out of scope:** what this work will not do.
 - **Gaps:** anything still unanswered, each with a suggested answer.
 
-Repeat steps 2 and 3 until the gaps are closed and the human confirms ("mind meld confirmed"). Then write the plan or the brief.
+Repeat steps 2 and 3 until the gaps are closed and the human confirms ("mind meld confirmed"). Then write the plan.
 
 ## 4a. Write the plan
 
@@ -108,5 +110,6 @@ For one issue or small change, give the human:
 - **Acceptance:** specific checks that prove the fix.
 - **Test plan:** the failing test to write first, or why one is not practical.
 - **Tidy:** none, or the signal the change-cost check found and the tidying that fixes it.
+- **Gaps:** anything still unanswered, each with a suggested answer. Leave out if none.
 
-Start only after the human says "make it so". Then follow `docs/feature-forge.md`.
+The human's "make it so" is the only confirmation a brief needs. If they correct it, revise it and show it again. Start only after "make it so". Then follow `docs/feature-forge.md`.

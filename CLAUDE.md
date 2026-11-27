@@ -4,7 +4,9 @@ Write docs, commit messages, and user-facing text in plain language: short sente
 
 ## Active work
 
-If `docs/PLAN.md` exists, it is the active work and the working notes for it. Read its Handoff section first, then follow `docs/feature-forge.md`. If it does not exist, there is no active work: plan new work with `docs/mind-meld.md`, or fix one logged issue with a mend brief from the same doc.
+If `docs/PLAN.md` exists, it is the active work and the working notes for it. Read its Handoff section first, then follow `docs/feature-forge.md`. If it does not exist, there is no active work: plan new work with `docs/mind-meld.md`, or fix one logged issue or make one small change with a mend brief from the same doc.
+
+If the human asks for something outside the active plan, ask whether it joins the plan or becomes a mend brief done before the plan goes on.
 
 There is no NOTES.md in this project. Decisions in progress go in `docs/PLAN.md`. Lasting decisions go in the doc that owns the topic (see the doc map).
 
