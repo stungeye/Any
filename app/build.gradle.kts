@@ -15,7 +15,7 @@ android {
     }
     defaultConfig {
         applicationId = "com.stungeye.any"
-        minSdk = 24
+        minSdk = 36
         targetSdk = 37
         versionCode = 1
         versionName = "1.0"

@@ -5,7 +5,7 @@ Hard constraints, architecture, and conventions: how the code is built. What the
 ## Hard constraints
 
 - Application ID and namespace: `com.stungeye.any` (reverse-domain for any.stungeye.com). It becomes permanent once the app is published on Google Play.
-- minSdk 24, targetSdk 37, compileSdk 37.1. Compose 1.13+ (BOM 2026.11.01) needs compileSdk 37.1. That only changes which APIs the code compiles against, not runtime behaviour.
+- minSdk 36 (Android 16), targetSdk 37, compileSdk 37.1. Compose 1.13+ (BOM 2026.11.01) needs compileSdk 37.1. That only changes which APIs the code compiles against, not runtime behaviour.
 - UI: Jetpack Compose, Material 3, Navigation 3. Do not switch without explicit direction.
 - Kotlin source root: `app/src/main/kotlin/com/stungeye/any/`.
 
@@ -77,4 +77,4 @@ These are the target shape for all new code, and the one place they are written 
 ## Persistence and backup
 
 - No app data is stored yet.
-- `allowBackup="true"`, with `backup_rules.xml` (API 30 and lower) and `data_extraction_rules.xml` (API 31 and up) wired in the manifest. Both are still empty, so everything is backed up. Add excludes before storing anything sensitive or device-specific, such as tokens or device IDs.
+- `allowBackup="true"`, with `data_extraction_rules.xml` wired in the manifest. It is still empty, so everything is backed up. Add excludes before storing anything sensitive or device-specific, such as tokens or device IDs.

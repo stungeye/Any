@@ -38,7 +38,7 @@ One focused test class, for the red/green loop:
 
 ## Devices
 
-- Emulators: `Medium_Phone_API_36.1` (the default) and `Nexus_5X_API_24`. To start one in the background (wait until `adb devices` lists it as `device`):
+- Emulator: `Medium_Phone_API_36.1`. To start it in the background (wait until `adb devices` lists it as `device`):
 
   ```powershell
   android emulator start Medium_Phone_API_36.1
@@ -77,6 +77,10 @@ One focused test class, for the red/green loop:
 
 The daemon once crashed during `lintAnalyzeDebug` with `EXCEPTION_ACCESS_VIOLATION` in a JIT compiler thread. It was a JVM bug, not a build error. Rerunning worked. Delete the `hs_err_pid*.log` and `replay_pid*.log` files it leaves in the repo root. `.gitignore` covers them, so they cannot be committed by accident.
 
+### Missing resource after a folder rename
+
+After `mipmap-anydpi-v26/` was renamed, the build failed with `resource mipmap/ic_launcher not found`, though the files were there. The incremental resource merge had dropped them. `clean` fixed it.
+
 ### Gradle wrapper checksum
 
 The wrapper pins `distributionSha256Sum`. Android Studio's Gradle upgrade dropped it once. Upgrade from the command line instead, and run it twice (the second run updates the wrapper jar and scripts):
@@ -102,7 +106,7 @@ Not set up yet. See Issue 1 in `docs/issues-and-fixes.md`.
 Written when Issue 1 is fixed. The outline:
 
 1. Set `versionCode` and `versionName` in `app/build.gradle.kts`.
-2. Run `standardCheck`, then `connectedDebugAndroidTest` on a current emulator and on Android 7 (API 24 or 25).
+2. Run `standardCheck`, then `connectedDebugAndroidTest` on a current emulator.
 3. Run the smoke test below on a minified release build.
 4. Build `bundleRelease`. Uploading to Play is the human's step. An agent never uploads or publishes.
 
