@@ -2,6 +2,8 @@
 
 Write docs, commit messages, and user-facing text in plain language: short sentences, concrete words, no filler. Dates are `YYYY-MM-DD`.
 
+Keep docs short enough for the human to read in one sitting. Each fact lives in one doc; others link to it. Cut before you add.
+
 ## Active work
 
 If `docs/PLAN.md` exists, it is the active work and the working notes for it. Read its Handoff section first, then follow `docs/feature-forge.md`. If it does not exist, there is no active work: plan new work with `docs/mind-meld.md`, or fix one logged issue or make one small change with a mend brief from the same doc.
@@ -37,7 +39,7 @@ Use the lightest test that gives confidence:
 
 ### Tidying
 
-Tidy only when it pays: when it makes known work easier, removes dead weight, or stops a bad pattern spreading. Never tidy for taste. The change-cost check in `docs/tidying-code.md` decides whether code needs a tidy before a change ("make the change easy, then make the easy change"). Structure changes and behaviour changes never share a commit.
+Tidy only when `docs/tidying-code.md` says it pays, never for taste. Structure changes and behaviour changes never share a commit.
 
 ### Verifying and reporting
 
@@ -58,8 +60,10 @@ Commit each step locally as soon as it is green, so tidyings and behaviour chang
 
 Read a doc when the task needs it. When a change alters something a doc describes, update that doc in the same commit.
 
-- `README.md`: what the app is, its screens and stack, and where the code lives. For people new to the project.
-- `docs/technical-details.md`: hard constraints, product rules, architecture, and Kotlin/Android conventions. Read before writing or changing code.
+- `README.md`: a short intro, the screens and stack, and where the code lives. For people new to the project.
+- `docs/spec/overview.md`: what Any does and why, its core rules, and the roadmap. Read before planning.
+- `docs/spec/<feature>.md`: what one feature does and why. Read the ones the work touches.
+- `docs/technical-details.md`: hard constraints, architecture, and Kotlin/Android conventions. Read before writing or changing code.
 - `docs/build-and-release.md`: commands (PowerShell), toolchain, devices, gotchas, signing, release, and the smoke test. Read before building, testing, upgrading, or releasing.
 - `docs/PLAN.md`: the active plan. Only exists while work is in progress.
 - `docs/issues-and-fixes.md`: open issues. Read when fixing or logging one.

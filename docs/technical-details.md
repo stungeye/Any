@@ -1,6 +1,6 @@
 # Any: Technical Reference
 
-Hard constraints, product rules, architecture, and conventions. Build, toolchain, and release details are in `docs/build-and-release.md`.
+Hard constraints, architecture, and conventions: how the code is built. What the app does is in `docs/spec/`. Build, toolchain, and release details are in `docs/build-and-release.md`.
 
 ## Hard constraints
 
@@ -8,11 +8,6 @@ Hard constraints, product rules, architecture, and conventions. Build, toolchain
 - minSdk 24, targetSdk 37, compileSdk 37.1. Compose 1.13+ (BOM 2026.11.01) needs compileSdk 37.1. That only changes which APIs the code compiles against, not runtime behaviour.
 - UI: Jetpack Compose, Material 3, Navigation 3. Do not switch without explicit direction.
 - Kotlin source root: `app/src/main/kotlin/com/stungeye/any/`.
-
-## Product rules
-
-- App name: `Any` (`app_name` in `app/src/main/res/values/strings.xml`).
-- All user-facing text and accessibility labels live in `app/src/main/res/values/strings.xml`.
 
 ## Architecture
 
@@ -46,6 +41,7 @@ These are the target shape for all new code, and the one place they are written 
 - **Modifier:** every reusable composable takes `modifier: Modifier = Modifier` as its first optional parameter and applies it once, to its root.
 - **State hoisting:** state lives in the lowest common owner. Leaf composables do not reach for a ViewModel.
 - **No logic in composables** beyond layout decisions. Formatting and branching on data go in the ViewModel or a plain function, where a unit test can reach them.
+- **Text:** all user-facing text and accessibility labels live in `app/src/main/res/values/strings.xml`.
 - **Previews** for each stateless screen, covering its main states.
 - **Navigation:** screens take navigation lambdas such as `onItemClick: (NavKey) -> Unit`. Only `Navigation.kt` touches the back stack. Pass IDs in keys, not whole objects.
 
@@ -82,7 +78,3 @@ These are the target shape for all new code, and the one place they are written 
 
 - No app data is stored yet.
 - `allowBackup="true"`, with `backup_rules.xml` (API 30 and lower) and `data_extraction_rules.xml` (API 31 and up) wired in the manifest. Both are still empty, so everything is backed up. Add excludes before storing anything sensitive or device-specific, such as tokens or device IDs.
-
-## Ideas not yet planned
-
-- None yet. Record ideas here in a line or two; turn one into work with `docs/mind-meld.md`.

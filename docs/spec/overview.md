@@ -1,0 +1,47 @@
+# Any: Spec Overview
+
+What Any does and why. Each feature has its own spec file, listed at the end. A rule marked *(planned)* is agreed but not built yet.
+
+## What Any is
+
+Any makes small personal apps from a text description. An LLM writes each app as HTML and JavaScript. Any stores the app on the phone and runs it in a WebView. Apps can use LLMs and the network, but only through Any.
+
+Any is for its owner's personal use first. If it is ever released, each user brings their own API keys.
+
+App name: `Any`.
+
+## Who uses it
+
+- **The user:** describes an app, then uses it and changes it.
+- **A generated app:** calls LLMs and the network through Any's bridge.
+- **Claude Code:** writes apps and pushes them to a shared repo for Any to install.
+- **A developer:** reuses Any's LLM library in another Kotlin app.
+
+## Core rules
+
+- Generated apps never see API keys. Any makes LLM calls on their behalf. *(planned)*
+- Each app has its own model settings. An app may suggest settings, but the user's choice wins. *(planned)*
+- Each app runs in its own origin, so apps cannot read each other's data. *(planned)*
+- Apps reach the network only through Any. The user approves each domain. Local and private addresses are blocked. No cookies or credentials are sent. *(planned)*
+- Keys and tokens are stored encrypted and never committed to a repo. *(planned)*
+
+## Roadmap
+
+Each step is one plan, built in this order.
+
+1. **LLM library:** talk to OpenAI-compatible providers, with keys and settings stored on the phone.
+2. **App runtime:** store apps and run them in a WebView.
+3. **Bridge:** let apps call LLMs and the network through Any.
+4. **Generator:** turn a prompt into an app, then check and fix it.
+5. **Sync:** install apps that Claude Code pushes to a shared repo.
+
+## Features
+
+| Feature   | Spec           | Covers                                                   |
+| --------- | -------------- | -------------------------------------------------------- |
+| LLM       | `llm.md`       | Providers, model settings, keys, the client API          |
+| Runtime   | `runtime.md`   | Storing and running apps, the bridge, the network proxy  |
+| Generator | `generator.md` | Prompt to app, edit tools, the check-and-fix loop        |
+| Sync      | `sync.md`      | Installing apps from the shared repo, the manifest format |
+
+None of these files exist yet. The first plan that touches a feature writes its spec.

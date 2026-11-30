@@ -1,6 +1,6 @@
 # Any
 
-Any is a Kotlin Android app. What it does is not decided yet; the first plan will set it. Today it is the `android create empty-activity` template, cleaned up and on current dependencies.
+Any is a Kotlin Android app that makes small personal apps from a text description. What it does and why is in `docs/spec/overview.md`. Today it is still the `android create empty-activity` template, cleaned up and on current dependencies.
 
 ## Screens
 
@@ -20,9 +20,9 @@ Any is a Kotlin Android app. What it does is not decided yet; the first plan wil
 ## Start here
 
 1. `README.md` (this file): what the app is and where the code lives.
-2. `docs/technical-details.md`: rules, architecture, and conventions.
-3. `CLAUDE.md`: how we work, and a map of the other docs.
-4. `docs/issues-and-fixes.md`: open issues.
+2. `docs/spec/overview.md`: what the app does and why.
+3. `docs/technical-details.md`: constraints, architecture, and conventions.
+4. `CLAUDE.md`: how we work, and a map of the other docs.
 
 Kotlin source root: `app/src/main/kotlin/com/stungeye/any/`.
 
@@ -34,7 +34,7 @@ Kotlin source root: `app/src/main/kotlin/com/stungeye/any/`.
 
 ## How work happens
 
-Work is planned before it is built. The human and the agent first agree on what to build (`docs/mind-meld.md`). That becomes either a phased plan in `docs/PLAN.md` or a short brief for a single fix. Then it is built one phase at a time with red/green TDD (`docs/feature-forge.md`), with a local commit for each green step and a review at the end of each phase. Known problems are logged in `docs/issues-and-fixes.md`; ones not worth fixing go to `docs/no-fix-issues.md`. Finished plans and fixed issues move to `docs/archive/`.
+Work is agreed first (`docs/mind-meld.md`), then built one phase at a time with red/green TDD (`docs/feature-forge.md`). `CLAUDE.md` maps the rest.
 
 ## Build and test
 
