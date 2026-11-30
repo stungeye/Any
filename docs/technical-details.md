@@ -11,19 +11,17 @@ Hard constraints, architecture, and conventions: how the code is built. What the
 
 ## Architecture
 
-The app is still the `android create empty-activity` template (see Issue 2).
+One screen so far, with no data behind it. It follows the conventions below; the route and repository patterns come in when there is data to show.
 
-| Piece                  | File                                          | Job                                                    |
-| ---------------------- | --------------------------------------------- | ------------------------------------------------------ |
-| `MainActivity`         | `MainActivity.kt`                             | Edge-to-edge, `AnyTheme`, hosts `MainNavigation`       |
-| `MainNavigation`       | `Navigation.kt`                               | Navigation 3 back stack and `NavDisplay` entries       |
-| Navigation keys        | `NavigationKeys.kt`                           | One `@Serializable` `NavKey` per destination           |
-| `MainScreen`           | `ui/main/MainScreen.kt`                       | Stateful overload gets the ViewModel; stateless one draws |
-| `MainScreenViewModel`  | `ui/main/MainScreenViewModel.kt`              | Maps repository data to `MainScreenUiState`            |
-| `DataRepository`       | `data/DataRepository.kt`                      | Interface plus default implementation                  |
-| Theme                  | `ui/theme/`                                   | Colours, typography, `AnyTheme`                        |
+| Piece              | File                    | Job                                              |
+| ------------------ | ----------------------- | ------------------------------------------------ |
+| `MainActivity`     | `MainActivity.kt`       | Edge-to-edge, `AnyTheme`, hosts `MainNavigation` |
+| `MainNavigation`   | `Navigation.kt`         | Navigation 3 back stack and `NavDisplay` entries |
+| Navigation keys    | `NavigationKeys.kt`     | One `@Serializable` `NavKey` per destination     |
+| `MainScreen`       | `ui/main/MainScreen.kt` | Stateless: top bar and the empty message         |
+| Theme              | `ui/theme/`             | `AnyTheme`: the phone's wallpaper colours (dynamic color), and typography |
 
-There is no dependency injection framework. The ViewModel factory lambda in `MainScreen` builds its repository.
+There is no dependency injection framework.
 
 ## Conventions
 
@@ -37,7 +35,7 @@ These are the target shape for all new code, and the one place they are written 
 
 ### Compose
 
-- **Route and screen:** `XRoute` gets the ViewModel, collects state with `collectAsStateWithLifecycle()`, and passes it down. `XScreen` is stateless: it takes the `UiState`, event lambdas, and `modifier`. Previews and UI tests use the stateless screen. (The template uses two `MainScreen` overloads instead.)
+- **Route and screen:** `XRoute` gets the ViewModel, collects state with `collectAsStateWithLifecycle()`, and passes it down. `XScreen` is stateless: it takes the `UiState`, event lambdas, and `modifier`. Previews and UI tests use the stateless screen.
 - **Modifier:** every reusable composable takes `modifier: Modifier = Modifier` as its first optional parameter and applies it once, to its root.
 - **State hoisting:** state lives in the lowest common owner. Leaf composables do not reach for a ViewModel.
 - **No logic in composables** beyond layout decisions. Formatting and branching on data go in the ViewModel or a plain function, where a unit test can reach them.

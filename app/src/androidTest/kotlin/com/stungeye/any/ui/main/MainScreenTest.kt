@@ -1,26 +1,20 @@
 package com.stungeye.any.ui.main
 
-import androidx.activity.ComponentActivity
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
-import org.junit.Before
+import com.stungeye.any.ui.theme.AnyTheme
 import org.junit.Rule
 import org.junit.Test
 
-/** UI tests for [com.stungeye.any.ui.main.MainScreen]. */
 class MainScreenTest {
 
-    @get:Rule val composeTestRule = createAndroidComposeRule<ComponentActivity>()
-
-    @Before
-    fun setup() {
-        composeTestRule.setContent { MainScreen(FAKE_DATA) }
-    }
+    @get:Rule val composeTestRule = createComposeRule()
 
     @Test
-    fun firstItem_exists() {
-        FAKE_DATA.forEach { composeTestRule.onNodeWithText("Hello $it!").assertExists() }
+    fun mainScreen_withNoApps_showsEmptyMessage() {
+        composeTestRule.setContent { AnyTheme { MainScreen() } }
+
+        composeTestRule.onNodeWithText("No apps yet").assertIsDisplayed()
     }
 }
-
-private val FAKE_DATA = listOf("Sample1", "Sample2", "Sample3")

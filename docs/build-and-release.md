@@ -18,10 +18,10 @@ The standard check, run before calling any work done. It needs no device. Format
 
 `standardCheck` is defined in the root `build.gradle.kts`. It covers every module, and the build fails if a module's type is one it does not know how to check.
 
-One focused test class, for the red/green loop:
+One focused test class, for the red/green loop (use your test class name; there are no JVM tests yet):
 
 ```powershell
-.\gradlew.bat --console=plain :app:testDebugUnitTest --tests "*MainScreenViewModelTest"
+.\gradlew.bat --console=plain :app:testDebugUnitTest --tests "*SomeTest"
 ```
 
 | Task                            | What it does                                     |
@@ -114,4 +114,4 @@ Written when Issue 1 is fixed. The outline:
 
 Grows with the app. Run on a device before each release.
 
-1. Launch the app: the main screen shows with the app name in the top bar.
+1. Launch the app: the main screen shows with "Any" in the top bar and "No apps yet".

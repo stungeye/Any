@@ -2,9 +2,9 @@
 
 Open issues only. Each entry gives just enough context to fix it without repeating the investigation. Fix one with a mend brief from `docs/mind-meld.md`, or schedule it in a plan.
 
-Next issue number: 6. Numbers are never reused.
+Next issue number: 7. Numbers are never reused.
 
-Decided 2026-11-29: the open issues (1, 2, and 4) are cleared before the first plan.
+Decided 2026-11-29: the open issues (1 and 4) are cleared before the first plan.
 
 Statuses:
 
@@ -40,25 +40,22 @@ Status: OPEN. Identified: 2026-11-27. Effort: Medium.
 - Direction: create an upload keystore and keep it out of git (`.gitignore` already covers `*.jks`, `*.keystore`, and `keystore.properties`). Read signing values from `keystore.properties` and fail `assembleRelease` and `bundleRelease` when they are missing. Turn on `isMinifyEnabled` and `isShrinkResources`. Build an AAB with `bundleRelease`. Enrolling in Play App Signing is the human's step.
 - Acceptance: `bundleRelease` produces a signed, minified AAB. The smoke test passes on a minified release build. `docs/build-and-release.md` has the signing and release steps.
 
-## Issue 2: Template placeholder code remains (Low)
-
-Status: OPEN. Identified: 2026-11-27. Effort: Small.
-
-- Files: `ui/main/MainScreen.kt`, `ui/main/MainScreenViewModel.kt`, `data/DataRepository.kt`, `ui/theme/Color.kt`, `app/src/test/kotlin/com/stungeye/any/ui/main/MainScreenViewModelTest.kt`, `app/src/main/res/drawable/ic_launcher_*.xml`, `app/src/main/res/mipmap-anydpi/`
-- The app still shows the template's "Hello Android!" screen and launcher icon. `DefaultDataRepository` emits a fixed `listOf("Android")`.
-- Most of `Color.kt` is a commented-out colour list from the template.
-- `MainScreen` has hard-coded text outside `strings.xml` ("OK" and "Error loading data: ..."), a button that does nothing, and a `TODO` comment.
-- `MainScreenViewModelTest.uiState_onItemSaved_isDisplayed` is a copy of `uiState_initiallyLoading`. It never checks the `Success` state. There is no main-dispatcher rule, which a real `viewModelScope` test will need.
-- Direction: replace all of this before the first plan (see the decision above). What stands in for the template screen and icon until then is for the brief to settle. Keep the route/screen split and the repository interface pattern.
-- Acceptance: no template screen, text, icon, or placeholder test remains.
-
 ## Issue 4: Screen tests need a device (Medium)
 
 Status: OPEN. Identified: 2026-11-27. Effort: Small.
 
 - Files: `gradle/libs.versions.toml`, `app/build.gradle.kts`, `app/src/test/`, `CLAUDE.md`, `docs/technical-details.md`
 - Compose UI tests run only in `app/src/androidTest/`, so red/green for screen behaviour stalls whenever no device is attached.
-- Decided 2026-11-27: add Robolectric so tests of stateless screens run on the JVM under `testDebugUnitTest`. Do it after Issue 2 and before the first plan: a test written now would cover the template screen that Issue 2 removes. `androidTest` keeps navigation smoke tests and real-device checks.
+- Decided 2026-11-27: add Robolectric so tests of stateless screens run on the JVM under `testDebugUnitTest`. Do it before the first plan (Issue 2, which had to come first, is fixed). `androidTest` keeps navigation smoke tests and real-device checks.
 - Watch for: Robolectric may not support SDK 37 yet. If not, pin the tests to 36 in `app/src/test/resources/robolectric.properties`. Robolectric's SDK 36 may need Java 21 to run, and the project's toolchain is 17 (not tested). If so, run only the tests on a Java 21 launcher. Pinning to 35 probably will not work now that `minSdk` is 36 (not tested). The first run downloads a large Android runtime jar.
-- The existing `MainScreenTest` uses the deprecated `createAndroidComposeRule`. The compiler warns to use the `androidx.compose.ui.test.junit4.v2` one, so start new tests on v2.
+- `MainScreenTest` is already on the v2 rule (`androidx.compose.ui.test.junit4.v2`). It is a stateless-screen test, so move it to the JVM here.
 - Acceptance: a stateless-screen test using `createComposeRule()` runs in `testDebugUnitTest` with no device attached. `CLAUDE.md` and `docs/technical-details.md` say which screen tests go where.
+
+## Issue 6: The launch window is always light (Low)
+
+Status: OPEN. Identified: 2026-11-30. Effort: Small.
+
+- Files: `app/src/main/res/values/themes.xml`
+- `Theme.Any` extends `android:Theme.Material.Light.NoActionBar`, so the launch window may flash white in dark mode before Compose draws. Not checked on a device. Compose itself follows dark mode.
+- Direction: use a day/night parent, or a dark theme in `values-night/`.
+- Acceptance: in dark mode, a cold launch shows no light window.
