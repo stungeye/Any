@@ -1,22 +1,20 @@
 # Tidying Code
 
-Tidying changes structure, never behaviour. It keeps the code in a state where the next change is easy: first make the change easy, then make the easy change.
-
-Tidy code is code where a change touches few files, those files are easy to find, each piece can be read on its own, and tests say quickly whether something broke.
+Tidying changes structure, never behaviour: first make the change easy, then make the easy change. Run the tests before and after; they stay green. If a tidying would change what the app computes, shows, or stores, it is not a tidying. Stop and log it as an issue.
 
 ## When tidying is worth it
 
-Tidy only when it pays. A tidying is worth doing only if at least one of these is true:
+A tidying is worth doing only if at least one of these is true:
 
 - **It makes known work easier:** a phase of the active plan or a logged issue. The change-cost check below decides this.
 - **It removes dead weight:** unused code, resources, or dependencies.
 - **It stops a bad pattern spreading:** it fixes a break from the conventions in `docs/technical-details.md` in code that new code is likely to copy.
 
-Do not tidy for its own sake. If code works, reads clearly, and no known change needs it to be different, leave it alone, even if you would have written it another way. Reordering, renaming, or reshaping to taste is not tidying.
+If code works, reads clearly, and no known change needs it to be different, leave it alone. Reshaping to taste is not tidying.
 
 ## Change-cost check
 
-Use this to decide whether code is hard to change. Trace the change to the files, functions, and composables it will edit, and to the first test you will write. Then go through the signals. Each one that is true is a reason to tidy first, using the tidying beside it.
+Trace the change to the code it will edit and the first test you will write. Each signal below that is true is a reason to tidy first, using the tidying beside it. Line counts are rough guides.
 
 | Signal at the code the change will touch | Tidy first |
 | --- | --- |
@@ -29,32 +27,20 @@ Use this to decide whether code is hard to change. Trace the change to the files
 | The new code has no natural home: the file it belongs in already does an unrelated job | Move or split by feature (cohesion) |
 | Names at the edit point do not say what they hold, so the task cannot be described clearly | Rename |
 
-The line counts are rough guides, not hard limits.
-
 Then decide:
 
-- **No signal:** no tidy first. Write "Tidy first: none" in the plan or brief, so it is clear the check was done.
+- **No signal:** no tidy first.
 - **A signal, and the tidying is smaller than the change it helps:** tidy first, in its own commit.
 - **A signal, but the tidying is as big as the change or bigger:** do not slip it in. Make it its own phase, or log it as an issue and ask the human.
 
-## Tidy first, tidy after, tidy pass
+## Tidy after and tidy pass
 
-- **Tidy first:** before a phase or fix, when the change-cost check finds a signal. In a plan, the mind meld records it on the phase's "Tidy first" line, and it is done before the phase's other tasks.
-- **Tidy after:** once a change is green and committed, check two things. Did this change leave duplication, dead code, or a break from the conventions? And does the next known change (the next phase, or an open issue in the same code) hit a signal here? Tidy only what one of those finds. Otherwise "Tidy after: none".
+- **Tidy after:** once a change is green and committed, check two things. Did this change leave duplication, dead code, or a break from the conventions? And does the next known change (the next phase, or an open issue in the same code) hit a signal here? Tidy only what one of those finds.
 - **Tidy pass:** a planned sweep, written as a plan with `docs/mind-meld.md`. Survey the code and list candidates in a table: where, which tidying, the reason it is worth it (one of the three above, naming the signal or the known change), and the risk. Drop any candidate with no reason. The human picks which ones to do.
-
-## Rules
-
-- **Never change behaviour.** If a tidying would change what the app computes, shows, or stores, it is not a tidying. Stop and log it as an issue.
-- **Green before and after.** Run the tests before you start. If the code has no test, add one that pins the current behaviour first.
-- **Separate commits.** Tidyings go in `[tidy]` commits, never mixed with behaviour changes.
-- **Small and focused.** Tidy what the check found, then stop. Do not chain tidyings without end.
 
 ## Tidyings
 
-The sections below are the moves to choose from once a tidying is worth doing. They are not a checklist to apply everywhere.
-
-### General
+The moves to choose from once a tidying is worth doing, not a checklist. When code breaks a convention in `docs/technical-details.md`, the convention says what to move toward, and these moves get it there.
 
 1. **Guard clauses:** replace nesting with early exits (`?: return`, `require`, `check`).
 2. **Dead code:** delete unused code, resources, and dependencies. Do not comment them out.
@@ -62,18 +48,10 @@ The sections below are the moves to choose from once a tidying is worth doing. T
 4. **Reading order:** put things in the order a reader needs them. Public API first, then private helpers. In a screen file: route, screen, sections, previews.
 5. **Cohesion:** move code that changes together next to each other, in the same file or package.
 6. **Explaining variables:** name a complex expression after what it means.
-7. **Explaining constants:** name magic numbers and group related constants. User-facing text and content descriptions go in `strings.xml`.
+7. **Explaining constants:** name magic numbers and group related constants.
 8. **Explicit parameters:** pass in what a function reads from globals, singletons, or `CompositionLocal`s.
 9. **Extract helper:** pull a coherent block into a well-named function, especially when the order of two calls matters.
 10. **One pile:** if code has been split into vague little pieces, inline them back into one readable unit. Inline a helper that has only one or two callers and a name that says less than its body.
 11. **Narrow visibility:** make things `private` or `internal` unless something outside needs them.
-12. **Comments:** add one only for a non-obvious why. Delete comments that repeat the code. Turn a `TODO` into a logged issue or do it.
-
-### Toward the conventions
-
-When code breaks a convention in `docs/technical-details.md`, move it toward the convention with the general moves above or one of these:
-
-- **Kotlin:** unwind nested scope functions (`let`, `also`, `apply`, `run`) into plain statements when they hurt reading. Replace `!!` with a guard, a default, or a non-null type.
-- **Compose:** split a composable that both collects state and draws into an `XRoute` and a stateless `XScreen`. Move formatting and branching on data out of composables into the ViewModel or a plain function.
-- **Tests:** delete duplicate tests. Move copied fakes and rules into one shared place.
-- **Build:** remove unused dependencies and resources.
+12. **Unwind scope functions:** turn nested `let`, `also`, `apply`, and `run` into plain statements when they hurt reading.
+13. **Comments:** delete comments that repeat the code. Turn a `TODO` into a logged issue or do it.
