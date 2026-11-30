@@ -6,7 +6,13 @@ Keep docs short enough for the human to read in one sitting. Each fact lives in 
 
 ## Active work
 
-If `docs/PLAN.md` exists, it is the active work and the working notes for it. Read its Handoff section first, then follow `docs/feature-forge.md`. If it does not exist, there is no active work: plan new work with `docs/mind-meld.md`, or fix one logged issue or make one small change with a mend brief from the same doc.
+If `docs/PLAN.md` exists, it is the active work and the working notes for it. Read its Status line and Handoff section first. The status says what to do:
+
+- `DRAFT`: still being planned. Carry on with `docs/mind-meld.md`. Build nothing.
+- `ACCEPTED` or `Phase N in progress`: follow `docs/feature-forge.md`.
+- `Phase N awaiting review`: the human has not OK'd the phase. Ask for their review before anything else.
+
+If it does not exist, there is no active work: plan new work with `docs/mind-meld.md`, or fix one logged issue or make one small change with a mend brief from the same doc.
 
 If the human asks for something outside the active plan, ask whether it joins the plan or becomes a mend brief done before the plan goes on.
 
@@ -24,7 +30,7 @@ The goal is code that is simple, modular, testable, and easy for a person or an 
 
 ### Red/green TDD
 
-Every behaviour change starts with a failing test.
+Every behaviour change starts with a failing test. Spikes are the one exception (see `docs/mind-meld.md`).
 
 1. Write the narrowest test for the next small behaviour.
 2. Run it and confirm it fails for the expected reason.
@@ -34,7 +40,8 @@ Every behaviour change starts with a failing test.
 Use the lightest test that gives confidence:
 
 - JVM unit tests (`app/src/test/`) for logic, mapping, and ViewModels (fakes, `runTest`, a main-dispatcher rule).
-- Compose UI tests (`app/src/androidTest/`) for screen behaviour and navigation. These need a device.
+- Compose UI tests (`app/src/androidTest/`) for screen behaviour and navigation. These need a device. If none is attached, start the emulator (`docs/build-and-release.md`).
+- Core rules: each core rule in `docs/spec/overview.md` that the work touches needs an automated test that fails if the rule is broken. Where a JVM test cannot prove it (the WebView, key storage, real networking), that is a device test in `app/src/androidTest/`. These tests must run. If they cannot, the work is not done.
 - A manual device check only where automation is not practical. Say so, and say what you checked instead.
 
 ### Tidying
@@ -54,6 +61,7 @@ Commit each step locally as soon as it is green, so tidyings and behaviour chang
 - `[tidy]` structure only
 - `[build]` dependencies, toolchain, Gradle
 - `[docs]` docs or plans only
+- `[spike]` throwaway experiments, on a spike branch only
 - `[release]` version bump and release prep
 
 ## Doc map

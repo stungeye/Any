@@ -14,7 +14,7 @@ If code works, reads clearly, and no known change needs it to be different, leav
 
 ## Change-cost check
 
-Trace the change to the code it will edit and the first test you will write. Each signal below that is true is a reason to tidy first, using the tidying beside it. Line counts are rough guides.
+Run this once, at the start of building a phase or brief. Trace the change to the code it will edit and the first test you will write. Each signal below that is true is a reason to tidy first, using the tidying beside it. Line counts are rough guides.
 
 | Signal at the code the change will touch | Tidy first |
 | --- | --- |

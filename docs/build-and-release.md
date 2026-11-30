@@ -38,7 +38,22 @@ One focused test class, for the red/green loop:
 
 ## Devices
 
-- Emulator: `Medium_Phone_API_36.1`.
+- Emulators: `Medium_Phone_API_36.1` (the default) and `Nexus_5X_API_24`. To start one in the background (wait until `adb devices` lists it as `device`):
+
+  ```powershell
+  android emulator start Medium_Phone_API_36.1
+  ```
+
+- To install and open the debug build (after `assembleDebug`), then take a screenshot:
+
+  ```powershell
+  android run --apks=app\build\outputs\apk\debug\app-debug.apk --device=emulator-5554
+  ```
+
+  ```powershell
+  android screen capture --device=emulator-5554 -o build\demo.png
+  ```
+
 - Phone: Pixel 8 Pro, serial `38231FDJG00136`.
 - `connectedDebugAndroidTest` runs on every attached device. With both attached, set `$env:ANDROID_SERIAL` to the target serial (from `adb devices`) in the same command as Gradle. With the `android` CLI, pass `--device=<serial>`.
 

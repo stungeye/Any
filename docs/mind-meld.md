@@ -1,11 +1,11 @@
 # Mind Meld (planning)
 
-Make sure the human and the agent understand the work the same way before any code changes. While planning, read code and run read-only checks, but change nothing.
+Make sure the human and the agent understand the work the same way before any code changes. While planning, read code and run read-only checks, but change nothing except the draft plan. If only running code can answer a question, use a spike (see Spikes).
 
 Pick the size:
 
-- **Plan** (`docs/PLAN.md`): a feature, anything that needs more than one commit, a release, or a tidy pass.
-- **Mend brief** (in chat): one logged issue or one small change that fits in a single commit.
+- **Plan** (`docs/PLAN.md`): a feature, anything that needs more than one behaviour commit, a release, or a tidy pass.
+- **Mend brief** (in chat): one logged issue or one small change that fits in one behaviour commit. Tidy commits do not count.
 
 If you are not sure, ask.
 
@@ -46,18 +46,18 @@ Topics to draw from. Pick the ones that apply; this is not a questionnaire.
 
 For a mend brief, skip this step and write the brief (4b). The brief is the play-back.
 
-For a plan, draft its Goal, Constraints, and Spec changes (see 4a), and list the Gaps: anything still unanswered, each with a suggested answer.
+For a plan, start `docs/PLAN.md` from the skeleton in 4a after the first round of answers, with status `DRAFT`. Write its Goal, Constraints, and Spec changes. Put the gaps (anything still unanswered, each with a suggested answer) in Open questions, and where planning stands in Handoff. Update it after each round. Commit it (`[docs] Draft the <name> plan`) before a spike or a handoff, so planning can continue in a fresh session.
 
-Repeat steps 2 and 3 until the gaps are closed and the human confirms ("mind meld confirmed"). Then write the plan.
+Repeat steps 2 and 3 until the gaps are closed and the human confirms ("mind meld confirmed"). Then finish the plan.
 
 ## 4a. Write the plan
 
-Write `docs/PLAN.md` from this skeleton. Leave out sections that add nothing.
+Fill in the rest of the draft from this skeleton. Leave out sections that add nothing.
 
 ```markdown
 # Plan: <name>
 
-Status: ACCEPTED YYYY-MM-DD. Phase 1 is next.
+Status: DRAFT YYYY-MM-DD.
 
 ## Goal
 What is being built and why, in one or two sentences.
@@ -76,9 +76,8 @@ A short snapshot of the relevant code as it is today: files, types, tests.
 ### Phase 1: <name>
 Goal: one line.
 Needs from the human: decisions, device checks, approvals. Asked at the start of the phase.
-Tidy first: none, or the signal found and the tidying that fixes it.
+Core rules: none, or each core rule this phase touches and the test that proves it.
 - [ ] Task naming the files, the test to write first, and a falsifiable acceptance check.
-Tidy after: none, or what to tidy and the known change it makes easier.
 
 ## Open questions
 1. Open: question. Suggested: answer.
@@ -94,10 +93,10 @@ Current state, decisions so far and why, gotchas, and the exact first step of th
 Phase rules:
 
 - Each phase ends in a working, tested state that can be committed and reviewed in one sitting. A small plan can be one phase.
-- Fill each phase's "Tidy first" and "Tidy after" lines from the checks in `docs/tidying-code.md`. Write "none" when a check finds nothing, so it is clear it was done.
+- Do not plan tidying inside a phase. The build runs those checks on the code as it is then. Plan tidying only as a phase of its own.
 - Each issue a phase fixes is named in the phase and marked `PLANNED (Phase N)` in `docs/issues-and-fixes.md`.
 
-When the plan is written, ask the human to review it. Once accepted, write its spec changes into `docs/spec/`, marked *(planned)*. Commit the plan and spec together (`[docs] Plan <name>`) and suggest a fresh session to start Phase 1. The Handoff section carries the context over.
+When the plan is written, ask the human to review it. Once accepted, set its status to `ACCEPTED YYYY-MM-DD. Phase 1 is next.` and write its spec changes into `docs/spec/`, marked *(planned)*. Commit the plan and spec together (`[docs] Plan <name>`) and suggest a fresh session to start Phase 1. The Handoff section carries the context over.
 
 ### Feature specs
 
@@ -126,9 +125,19 @@ For one issue or small change, give the human:
 - **Target:** the issue number (if any) and the problem.
 - **Boundary:** what will change and what stays out of scope.
 - **Spec:** the rules in `docs/spec/` it adds or changes, or none.
-- **Acceptance:** specific checks that prove the fix.
+- **Acceptance:** specific checks that prove the fix, including the test for any core rule it touches.
 - **Test plan:** the failing test to write first, or why one is not practical.
-- **Tidy:** none, or the signal the change-cost check found and the tidying that fixes it.
 - **Gaps:** anything still unanswered, each with a suggested answer. Leave out if none.
 
 The human's "make it so" is the only confirmation a brief needs. If they correct it, revise it and show it again. Start only after "make it so". Then follow `docs/feature-forge.md`.
+
+## Spikes
+
+A spike is throwaway code that answers one question by running it, such as "does each app get its own origin in the WebView?" Use one while planning, or during a phase when a surprise makes the plan doubtful.
+
+1. Agree the question and a time limit with the human.
+2. Start from a clean tree: commit the draft plan, or stash the phase's work (`git stash -u`). Then branch: `git switch -c spike/<name> main`.
+3. Write whatever answers the question. No tests, conventions, or tidying needed. Commit it as `[spike]`.
+4. Switch back to `main`, restore any stash, and write the answer and its evidence in the plan (in the brief, if there is no plan). Name the branch.
+
+Never merge a spike. Build the real thing test-first. Delete the branch when the plan or brief is finished.
