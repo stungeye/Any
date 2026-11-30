@@ -13,11 +13,20 @@ The standard check, run before calling any work done. It needs no device. Format
 ```
 
 ```powershell
-.\gradlew.bat --console=plain spotlessCheck testDebugUnitTest lintDebug compileDebugAndroidTestKotlin
+.\gradlew.bat --console=plain standardCheck
+```
+
+`standardCheck` is defined in the root `build.gradle.kts`. It covers every module, and the build fails if a module's type is one it does not know how to check.
+
+One focused test class, for the red/green loop:
+
+```powershell
+.\gradlew.bat --console=plain :app:testDebugUnitTest --tests "*MainScreenViewModelTest"
 ```
 
 | Task                            | What it does                                     |
 | ------------------------------- | ------------------------------------------------ |
+| `standardCheck`                 | `spotlessCheck`, plus unit tests, lint, and UI test compile for each module |
 | `spotlessApply`                 | Formats all Kotlin and `.gradle.kts` files       |
 | `spotlessCheck`                 | Fails if any file is not formatted               |
 | `testDebugUnitTest`             | JVM unit tests                                   |
@@ -78,7 +87,7 @@ Not set up yet. See Issue 1 in `docs/issues-and-fixes.md`.
 Written when Issue 1 is fixed. The outline:
 
 1. Set `versionCode` and `versionName` in `app/build.gradle.kts`.
-2. Run `testDebugUnitTest`, `lintDebug`, and `connectedDebugAndroidTest` on a current emulator and on Android 7 (API 24 or 25).
+2. Run `standardCheck`, then `connectedDebugAndroidTest` on a current emulator and on Android 7 (API 24 or 25).
 3. Run the smoke test below on a minified release build.
 4. Build `bundleRelease`. Uploading to Play is the human's step. An agent never uploads or publishes.
 

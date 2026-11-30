@@ -19,3 +19,30 @@ spotless {
         ktfmt(libs.versions.ktfmt.get()).kotlinlangStyle()
     }
 }
+
+// The standard check. Each module adds its checks by type, so a new module is never skipped.
+val standardCheck =
+    tasks.register("standardCheck") {
+        group = "verification"
+        description =
+            "Runs the format check, unit tests, lint, and UI test compile in every module."
+        dependsOn("spotlessCheck")
+    }
+
+subprojects {
+    val modulePath = path
+    var covered = false
+    fun addChecks(vararg names: String) {
+        covered = true
+        standardCheck.configure { dependsOn(names.map { "$modulePath:$it" }) }
+    }
+    pluginManager.withPlugin("com.android.base") {
+        addChecks("testDebugUnitTest", "lintDebug", "compileDebugAndroidTestKotlin")
+    }
+    pluginManager.withPlugin("java") { addChecks("test") }
+    afterEvaluate {
+        check(covered || childProjects.isNotEmpty()) {
+            "standardCheck does not know how to check $modulePath. Add its module type in the root build.gradle.kts."
+        }
+    }
+}
