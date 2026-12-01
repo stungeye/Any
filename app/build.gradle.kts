@@ -56,6 +56,8 @@ android {
     }
 
     buildTypes {
+        // Its own ID, so it can be installed next to the release build.
+        debug { applicationIdSuffix = ".debug" }
         release {
             signingConfig = signingConfigs.findByName("release")
             isMinifyEnabled = true

@@ -4,7 +4,7 @@ Open issues only. Each entry gives just enough context to fix it without repeati
 
 Next issue number: 8. Numbers are never reused.
 
-Decided 2026-11-29: Issue 4 is cleared before the first plan. Decided 2026-11-30: Issue 7 is fixed before a release build is used on the phone.
+Decided 2026-11-29: Issue 4 is cleared before the first plan.
 
 Statuses:
 
@@ -50,12 +50,3 @@ Status: OPEN. Identified: 2026-11-30. Effort: Small.
 - `Theme.Any` extends `android:Theme.Material.Light.NoActionBar`, so the launch window may flash white in dark mode before Compose draws. Not checked on a device. Compose itself follows dark mode.
 - Direction: use a day/night parent, or a dark theme in `values-night/`.
 - Acceptance: in dark mode, a cold launch shows no light window.
-
-## Issue 7: Debug and release builds cannot be installed together (Medium)
-
-Status: OPEN. Identified: 2026-11-30. Effort: Small.
-
-- Files: `app/build.gradle.kts`, `app/src/debug/`, `docs/build-and-release.md`
-- Both builds are `com.stungeye.any` but are signed with different keys. Installing the release APK over a debug build on the emulator fails with `INSTALL_FAILED_UPDATE_INCOMPATIBLE`. Switching means an uninstall, which deletes Any's data. Device tests install the debug build, so they should hit the same conflict on a phone that has the release build (not tested).
-- Direction: give the debug build `applicationIdSuffix = ".debug"` and its own launcher label. The top bar should still say "Any".
-- Acceptance: both builds are installed on one device at once with different labels. `connectedDebugAndroidTest` passes and leaves the release build in place.

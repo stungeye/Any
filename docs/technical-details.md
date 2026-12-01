@@ -4,7 +4,7 @@ Hard constraints, architecture, and conventions: how the code is built. What the
 
 ## Hard constraints
 
-- Application ID and namespace: `com.stungeye.any` (reverse-domain for any.stungeye.com). It becomes permanent once the app is published on Google Play.
+- Application ID and namespace: `com.stungeye.any` (reverse-domain for any.stungeye.com). It becomes permanent once the app is published on Google Play. The debug build adds `.debug` to the application ID only, not the namespace.
 - minSdk 36 (Android 16), targetSdk 37, compileSdk 37.1. Compose 1.13+ (BOM 2026.11.01) needs compileSdk 37.1. That only changes which APIs the code compiles against, not runtime behaviour.
 - UI: Jetpack Compose, Material 3, Navigation 3. Do not switch without explicit direction.
 - Kotlin source root: `app/src/main/kotlin/com/stungeye/any/`.

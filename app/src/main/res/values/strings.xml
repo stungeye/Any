@@ -1,4 +1,5 @@
 <resources>
     <string name="app_name">Any</string>
+    <string name="launcher_label">Any</string>
     <string name="main_no_apps">No apps yet</string>
 </resources>

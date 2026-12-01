@@ -55,6 +55,8 @@ One focused test class, for the red/green loop (use your test class name; there 
   android screen capture --device=emulator-5554 -o build\demo.png
   ```
 
+- The debug build is `com.stungeye.any.debug`, labelled "Any Debug" in the launcher, so it installs next to the release build. Its top bar still says "Any".
+- `connectedDebugAndroidTest` uninstalls the debug build when it finishes, which deletes that build's data. The release build is left alone.
 - Phone: Pixel 8 Pro, serial `38231FDJG00136`.
 - `connectedDebugAndroidTest` runs on every attached device. With both attached, set `$env:ANDROID_SERIAL` to the target serial (from `adb devices`) in the same command as Gradle. With the `android` CLI, pass `--device=<serial>`.
 
@@ -125,7 +127,7 @@ Moving to Play later: give Play this key as the app signing key when enrolling, 
    & (Get-ChildItem "$env:LOCALAPPDATA\Android\Sdk\build-tools\*\apksigner.bat" | Sort-Object { [version]$_.Directory.Name } | Select-Object -Last 1).FullName verify --print-certs app\build\outputs\apk\release\app-release.apk
    ```
 
-5. Run the smoke test below on it, on the emulator. Until Issue 7 is fixed, uninstall the debug build first (that deletes its data).
+5. Run the smoke test below on it, on the emulator.
 6. Installing it on the phone is the human's step:
 
    ```powershell
