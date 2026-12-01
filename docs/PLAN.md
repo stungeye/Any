@@ -1,6 +1,6 @@
 # Plan: LLM library
 
-Status: Phase 2 awaiting review (accepted 2026-12-01)
+Status: ACCEPTED 2026-12-01. Phase 3 is next.
 
 ## Goal
 
@@ -159,10 +159,11 @@ Core rules: the Phase 5 key tests, run against this format too.
 - 2026-12-01: Phase 1 approved.
 - 2026-12-01: Phase 2 built. A key is saved by provider ID, and the host comes from the saved provider, so a caller cannot tie a key to another host.
 - 2026-12-01: second code review, of the fixes to the first. Question 13 decided and built: one AES key per provider. The retry and the Keystore error flags are gone.
+- 2026-12-01: Phase 2 approved.
 
 ## Handoff
 
-Phases 1 and 2 are built: `:llm` stores providers and models (`Llm(context).settings`) and keys (`Llm(context).keys`). `:app` does not use it yet. No provider has been called.
+Phases 1 and 2 are built and approved: `:llm` stores providers and models (`Llm(context).settings`) and keys (`Llm(context).keys`). `:app` does not use it yet. No provider has been called.
 
 For Phase 3:
 
