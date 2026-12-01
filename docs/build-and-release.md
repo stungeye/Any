@@ -34,7 +34,8 @@ One focused test class, for the red/green loop (use your test class name; there 
 | `assembleDebug`                 | Debug APK                                        |
 | `compileDebugAndroidTestKotlin` | Compiles UI tests without a device               |
 | `connectedDebugAndroidTest`     | UI tests. Needs a device or emulator             |
-| `bundleRelease`                 | Play bundle. Not set up yet (Issue 1)            |
+| `assembleRelease`               | Signed, minified APK. Needs `keystore.properties` |
+| `bundleRelease`                 | Signed Play bundle. Not used yet. Needs `keystore.properties` |
 
 ## Devices
 
@@ -99,16 +100,39 @@ Get the sum from `https://services.gradle.org/distributions/gradle-X-bin.zip.sha
 
 ## Signing
 
-Not set up yet. See Issue 1 in `docs/issues-and-fixes.md`.
+Decided 2026-11-30: sideload first, with a key of its own (not shared with other apps). This key is Any's identity. If it is lost, the installed app cannot be updated without uninstalling it, which deletes its data.
+
+- Keystore: `%USERPROFILE%\keys\any-release.keystore`, alias `any-release`. Keep a backup of the file and its password in two places off this machine. Nobody can reset it.
+- Certificate SHA-256 (public): `96f9ae29513e9176038822ea22a6c14294b99de9de58ac11247c66c0dca504fd`.
+- `keystore.properties` in the repo root (ignored by git) holds `release.storeFile`, `release.storePassword`, `release.keyAlias`, and `release.keyPassword`. Use forward slashes in the path. In a password, write each backslash twice.
+- If a value or the keystore file is missing, `checkReleaseSigning` stops the release build at the start. Debug builds and `standardCheck` do not need the key.
+
+Moving to Play later: give Play this key as the app signing key when enrolling, then use a separate upload key. If Play generates its own key instead, its copy cannot update a sideloaded one. Check Play's current rules first.
 
 ## Release steps
 
-Written when Issue 1 is fixed. The outline:
-
 1. Set `versionCode` and `versionName` in `app/build.gradle.kts`.
 2. Run `standardCheck`, then `connectedDebugAndroidTest` on a current emulator.
-3. Run the smoke test below on a minified release build.
-4. Build `bundleRelease`. Uploading to Play is the human's step. An agent never uploads or publishes.
+3. Build the APK. It lands in `app/build/outputs/apk/release/app-release.apk`:
+
+   ```powershell
+   .\gradlew.bat --console=plain assembleRelease
+   ```
+
+4. Check that it is signed with the certificate above:
+
+   ```powershell
+   & (Get-ChildItem "$env:LOCALAPPDATA\Android\Sdk\build-tools\*\apksigner.bat" | Sort-Object { [version]$_.Directory.Name } | Select-Object -Last 1).FullName verify --print-certs app\build\outputs\apk\release\app-release.apk
+   ```
+
+5. Run the smoke test below on it, on the emulator. Until Issue 7 is fixed, uninstall the debug build first (that deletes its data).
+6. Installing it on the phone is the human's step:
+
+   ```powershell
+   adb -s 38231FDJG00136 install -r app\build\outputs\apk\release\app-release.apk
+   ```
+
+An agent never uploads or publishes.
 
 ## Smoke test
 

@@ -2,9 +2,9 @@
 
 Open issues only. Each entry gives just enough context to fix it without repeating the investigation. Fix one with a mend brief from `docs/mind-meld.md`, or schedule it in a plan.
 
-Next issue number: 7. Numbers are never reused.
+Next issue number: 8. Numbers are never reused.
 
-Decided 2026-11-29: the open issues (1 and 4) are cleared before the first plan.
+Decided 2026-11-29: Issue 4 is cleared before the first plan. Decided 2026-11-30: Issue 7 is fixed before a release build is used on the phone.
 
 Statuses:
 
@@ -31,15 +31,6 @@ Kotlin paths below are relative to `app/src/main/kotlin/com/stungeye/any/` unles
 
 ---
 
-## Issue 1: Release signing and Play setup are not done (High: blocks the first release)
-
-Status: OPEN. Identified: 2026-11-27. Effort: Medium.
-
-- Files: `app/build.gradle.kts`, `app/proguard-rules.pro`, `docs/build-and-release.md`
-- There is no upload keystore or release signing config, R8 is off (`isMinifyEnabled = false`), and the app is not enrolled in Play App Signing.
-- Direction: create an upload keystore and keep it out of git (`.gitignore` already covers `*.jks`, `*.keystore`, and `keystore.properties`). Read signing values from `keystore.properties` and fail `assembleRelease` and `bundleRelease` when they are missing. Turn on `isMinifyEnabled` and `isShrinkResources`. Build an AAB with `bundleRelease`. Enrolling in Play App Signing is the human's step.
-- Acceptance: `bundleRelease` produces a signed, minified AAB. The smoke test passes on a minified release build. `docs/build-and-release.md` has the signing and release steps.
-
 ## Issue 4: Screen tests need a device (Medium)
 
 Status: OPEN. Identified: 2026-11-27. Effort: Small.
@@ -59,3 +50,12 @@ Status: OPEN. Identified: 2026-11-30. Effort: Small.
 - `Theme.Any` extends `android:Theme.Material.Light.NoActionBar`, so the launch window may flash white in dark mode before Compose draws. Not checked on a device. Compose itself follows dark mode.
 - Direction: use a day/night parent, or a dark theme in `values-night/`.
 - Acceptance: in dark mode, a cold launch shows no light window.
+
+## Issue 7: Debug and release builds cannot be installed together (Medium)
+
+Status: OPEN. Identified: 2026-11-30. Effort: Small.
+
+- Files: `app/build.gradle.kts`, `app/src/debug/`, `docs/build-and-release.md`
+- Both builds are `com.stungeye.any` but are signed with different keys. Installing the release APK over a debug build on the emulator fails with `INSTALL_FAILED_UPDATE_INCOMPATIBLE`. Switching means an uninstall, which deletes Any's data. Device tests install the debug build, so they should hit the same conflict on a phone that has the release build (not tested).
+- Direction: give the debug build `applicationIdSuffix = ".debug"` and its own launcher label. The top bar should still say "Any".
+- Acceptance: both builds are installed on one device at once with different labels. `connectedDebugAndroidTest` passes and leaves the release build in place.

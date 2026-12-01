@@ -1,8 +1,31 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.compose.compiler)
     alias(libs.plugins.kotlin.serialization)
 }
+
+// Release signing. The values live in keystore.properties, which git ignores. See
+// docs/build-and-release.md.
+val releaseSigning =
+    Properties().apply {
+        val file = rootProject.file("keystore.properties")
+        if (file.exists()) file.inputStream().use { load(it) }
+    }
+val missingReleaseSigning =
+    listOf("storeFile", "storePassword", "keyAlias", "keyPassword")
+        .map { "release.$it" }
+        .filter { releaseSigning.getProperty(it).isNullOrBlank() }
+val releaseStoreFile = releaseSigning.getProperty("release.storeFile")?.let { rootProject.file(it) }
+val releaseSigningProblem =
+    when {
+        missingReleaseSigning.isNotEmpty() ->
+            "keystore.properties is missing ${missingReleaseSigning.joinToString()}."
+        releaseStoreFile?.isFile != true ->
+            "The keystore file named by release.storeFile does not exist."
+        else -> null
+    }
 
 android {
     namespace = "com.stungeye.any"
@@ -21,9 +44,22 @@ android {
         versionName = "1.0"
     }
 
+    signingConfigs {
+        if (releaseSigningProblem == null) {
+            create("release") {
+                storeFile = releaseStoreFile
+                storePassword = releaseSigning.getProperty("release.storePassword")
+                keyAlias = releaseSigning.getProperty("release.keyAlias")
+                keyPassword = releaseSigning.getProperty("release.keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            isMinifyEnabled = false
+            signingConfig = signingConfigs.findByName("release")
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
@@ -58,6 +94,22 @@ android {
 kotlin {
     jvmToolchain(17)
 }
+
+// Runs at the start of a release build, so a missing key fails fast and leaves no unsigned build.
+val checkReleaseSigning =
+    tasks.register("checkReleaseSigning") {
+        // A local copy: the configuration cache cannot store a reference to the build script.
+        val problem = releaseSigningProblem
+        doLast {
+            if (problem != null) {
+                throw GradleException(
+                    "Cannot sign the release build. $problem See Signing in docs/build-and-release.md."
+                )
+            }
+        }
+    }
+
+tasks.matching { it.name == "preReleaseBuild" }.configureEach { dependsOn(checkReleaseSigning) }
 
 dependencies {
     val composeBom = platform(libs.androidx.compose.bom)
