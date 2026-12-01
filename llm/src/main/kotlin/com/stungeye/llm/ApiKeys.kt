@@ -11,6 +11,9 @@ public interface ApiKeys {
     /** Throws [java.io.IOException] if the key cannot be deleted. */
     public suspend fun delete(providerId: ProviderId)
 
-    /** False if there is no key, or it cannot be decrypted, even if only for now. */
+    /**
+     * False if there is no key, or it cannot be decrypted, even if only for now. Throws
+     * [java.io.IOException] if the settings file cannot be read and cannot be set aside.
+     */
     public suspend fun has(providerId: ProviderId): Boolean
 }

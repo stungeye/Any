@@ -233,6 +233,18 @@ class FileLlmSettingsTest {
             assertFalse(vault.holdsKeyOf(p1))
         }
 
+    @Test
+    fun `a delete that fails after the key is deleted keeps the provider and needs the key again`() =
+        runTest {
+            val settings = openWithKey()
+            blockTempFile()
+
+            assertSaveFails { settings.deleteProvider(p1) }
+
+            assertEquals(listOf(testProvider()), settings.now().providers)
+            assertFalse(vault.holdsKeyOf(p1))
+        }
+
     // Models
 
     @Test

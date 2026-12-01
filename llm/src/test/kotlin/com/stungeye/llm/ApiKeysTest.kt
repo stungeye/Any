@@ -7,7 +7,10 @@ import java.lang.reflect.WildcardType
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** Nothing public returns a key. */
+/**
+ * No method of the public interfaces returns a key. A new public class, companion, top-level
+ * function, or callback is not covered.
+ */
 class ApiKeysTest {
 
     @Test
