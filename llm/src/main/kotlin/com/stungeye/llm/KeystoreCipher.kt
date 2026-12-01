@@ -13,21 +13,18 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
-/**
- * AES-256-GCM with a key that never leaves Android Keystore. The context passed to [encrypt] is not
- * stored, and [decrypt] fails without the same one.
- */
-internal class KeystoreCipher(private val alias: String) {
+/** AES-256-GCM with keys that never leave Android Keystore. */
+internal class KeystoreCipher : KeyCipher {
 
     /** A new Keystore key loses what the old one encrypted, so that is the last resort. */
-    fun encrypt(plain: ByteArray, context: ByteArray): ByteArray =
-        encryptUnlessBroken(plain, context)
-            ?: encryptUnlessBroken(plain, context)
-            ?: encrypt(newKey(), plain, context)
+    override fun encrypt(alias: String, plain: ByteArray, context: ByteArray): ByteArray =
+        encryptUnlessBroken(alias, plain, context)
+            ?: encryptUnlessBroken(alias, plain, context)
+            ?: encrypt(newKey(alias), plain, context)
 
-    fun decrypt(encrypted: ByteArray, context: ByteArray): ByteArray? {
+    override fun decrypt(alias: String, encrypted: ByteArray, context: ByteArray): ByteArray? {
         if (encrypted.size < IV_BYTES) return null
-        val key = findKey() ?: return null
+        val key = findKey(alias) ?: return null
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(TAG_BITS, encrypted, 0, IV_BYTES))
         cipher.updateAAD(context)
@@ -35,9 +32,13 @@ internal class KeystoreCipher(private val alias: String) {
     }
 
     /** Null if the Keystore key looks broken. */
-    private fun encryptUnlessBroken(plain: ByteArray, context: ByteArray): ByteArray? =
+    private fun encryptUnlessBroken(
+        alias: String,
+        plain: ByteArray,
+        context: ByteArray,
+    ): ByteArray? =
         try {
-            encrypt(findKey() ?: newKey(), plain, context)
+            encrypt(findKey(alias) ?: newKey(alias), plain, context)
         } catch (e: GeneralSecurityException) {
             if (e.meansKeyIsBroken()) null else throw e
         }
@@ -49,11 +50,11 @@ internal class KeystoreCipher(private val alias: String) {
         return cipher.iv + cipher.doFinal(plain)
     }
 
-    private fun findKey(): SecretKey? =
+    private fun findKey(alias: String): SecretKey? =
         KeyStore.getInstance(KEYSTORE).apply { load(null) }.getKey(alias, null) as? SecretKey
 
     /** Replaces any key under this alias. */
-    private fun newKey(): SecretKey {
+    private fun newKey(alias: String): SecretKey {
         val purposes = KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
         val spec =
             KeyGenParameterSpec.Builder(alias, purposes)

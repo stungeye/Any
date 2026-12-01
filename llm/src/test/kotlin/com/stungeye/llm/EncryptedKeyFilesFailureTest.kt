@@ -18,7 +18,7 @@ class EncryptedKeyFilesFailureTest {
     @get:Rule val temp = TemporaryFolder()
     @get:Rule val keystore = FakeAndroidKeystore()
 
-    private val keys by lazy { EncryptedKeyFiles(File(temp.root, "keys")) }
+    private val keys by lazy { EncryptedKeyFiles(File(temp.root, "keys"), KeystoreCipher()) }
 
     /** IllegalStateException is what Android throws while the Keystore service restarts. */
     private val failures =

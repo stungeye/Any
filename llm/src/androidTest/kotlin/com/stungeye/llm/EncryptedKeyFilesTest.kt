@@ -21,7 +21,7 @@ class EncryptedKeyFilesTest {
 
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private val folder = File(context.cacheDir, "keys")
-    private val keys = EncryptedKeyFiles(folder)
+    private val keys = EncryptedKeyFiles(folder, KeystoreCipher())
 
     @Before
     @After
@@ -70,7 +70,7 @@ class EncryptedKeyFilesTest {
     fun read_afterARestart_returnsTheKey() {
         keys.write(P1, HOST, KEY)
 
-        assertEquals(KEY, EncryptedKeyFiles(folder).read(P1, HOST))
+        assertEquals(KEY, EncryptedKeyFiles(folder, KeystoreCipher()).read(P1, HOST))
     }
 
     @Test

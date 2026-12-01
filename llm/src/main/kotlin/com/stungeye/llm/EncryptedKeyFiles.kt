@@ -8,17 +8,18 @@ import java.security.MessageDigest
 import java.security.ProviderException
 
 /** Keeps each provider's key in an encrypted file of its own. The folder must not be backed up. */
-internal class EncryptedKeyFiles(private val folder: File) : KeyVault {
-
-    private val cipher = KeystoreCipher(KEYSTORE_ALIAS)
+internal class EncryptedKeyFiles(private val folder: File, private val cipher: KeyCipher) :
+    KeyVault {
 
     override fun write(id: ProviderId, host: String, key: String) {
-        val encrypted = orNull { cipher.encrypt(key.toByteArray(), context(id, host)) }
+        val encrypted = orNull {
+            cipher.encrypt(KEYSTORE_ALIAS, key.toByteArray(), context(id, host))
+        }
         replaceFile(fileOf(id), encrypted ?: throw IOException("The key could not be encrypted."))
     }
 
     override fun read(id: ProviderId, host: String): String? = orNull {
-        cipher.decrypt(fileOf(id).readBytes(), context(id, host))?.decodeToString()
+        cipher.decrypt(KEYSTORE_ALIAS, fileOf(id).readBytes(), context(id, host))?.decodeToString()
     }
 
     override fun delete(id: ProviderId) {
