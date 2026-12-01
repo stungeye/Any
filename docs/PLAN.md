@@ -1,6 +1,6 @@
 # Plan: LLM library
 
-Status: Phase 1 awaiting review (plan accepted 2026-12-01).
+Status: ACCEPTED 2026-12-01. Phase 2 is next.
 
 ## Goal
 
@@ -155,10 +155,11 @@ Core rules: the Phase 5 key tests, run against this format too.
 - 2026-11-30: mind meld confirmed. Questions 1 to 5 decided as suggested. Phases written.
 - 2026-12-01: plan accepted, including the rules added while writing the phases. Spec written.
 - 2026-12-01: Phase 1 built. Questions 11 and 12 decided at the start.
+- 2026-12-01: Phase 1 approved.
 
 ## Handoff
 
-Phase 1 is built and waits for the human's review: `:llm` stores providers and models (`Llm(context).settings`). `:app` does not use it yet. No provider has been called.
+Phase 1 is built and approved: `:llm` stores providers and models (`Llm(context).settings`). `:app` does not use it yet. No provider has been called.
 
 - `SettingsSnapshot.startedOver` is for Settings to say that the file could not be read. It stays true across restarts until something is saved.
 - Two models may have the same name. The spec does not forbid it.
@@ -169,4 +170,4 @@ Phase 1 is built and waits for the human's review: `:llm` stores providers and m
 - The agent never handles a real key. Tests use made-up ones. The human types real keys on the phone.
 - Doc facts in Findings were read through a fetch tool, some only in part. Phases 5 and 7 start by reading them again.
 
-First step after the OK: Phase 2, starting with the device test that the stored key file does not contain the key. No new library is needed.
+First step of Phase 2: start with the device test that the stored key file does not contain the key. No new library is needed.
