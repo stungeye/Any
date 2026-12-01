@@ -64,6 +64,8 @@ Backup:
 From the providers' and Android's docs, read 2026-11-30. No live call has been made.
 
 - **Effort field:** OpenAI and Gemini take `reasoning_effort`. OpenRouter takes `reasoning.effort`. Claude takes `output_config.effort`. Levels differ by model.
+- **OpenAI direct:** Chat Completions "remains supported", but Responses is recommended for new projects. From GPT-5.4, Chat Completions has no tool calls unless effort is `none`, and GPT-6 Astra and GPT-6.1 Sol need Responses for tool calls. OpenAI stores Responses by default, and Chat Completions for new accounts. `store: false` turns that off.
+- **Responses elsewhere:** Gemini's and Claude's OpenAI-style docs do not list it. OpenRouter has one, with no stored state. So Chat Completions stays for Gemini and OpenRouter either way.
 - **Claude, OpenAI-style:** ignores `reasoning_effort` and has no prompt caching. Anthropic calls it not "production-ready" for most uses. So Claude gets its own format.
 - **Claude, native:** `max_tokens` looks required. Examples send `x-api-key` and `anthropic-version: 2026-10-21`. Streams include `ping` events, unknown events must be tolerated, and errors can arrive mid-stream. Check the version, headers, and stop reasons again before building.
 - **Token limit:** OpenAI deprecates `max_tokens` in favour of `max_completion_tokens`. Not checked for Gemini and OpenRouter.
@@ -84,11 +86,13 @@ From the providers' and Android's docs, read 2026-11-30. No live call has been m
 7. Decided 2026-11-30: the user picks one saved model by name, which carries provider, model, and effort. Effort levels differ by model, so a separate effort picker would have to change with each one.
 8. Decided 2026-11-30: native Claude format in this plan, for effort. Two formats also prove the interface is not just OpenAI's API under another name.
 9. Decided 2026-11-30: keep Keystore encryption, knowing its limits (see Findings).
+10. Open: does the human use OpenAI directly, with an OpenAI key? Suggested: if yes or soon, add an OpenAI type that uses the Responses format and always sends `store: false`. If no, leave it out until needed. Either way, the OpenAI-style type is renamed "OpenAI-compatible" and is not the advised route to OpenAI.
 
 ## Progress log
 
 - 2026-11-30: round 1 answered. Draft written.
+- 2026-11-30: checked Responses against Chat Completions. Question 10 added.
 
 ## Handoff
 
-Planning is after round 1 of the grilling in `docs/mind-meld.md`. Next step: get answers to open questions 1 to 5, update this draft, and ask for "mind meld confirmed". Then write Starting point and Phases, and ask for a review. On acceptance, write `docs/spec/llm.md` and commit both. Nothing is built.
+Planning is after round 1 of the grilling in `docs/mind-meld.md`. Next step: get answers to open questions 1 to 5 and 10, update this draft, and ask for "mind meld confirmed". Then write Starting point and Phases, and ask for a review. On acceptance, write `docs/spec/llm.md` and commit both. Nothing is built.
