@@ -283,10 +283,7 @@ class FileLlmSettingsTest {
         val before = settings.now()
         blockTempFile()
 
-        try {
-            settings.saveProvider(testProvider(name = "Renamed"))
-            fail("The save should have failed")
-        } catch (_: IOException) {}
+        assertSaveFails { settings.saveProvider(testProvider(name = "Renamed")) }
 
         assertEquals(before, settings.now())
         assertEquals(before, open().now())
@@ -312,19 +309,19 @@ class FileLlmSettingsTest {
             saveModel(testModel())
         }
 
+    private suspend fun assertSaveFails(action: suspend () -> Unit) {
+        try {
+            action()
+        } catch (_: IOException) {
+            return
+        }
+        fail("The save should have failed")
+    }
+
     private suspend fun LlmSettings.now() = snapshots.first()
 
     /** Puts a folder where the temp file goes, so a save fails before it replaces anything. */
     private fun blockTempFile() {
         File(folder, "settings.json.tmp/full").mkdirs()
-    }
-
-    private suspend fun assertRejected(action: suspend () -> Unit): IllegalArgumentException {
-        try {
-            action()
-        } catch (e: IllegalArgumentException) {
-            return e
-        }
-        throw AssertionError("Expected IllegalArgumentException")
     }
 }
