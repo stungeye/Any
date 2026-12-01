@@ -31,7 +31,8 @@ Calls:
 
 Keys:
 
-- Keys are encrypted with an AES key held in Android Keystore, and each is tied to its provider's host. Each app that uses the library has its own AES key.
+- Each key is encrypted with an AES key of its own, held in Android Keystore, and is tied to its provider's host. The AES key is made when the key is saved, and deleted with it if Keystore allows. Apps that use the library do not share AES keys.
+- A failure with one provider's key cannot lose another's. If replacing a key fails partway, that provider's old key may be lost.
 - A saved key is never shown again. The screen says "Key saved". No fingerprint prompt. *(planned)*
 - A key being typed is not kept in the screen's saved state, so it is lost if Android kills the app. *(planned)*
 - Changing a provider's host deletes its key. Changing only the path, the port, or upper and lower case does not.
@@ -70,3 +71,4 @@ interface LlmClient { fun stream(request: LlmRequest): Flow<LlmEvent> }
 - 2026-11-30: no OpenAI type until it is needed. It would use the Responses API and always send `store: false`.
 - 2026-11-30: no temperature, because newer Claude models reject values below 1.
 - 2026-11-30: keys are encrypted to protect copied or leaked files. Encryption does not protect them on a rooted phone or from hostile code inside the app's process.
+- 2026-12-01: each provider has its own AES key, made fresh on every save. With one for all, a Keystore failure could lose every key, or block saving.

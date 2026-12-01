@@ -4,7 +4,8 @@ package com.stungeye.llm
 public interface ApiKeys {
     /**
      * Replaces any key the provider has. Throws [IllegalArgumentException] if the key is blank or
-     * the provider is not saved, and [java.io.IOException] if the key cannot be stored.
+     * the provider is not saved, and [java.io.IOException] if the key cannot be stored. The old key
+     * may then be lost.
      */
     public suspend fun save(providerId: ProviderId, key: String)
 

@@ -7,31 +7,34 @@ import java.security.GeneralSecurityException
 import java.security.MessageDigest
 import java.security.ProviderException
 
-/** Keeps each provider's key in an encrypted file of its own. The folder must not be backed up. */
+/**
+ * Keeps each provider's key in a file of its own, encrypted with an AES key of its own, so a
+ * failure with one cannot lose another. The folder must not be backed up.
+ */
 internal class EncryptedKeyFiles(private val folder: File, private val cipher: KeyCipher) :
     KeyVault {
 
     override fun write(id: ProviderId, host: String, key: String) {
         val encrypted = orNull {
-            cipher.encrypt(KEYSTORE_ALIAS, key.toByteArray(), context(id, host))
+            cipher.encrypt(keystoreAliasOf(id), key.toByteArray(), context(id, host))
         }
         replaceFile(fileOf(id), encrypted ?: throw IOException("The key could not be encrypted."))
     }
 
     override fun read(id: ProviderId, host: String): String? = orNull {
-        cipher.decrypt(KEYSTORE_ALIAS, fileOf(id).readBytes(), context(id, host))?.decodeToString()
+        cipher
+            .decrypt(keystoreAliasOf(id), fileOf(id).readBytes(), context(id, host))
+            ?.decodeToString()
     }
 
     override fun delete(id: ProviderId) {
         val file = fileOf(id)
         listOf(file, tempFileOf(file)).forEach { Files.deleteIfExists(it.toPath()) }
+        // With the file gone, an AES key that cannot be deleted is harmless.
+        orNull { cipher.deleteKey(keystoreAliasOf(id)) }
     }
 
-    /** The ID is hashed because it may hold characters that a file name may not. */
-    private fun fileOf(id: ProviderId): File {
-        val hash = MessageDigest.getInstance("SHA-256").digest(id.value.toByteArray())
-        return File(folder, hash.toHexString())
-    }
+    private fun fileOf(id: ProviderId) = File(folder, hashOf(id))
 
     /** A host has no line break, so no two pairs give the same bytes. */
     private fun context(id: ProviderId, host: String) = "$host\n${id.value}".toByteArray()
@@ -51,6 +54,10 @@ internal class EncryptedKeyFiles(private val folder: File, private val cipher: K
         }
 
     internal companion object {
-        const val KEYSTORE_ALIAS = "com.stungeye.llm.api-keys"
+        fun keystoreAliasOf(id: ProviderId): String = "com.stungeye.llm.api-key.${hashOf(id)}"
+
+        /** The ID is hashed because it may hold characters that a file name may not. */
+        private fun hashOf(id: ProviderId): String =
+            MessageDigest.getInstance("SHA-256").digest(id.value.toByteArray()).toHexString()
     }
 }

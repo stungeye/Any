@@ -27,7 +27,7 @@ class EncryptedKeyFilesTest {
     @After
     fun clear() {
         folder.deleteRecursively()
-        loseKeystoreKey()
+        aliases().forEach { keystore().deleteEntry(it) }
     }
 
     // Core rule: keys are stored encrypted
@@ -54,7 +54,7 @@ class EncryptedKeyFilesTest {
     fun keystoreKey_isAes256Gcm_andCannotBeExported() {
         keys.write(P1, HOST, KEY)
 
-        val secretKey = keystore().getKey(EncryptedKeyFiles.KEYSTORE_ALIAS, null) as SecretKey
+        val secretKey = keystore().getKey(EncryptedKeyFiles.keystoreAliasOf(P1), null) as SecretKey
         val info =
             SecretKeyFactory.getInstance(secretKey.algorithm, "AndroidKeyStore")
                 .getKeySpec(secretKey, KeyInfo::class.java) as KeyInfo
@@ -128,6 +128,67 @@ class EncryptedKeyFilesTest {
         keys.delete(P1)
 
         assertEquals(emptyList<File>(), files())
+    }
+
+    // One AES key for each provider
+
+    @Test
+    fun write_forTwoProviders_makesAnAesKeyForEach() {
+        keys.write(P1, HOST, KEY)
+        keys.write(P2, HOST, OTHER_KEY)
+
+        val expected = setOf(P1, P2).map { EncryptedKeyFiles.keystoreAliasOf(it) }.toSet()
+        assertEquals(2, expected.size)
+        assertEquals(expected, aliases().toSet())
+    }
+
+    @Test
+    fun write_again_makesAFreshAesKey() {
+        keys.write(P1, HOST, KEY)
+        val file = onlyFile()
+        val oldBytes = file.readBytes()
+        keys.write(P1, HOST, OTHER_KEY)
+
+        file.writeBytes(oldBytes)
+
+        assertNull(keys.read(P1, HOST))
+    }
+
+    @Test
+    fun write_withAnUnusableAesKey_keepsTheOtherProvidersKey() {
+        keys.write(P2, HOST, OTHER_KEY)
+        putUnusableKeystoreKey()
+
+        keys.write(P1, HOST, KEY)
+
+        assertEquals(OTHER_KEY, keys.read(P2, HOST))
+    }
+
+    @Test
+    fun write_again_keepsTheOtherProvidersKey() {
+        keys.write(P1, HOST, KEY)
+        keys.write(P2, HOST, OTHER_KEY)
+
+        keys.write(P1, HOST, KEY)
+
+        assertEquals(OTHER_KEY, keys.read(P2, HOST))
+    }
+
+    @Test
+    fun delete_deletesOnlyThatProvidersAesKey() {
+        keys.write(P1, HOST, KEY)
+        keys.write(P2, HOST, OTHER_KEY)
+
+        keys.delete(P1)
+
+        assertEquals(listOf(EncryptedKeyFiles.keystoreAliasOf(P2)), aliases())
+    }
+
+    @Test
+    fun delete_withNoKey_doesNothing() {
+        keys.delete(P1)
+
+        assertEquals(emptyList<String>(), aliases())
     }
 
     // What counts as no key
@@ -225,13 +286,16 @@ class EncryptedKeyFilesTest {
 
     private fun keystore() = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
 
-    private fun loseKeystoreKey() = keystore().deleteEntry(EncryptedKeyFiles.KEYSTORE_ALIAS)
+    private fun aliases(): List<String> =
+        keystore().aliases().toList().filter { it.startsWith("com.stungeye.llm.") }
+
+    private fun loseKeystoreKey() = keystore().deleteEntry(EncryptedKeyFiles.keystoreAliasOf(P1))
 
     /** A key that may sign but not encrypt: the nearest a test gets to a broken one. */
     private fun putUnusableKeystoreKey() {
         val spec =
             KeyGenParameterSpec.Builder(
-                    EncryptedKeyFiles.KEYSTORE_ALIAS,
+                    EncryptedKeyFiles.keystoreAliasOf(P1),
                     KeyProperties.PURPOSE_SIGN,
                 )
                 .build()

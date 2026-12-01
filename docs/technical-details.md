@@ -34,7 +34,8 @@ In `:llm` (not yet used by `:app`):
 | `StoredApiKeys`             | `StoredApiKeys.kt`   | Ties each key to its provider's saved host               |
 | `KeyVault`                  | `KeyVault.kt`        | Internal: write, read, and delete keys. The only way to read one |
 | `EncryptedKeyFiles`         | `EncryptedKeyFiles.kt` | The key files                                          |
-| `KeystoreCipher`            | `KeystoreCipher.kt`  | AES-256-GCM with a key in Android Keystore               |
+| `KeyCipher`                 | `KeyCipher.kt`       | Internal: encrypt and decrypt with a named AES key       |
+| `KeystoreCipher`            | `KeystoreCipher.kt`  | AES-256-GCM with keys in Android Keystore                |
 
 `:llm` uses explicit API mode, so public declarations are marked `public`. Make the rest `internal` or `private`.
 
@@ -96,7 +97,7 @@ These are the target shape for all new code, and the one place they are written 
 
 - Providers and saved models are one JSON file, `filesDir/llm/settings.json`, with a version number. A save writes a temporary file, then moves it into place, so a crash cannot leave half a file. Changing a saved property or enum name changes the format.
 - A file that cannot be read, or has another version, is renamed to `settings-unreadable-N.json` in the same folder.
-- Each provider's key is one file in `noBackupFilesDir/llm/`, named by a hash of the provider's ID. It holds the IV, then the encrypted key. The provider's host and ID are authenticated with it, so it decrypts only for that pair. Changing that, or the Keystore alias `com.stungeye.llm.api-keys`, loses every saved key.
+- Each provider's key is one file in `noBackupFilesDir/llm/`, named by a hash of the provider's ID. It holds the IV, then the encrypted key. The provider's host and ID are authenticated with it, so it decrypts only for that pair. Its AES key is in Keystore, under `com.stungeye.llm.api-key.` and the same hash. Changing any of these loses every saved key.
+- Every save makes a fresh AES key for that provider, so a broken one needs no special case. Deleting a key deletes the file, then the AES key. If the AES key cannot be deleted, it stays, unused.
 - Keys are saved, deleted, and checked under the same lock as settings changes, so a key is never tied to a host that is no longer saved.
-- If Keystore has no AES key, saving a key makes one. If the AES key looks broken twice in a row, saving a key replaces it, and keys saved before are lost. A failure that Android flags as passing, as Keystore's own, or as needing the phone unlocked only makes the save fail.
 - `allowBackup="true"`, with `data_extraction_rules.xml` wired in the manifest. It is still empty, so everything is backed up except the no-backup and cache folders. Put anything sensitive or device-specific, such as tokens or device IDs, in the no-backup folder, or add excludes first.

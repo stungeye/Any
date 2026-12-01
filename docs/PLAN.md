@@ -147,7 +147,7 @@ Core rules: the Phase 5 key tests, run against this format too.
 10. Decided 2026-11-30: no OpenAI type in this plan, because the human does not use OpenAI directly. If that changes, it gets its own type on the Responses format and always sends `store: false`. Until then, OpenAI models are reached through OpenRouter. The generic type is named "OpenAI-compatible".
 11. Decided 2026-12-01: the libraries listed in Phase 1 are OK, each added in the phase that needs it.
 12. Decided 2026-12-01: a base URL with a user name, query, or fragment is rejected. It could hold a secret, and the settings file is plain text and backed up.
-13. Open, for the human: one AES key for all providers, or one for each? With one for each, saving a key always makes a fresh AES key for that provider only, so a Keystore failure cannot lose another provider's key or block saving it. It changes the spec's "each app has its own AES key". See the known limits in Handoff.
+13. Decided 2026-12-01: each provider has its own AES key, made fresh on every save, so a Keystore failure cannot lose another provider's key or block saving it. The cost: if replacing a key fails partway, that provider's old key may be lost.
 
 ## Progress log
 
@@ -158,6 +158,7 @@ Core rules: the Phase 5 key tests, run against this format too.
 - 2026-12-01: Phase 1 built. Questions 11 and 12 decided at the start.
 - 2026-12-01: Phase 1 approved.
 - 2026-12-01: Phase 2 built. A key is saved by provider ID, and the host comes from the saved provider, so a caller cannot tie a key to another host.
+- 2026-12-01: second code review, of the fixes to the first. Question 13 decided and built: one AES key per provider. The retry and the Keystore error flags are gone.
 
 ## Handoff
 
@@ -166,6 +167,7 @@ Phases 1 and 2 are built: `:llm` stores providers and models (`Llm(context).sett
 For Phase 3:
 
 - Save the provider first, then its key. `keys.save` rejects a provider that is not saved, and saving a new provider or a new host deletes any key under its ID.
+- If `keys.save` fails, the provider's old key may be gone. Check `keys.has` again then, too.
 - If saving a new host fails, its key is already gone. The form should check `keys.has` again after a failed save.
 - `keys.has` is false for a Keystore failure that passes, too. The key is not deleted, and is back on the next check.
 - `keys.has` is a one-time check, not a `Flow`. Check again after saving a key or changing a provider.
@@ -175,10 +177,6 @@ For Phase 3:
 - IDs are made by the caller, with `ProviderId.random()` and `SavedModelId.random()`.
 
 For Phase 5: no test yet checks that nothing is logged. The shared HTTP code reads a key with `KeyVault.read(id, host)`. Read it and the provider together, inside `FileLlmSettings.withProvider`. A key is saved as typed, so it may hold spaces or a line break at its ends. Check what OkHttp does with a bad header value: its error must not quote the key.
-
-Not tested: the Keystore error flags that keep the AES key (`meansKeyIsBroken`). A Robolectric test could make Android's `KeyStoreException` by reflection, but `:llm` does not use Robolectric. The one retry before a new AES key is tested.
-
-Known limits of one AES key for all providers, found by the second review: a failure Android does not flag, if it lasts across both tries, or a wrong "no such key", still replaces a good AES key and loses every saved key. A broken key that Android always reports as a system error blocks saving until the app's data is cleared.
 
 - Emulator and `:llm:connectedDebugAndroidTest` work. The `:llm` device tests run in their own test app, so they do not touch Any's data or its Keystore key.
 - The agent never handles a real key. Tests use made-up ones. The human types real keys on the phone.
