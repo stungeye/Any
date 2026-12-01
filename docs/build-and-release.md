@@ -26,7 +26,7 @@ One focused test class, for the red/green loop (use your test class name):
 
 | Task                            | What it does                                     |
 | ------------------------------- | ------------------------------------------------ |
-| `standardCheck`                 | `spotlessCheck`, plus unit tests, lint, and UI test compile for each module |
+| `standardCheck`                 | `spotlessCheck`, plus JVM tests, lint, and device test compile for each module |
 | `spotlessApply`                 | Formats all Kotlin and `.gradle.kts` files       |
 | `spotlessCheck`                 | Fails if any file is not formatted               |
 | `testDebugUnitTest`             | JVM tests: logic, and stateless screens on Robolectric |
@@ -64,7 +64,7 @@ One focused test class, for the red/green loop (use your test class name):
 
 - AGP 9.5.3, Gradle 9.9.3, Kotlin 2.4.21. The template shipped AGP 9.0.1, which does not support compileSdk 37.
 - App code compiles, and JVM tests run, on a JDK 21 toolchain (`jvmToolchain(21)`), which Gradle downloads into `~/.gradle/jdks`. The compiled code stays in Java 17 format (`compileOptions`). Do not lower the toolchain: Robolectric needs Java 21 for SDK 37.
-- The first Robolectric run for an SDK downloads its Android runtime jar (249 MB for SDK 37) from Maven Central into `~/.m2`. Gradle does not manage that download, so the run needs the network. Later runs do not.
+- The first Robolectric run for an SDK downloads its Android runtime jar (249 MB for SDK 37) from Maven Central into `~/.m2`. Gradle does not manage that download, so the run needs the network. Later runs use the cached jar.
 - `gradle/gradle-daemon-jvm.properties` runs the Gradle daemon on Java 25, also downloaded on demand, so builds do not depend on `JAVA_HOME`.
 - Android Studio must support the AGP version. Rabbit 2 (2026.2.2 Patch 3) syncs and runs this project. Older versions do not: Panda 4 supports up to AGP 9.2, Rabbit 1 up to 9.4.
 - SDK packages: `platforms/android-37.0` and `platforms/android-37.1`.

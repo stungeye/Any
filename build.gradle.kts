@@ -25,7 +25,7 @@ val standardCheck =
     tasks.register("standardCheck") {
         group = "verification"
         description =
-            "Runs the format check, unit tests, lint, and UI test compile in every module."
+            "Runs the format check, JVM tests, lint, and device test compile in every module."
         dependsOn("spotlessCheck")
     }
 
