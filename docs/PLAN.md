@@ -11,7 +11,7 @@ Done on the phone: from Settings, add providers and models, then tap Test on a m
 ## Constraints
 
 - One Android library module, `:llm`. Settings screens live in `:app`. The library has no UI.
-- Callers see one interface, `LlmClient`. Behind it are two wire formats: Chat Completions (OpenAI, Gemini, OpenRouter, and others like them) and Claude Messages. The set of formats is closed: no plugin system.
+- Callers see one interface, `LlmClient`. Behind it are two wire formats: Chat Completions (Gemini, OpenRouter, and others like them) and Claude Messages. The set of formats is closed: no plugin system.
 - Key handling lives only in the shared HTTP code. A format names the header the key goes in, but never holds the key.
 - Outside `:llm`, code can save, replace, delete, and check for a key. Nothing public returns one.
 - Not in this plan: chat screen, tool calls, images, Responses API, native Gemini format, prompt caching, model list from the provider, automatic fallback or retry, local servers or plain HTTP, per-app model choice, one-off effort override, publishing the library.
@@ -22,7 +22,7 @@ Done on the phone: from Settings, add providers and models, then tap Test on a m
 
 Providers and models:
 
-- A provider has a name, a type (OpenAI-style, OpenRouter, or Claude), a base URL, and a key. There can be any number, and more than one of a type.
+- A provider has a name, a type (OpenAI-compatible, OpenRouter, or Claude), a base URL, and a key. There can be any number, and more than one of a type.
 - A base URL is HTTPS and includes its version path, because Gemini's does not end in `/v1`.
 - A saved model has a provider, the provider's model ID (typed by hand), a name, and an effort. The same model can be saved more than once, for example with different efforts.
 - One saved model is the default.
@@ -86,13 +86,13 @@ From the providers' and Android's docs, read 2026-11-30. No live call has been m
 7. Decided 2026-11-30: the user picks one saved model by name, which carries provider, model, and effort. Effort levels differ by model, so a separate effort picker would have to change with each one.
 8. Decided 2026-11-30: native Claude format in this plan, for effort. Two formats also prove the interface is not just OpenAI's API under another name.
 9. Decided 2026-11-30: keep Keystore encryption, knowing its limits (see Findings).
-10. Open: does the human use OpenAI directly, with an OpenAI key? Suggested: if yes or soon, add an OpenAI type that uses the Responses format and always sends `store: false`. If no, leave it out until needed. Either way, the OpenAI-style type is renamed "OpenAI-compatible" and is not the advised route to OpenAI.
+10. Decided 2026-11-30: no OpenAI type in this plan, because the human does not use OpenAI directly. If that changes, it gets its own type on the Responses format and always sends `store: false`. Until then, OpenAI models are reached through OpenRouter. The generic type is named "OpenAI-compatible".
 
 ## Progress log
 
 - 2026-11-30: round 1 answered. Draft written.
-- 2026-11-30: checked Responses against Chat Completions. Question 10 added.
+- 2026-11-30: checked Responses against Chat Completions. Question 10 added, then decided: no OpenAI type.
 
 ## Handoff
 
-Planning is after round 1 of the grilling in `docs/mind-meld.md`. Next step: get answers to open questions 1 to 5 and 10, update this draft, and ask for "mind meld confirmed". Then write Starting point and Phases, and ask for a review. On acceptance, write `docs/spec/llm.md` and commit both. Nothing is built.
+Planning is after round 1 of the grilling in `docs/mind-meld.md`. Next step: get answers to open questions 1 to 5, update this draft, and ask for "mind meld confirmed". Then write Starting point and Phases, and ask for a review. On acceptance, write `docs/spec/llm.md` and commit both. Nothing is built.
