@@ -63,7 +63,7 @@ One focused test class, for the red/green loop (use your test class name; there 
 ## Toolchain
 
 - AGP 9.5.3, Gradle 9.9.3, Kotlin 2.4.21. The template shipped AGP 9.0.1, which does not support compileSdk 37.
-- App code compiles with a JDK 17 toolchain (`jvmToolchain(17)`), which Gradle downloads into `~/.gradle/jdks`.
+- App code compiles, and JVM tests run, on a JDK 21 toolchain (`jvmToolchain(21)`), which Gradle downloads into `~/.gradle/jdks`. The compiled code stays in Java 17 format (`compileOptions`).
 - `gradle/gradle-daemon-jvm.properties` runs the Gradle daemon on Java 25, also downloaded on demand, so builds do not depend on `JAVA_HOME`.
 - Android Studio must support the AGP version. Rabbit 2 (2026.2.2 Patch 3) syncs and runs this project. Older versions do not: Panda 4 supports up to AGP 9.2, Rabbit 1 up to 9.4.
 - SDK packages: `platforms/android-37.0` and `platforms/android-37.1`.

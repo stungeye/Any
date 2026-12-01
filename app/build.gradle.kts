@@ -94,7 +94,7 @@ android {
 }
 
 kotlin {
-    jvmToolchain(17)
+    jvmToolchain(21)
 }
 
 // Runs at the start of a release build, so a missing key fails fast and leaves no unsigned build.
