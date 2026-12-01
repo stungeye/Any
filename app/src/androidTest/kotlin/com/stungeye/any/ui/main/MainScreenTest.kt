@@ -17,4 +17,11 @@ class MainScreenTest {
 
         composeTestRule.onNodeWithText("No apps yet").assertIsDisplayed()
     }
+
+    @Test
+    fun mainScreen_topBar_showsAppName() {
+        composeTestRule.setContent { AnyTheme { MainScreen() } }
+
+        composeTestRule.onNodeWithText("Any").assertIsDisplayed()
+    }
 }
