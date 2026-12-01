@@ -7,7 +7,7 @@ Hard constraints, architecture, and conventions: how the code is built. What the
 - Application ID and namespace: `com.stungeye.any` (reverse-domain for any.stungeye.com). It becomes permanent once the app is published on Google Play. The debug build adds `.debug` to the application ID only, not the namespace.
 - minSdk 36 (Android 16), targetSdk 37, compileSdk 37.1. Compose 1.13+ (BOM 2026.11.01) needs compileSdk 37.1. That only changes which APIs the code compiles against, not runtime behaviour.
 - UI: Jetpack Compose, Material 3, Navigation 3. Do not switch without explicit direction.
-- Kotlin source root: `app/src/main/kotlin/com/stungeye/any/`.
+- Two modules: `:app`, and `:llm`, a library with no UI that other apps can use. Their Kotlin source roots are `app/src/main/kotlin/com/stungeye/any/` and `llm/src/main/kotlin/com/stungeye/llm/`.
 
 ## Architecture
 
@@ -20,6 +20,18 @@ One screen so far, with no data behind it. It follows the conventions below; the
 | Navigation keys    | `NavigationKeys.kt`     | One `@Serializable` `NavKey` per destination     |
 | `MainScreen`       | `ui/main/MainScreen.kt` | Stateless: top bar and the empty message         |
 | Theme              | `ui/theme/`             | `AnyTheme`: the phone's wallpaper colours (dynamic color), and typography |
+
+In `:llm` (not yet used by `:app`):
+
+| Piece                       | File                 | Job                                                      |
+| --------------------------- | -------------------- | -------------------------------------------------------- |
+| `Llm`                       | `Llm.kt`             | The one way in. Create one per process                   |
+| `LlmSettings`               | `LlmSettings.kt`     | Public interface: observe and change providers and models |
+| `Provider`, `SavedModel`    | `Provider.kt`, `SavedModel.kt` | What is saved, and `problems()`: why it may not be |
+| `FileLlmSettings`           | `FileLlmSettings.kt` | The rules for changes, and an in-memory copy             |
+| `SettingsFile`              | `SettingsFile.kt`    | The JSON file: read, write, set aside                    |
+
+`:llm` uses explicit API mode, so public declarations are marked `public`. Make the rest `internal` or `private`.
 
 There is no dependency injection framework.
 
@@ -77,5 +89,6 @@ These are the target shape for all new code, and the one place they are written 
 
 ## Persistence and backup
 
-- No app data is stored yet.
+- Providers and saved models are one JSON file, `filesDir/llm/settings.json`, with a version number. A save writes a temporary file, then moves it into place, so a crash cannot leave half a file. Changing a saved property or enum name changes the format.
+- A file that cannot be read, or has another version, is renamed to `settings-unreadable-N.json` in the same folder.
 - `allowBackup="true"`, with `data_extraction_rules.xml` wired in the manifest. It is still empty, so everything is backed up. Add excludes before storing anything sensitive or device-specific, such as tokens or device IDs.

@@ -14,6 +14,8 @@ Any is a Kotlin Android app that makes small personal apps from a text descripti
 | UI         | Jetpack Compose, Material 3                        |
 | Navigation | Navigation 3                                       |
 | Tests      | JUnit 4, Compose UI test, Robolectric              |
+| Coroutines | kotlinx-coroutines                                 |
+| JSON       | kotlinx-serialization                              |
 | Formatting | ktfmt (kotlinlang style) through Spotless          |
 
 ## Start here
@@ -22,6 +24,8 @@ Any is a Kotlin Android app that makes small personal apps from a text descripti
 2. `docs/spec/overview.md`: what the app does and why.
 3. `docs/technical-details.md`: constraints, architecture, and conventions.
 4. `CLAUDE.md`: how we work, and a map of the other docs.
+
+There are two modules. `:app` is the app. `:llm` is a library that talks to LLM providers. So far it only stores their settings, and the app does not use it yet.
 
 Kotlin source root: `app/src/main/kotlin/com/stungeye/any/`.
 

@@ -33,3 +33,5 @@ plugins {
 rootProject.name = "Any"
 
 include(":app")
+
+include(":llm")

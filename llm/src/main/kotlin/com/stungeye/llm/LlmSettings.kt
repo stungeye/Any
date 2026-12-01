@@ -1,0 +1,38 @@
+package com.stungeye.llm
+
+import kotlinx.coroutines.flow.Flow
+
+/** The user's providers and saved models. Saving one with an ID already in use replaces it. */
+public interface LlmSettings {
+    /** The settings now, then again after every change. */
+    public val snapshots: Flow<SettingsSnapshot>
+
+    /** Throws [IllegalArgumentException] if the provider has any [Provider.problems]. */
+    public suspend fun saveProvider(provider: Provider)
+
+    /** Also deletes the provider's models. */
+    public suspend fun deleteProvider(id: ProviderId)
+
+    /**
+     * The first saved model becomes the default. Throws [IllegalArgumentException] if the model has
+     * any [SavedModel.problems], or its provider is not saved.
+     */
+    public suspend fun saveModel(model: SavedModel)
+
+    /** Deleting the default leaves none. */
+    public suspend fun deleteModel(id: SavedModelId)
+
+    /** Throws [IllegalArgumentException] if the model is not saved. */
+    public suspend fun chooseDefaultModel(id: SavedModelId)
+}
+
+/**
+ * [startedOver] is true when the settings file could not be read and was set aside, until something
+ * is saved.
+ */
+public data class SettingsSnapshot(
+    val providers: List<Provider> = emptyList(),
+    val models: List<SavedModel> = emptyList(),
+    val defaultModelId: SavedModelId? = null,
+    val startedOver: Boolean = false,
+)

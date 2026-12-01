@@ -1,0 +1,87 @@
+package com.stungeye.llm
+
+import java.io.File
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+
+/** Keeps settings in one JSON file. Create one per folder, because it caches what it reads. */
+internal class FileLlmSettings(
+    folder: File,
+    private val ioDispatcher: CoroutineDispatcher,
+) : LlmSettings {
+
+    private val file = SettingsFile(folder)
+    private val mutex = Mutex()
+    private val cached = MutableStateFlow<SettingsSnapshot?>(null)
+
+    override val snapshots: Flow<SettingsSnapshot> = flow {
+        mutex.withLock { withContext(ioDispatcher) { load() } }
+        emitAll(cached.filterNotNull())
+    }
+
+    override suspend fun saveProvider(provider: Provider) {
+        val problems = provider.problems()
+        require(problems.isEmpty()) { "The provider cannot be saved: $problems" }
+        change { old -> old.copy(providers = old.providers.saving(provider) { it.id }) }
+    }
+
+    override suspend fun deleteProvider(id: ProviderId) = change { old ->
+        old.copy(providers = old.providers.filter { it.id != id })
+            .withModels(old.models.filter { it.providerId != id })
+    }
+
+    override suspend fun saveModel(model: SavedModel) {
+        val problems = model.problems()
+        require(problems.isEmpty()) { "The model cannot be saved: $problems" }
+        change { old ->
+            require(old.providers.any { it.id == model.providerId }) {
+                "The model's provider is not saved."
+            }
+            val first = model.id.takeIf { old.models.isEmpty() }
+            old.copy(
+                models = old.models.saving(model) { it.id },
+                defaultModelId = old.defaultModelId ?: first,
+            )
+        }
+    }
+
+    override suspend fun deleteModel(id: SavedModelId) = change { old ->
+        old.withModels(old.models.filter { it.id != id })
+    }
+
+    override suspend fun chooseDefaultModel(id: SavedModelId) = change { old ->
+        require(old.models.any { it.id == id }) { "The model is not saved." }
+        old.copy(defaultModelId = id)
+    }
+
+    /** Writes before it updates the cache, so a failed write changes nothing. */
+    private suspend fun change(edit: (SettingsSnapshot) -> SettingsSnapshot) {
+        mutex.withLock {
+            withContext(ioDispatcher) {
+                val edited = edit(load()).copy(startedOver = false)
+                file.write(edited)
+                cached.value = edited
+            }
+        }
+    }
+
+    private fun load(): SettingsSnapshot = cached.value ?: file.read().also { cached.value = it }
+}
+
+private fun SettingsSnapshot.withModels(models: List<SavedModel>) =
+    copy(
+        models = models,
+        defaultModelId = defaultModelId?.takeIf { default -> models.any { it.id == default } },
+    )
+
+/** Replaces the item with the same ID in place, or adds it at the end. */
+private fun <T, K> List<T>.saving(item: T, idOf: (T) -> K): List<T> =
+    if (any { idOf(it) == idOf(item) }) map { if (idOf(it) == idOf(item)) item else it }
+    else this + item

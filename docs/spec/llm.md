@@ -11,11 +11,11 @@
 Providers and models:
 
 - A provider has a name, a type (OpenAI-compatible, OpenRouter, or Claude), a base URL, and a key. There can be any number, and more than one of a type. *(planned)*
-- A base URL is HTTPS and includes its version path. *(planned)*
+- A base URL is HTTPS and includes its version path. One with a user name, query, or fragment is rejected, because it could hold a secret and the settings file is plain text.
 - A saved model has a provider, the provider's model ID (typed by hand), a name, an effort, and a token limit (16,000 unless changed, always sent). *(planned)*
-- The same model can be saved more than once, for example with different efforts. *(planned)*
-- The first saved model becomes the default. Deleting the default leaves none until the user picks one. *(planned)*
-- Renaming a saved model breaks nothing that uses it. *(planned)*
+- The same model can be saved more than once, for example with different efforts.
+- The first saved model becomes the default. Deleting the default leaves none until the user picks one.
+- Renaming a saved model breaks nothing that uses it.
 - Deleting a provider asks first, then deletes its key and its models. *(planned)*
 - Effort "model default" sends no effort setting. Any never swaps one level for another. If the provider rejects a level, the error says so. (OpenRouter itself swaps a level the model lacks for the nearest one.) *(planned)*
 - A settings file that cannot be read is set aside, not deleted. Settings start empty and say so. *(planned)*
@@ -52,7 +52,7 @@ Backup:
 
 ## Contracts
 
-- The library is the Android module `:llm`, package `com.stungeye.llm`. It has no UI. *(planned)*
+- The library is the Android module `:llm`, package `com.stungeye.llm`. It has no UI.
 - Callers can save, replace, delete, and check for a key. Nothing public returns one. *(planned)*
 - Callers see one client, whatever the provider (names may change): *(planned)*
 

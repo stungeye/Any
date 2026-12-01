@@ -1,6 +1,6 @@
 # Plan: LLM library
 
-Status: ACCEPTED 2026-12-01. Phase 1 is next.
+Status: Phase 1 awaiting review (plan accepted 2026-12-01).
 
 ## Goal
 
@@ -31,7 +31,7 @@ Done on the phone: from Settings, add providers and models, then tap Test on a m
 
 From the providers' and Android's docs, read 2026-11-30. No live call has been made.
 
-- **Effort field:** OpenAI and Gemini take `reasoning_effort`. OpenRouter takes `reasoning.effort`. Claude takes `output_config.effort`. Levels differ by model.
+- **Effort field:** OpenAI and Gemini take `reasoning_effort`. OpenRouter takes `reasoning.effort`. Claude takes `output_config.effort`. Levels differ by model. Read 2026-12-01: Claude takes low, medium, high, xhigh, max. OpenRouter adds none and minimal. Gemini takes none (2.5 models only), minimal, low, medium, high, and xhigh (some models), not max. The Gemini docs moved to `aistudio.google.com/docs/openai`.
 - **OpenAI direct:** Chat Completions "remains supported", but Responses is recommended for new projects. From GPT-5.4, Chat Completions has no tool calls unless effort is `none`, and GPT-6 Astra and GPT-6.1 Sol need Responses for tool calls. OpenAI stores Responses by default, and Chat Completions for new accounts. `store: false` turns that off.
 - **Responses elsewhere:** Gemini's and Claude's OpenAI-style docs do not list it. OpenRouter has one, with no stored state. So Chat Completions stays for Gemini and OpenRouter either way.
 - **Claude, OpenAI-style:** ignores `reasoning_effort` and has no prompt caching. Anthropic calls it not "production-ready" for most uses. So Claude gets its own format.
@@ -45,7 +45,7 @@ From the providers' and Android's docs, read 2026-11-30. No live call has been m
 
 ## Starting point
 
-- One module, `:app`, with one screen. No storage, HTTP, ViewModels, or `INTERNET` permission.
+- Before Phase 1: one module, `:app`, with one screen. No storage, HTTP, ViewModels, or `INTERNET` permission.
 - `Navigation.kt` has one entry (`Main`). `MainScreen` has a top bar with no actions. Nothing is passed in from `MainActivity`.
 - Tests: `MainScreenTest` and `LaunchThemeTest` (JVM), `MainActivityTest` and `DebugBuildTest` (device).
 - `standardCheck` and Spotless already cover any new Android module. `:llm` needs its own lint settings.
@@ -72,9 +72,9 @@ Goal: `:llm` exists and stores providers and models.
 Needs from the human: OK to add, as phases need them, OkHttp (with `mockwebserver3` and `okhttp-tls` for tests), kotlinx-serialization-json, kotlinx-coroutines (with its test library), and AndroidX lifecycle (with `lifecycle-viewmodel-navigation3`).
 Core rules: none.
 
-- [ ] Add `:llm`: Android library, package `com.stungeye.llm`, explicit API mode, lint as in `:app`. Check: `standardCheck` runs its tests and lint.
-- [ ] Provider and model types, and what may be saved: an HTTPS URL, no empty fields, a token limit above 0. Test first: a JVM test for each rejected input.
-- [ ] Settings in one JSON file with a version number, in `filesDir/llm/`, written so a crash cannot leave half a file. Test first (JVM, temp folder): save and reload, renaming keeps the ID, deleting a provider deletes its models, both default rules, an unreadable file is set aside.
+- [x] Add `:llm`: Android library, package `com.stungeye.llm`, explicit API mode, lint as in `:app`. Check: `standardCheck` runs its tests and lint.
+- [x] Provider and model types, and what may be saved: an HTTPS URL with no user name, query, or fragment, no empty fields, a token limit above 0. Test first: a JVM test for each rejected input.
+- [x] Settings in one JSON file with a version number, in `filesDir/llm/`, written so a crash cannot leave half a file. Test first (JVM, temp folder): save and reload, renaming keeps the ID, deleting a provider deletes its models, both default rules, an unreadable file is set aside.
 
 ### Phase 2: Encrypted keys
 
@@ -145,6 +145,8 @@ Core rules: the Phase 5 key tests, run against this format too.
 8. Decided 2026-11-30: native Claude format in this plan, for effort. Two formats also prove the interface is not just OpenAI's API under another name.
 9. Decided 2026-11-30: keep Keystore encryption, knowing its limits (see Findings).
 10. Decided 2026-11-30: no OpenAI type in this plan, because the human does not use OpenAI directly. If that changes, it gets its own type on the Responses format and always sends `store: false`. Until then, OpenAI models are reached through OpenRouter. The generic type is named "OpenAI-compatible".
+11. Decided 2026-12-01: the libraries listed in Phase 1 are OK, each added in the phase that needs it.
+12. Decided 2026-12-01: a base URL with a user name, query, or fragment is rejected. It could hold a secret, and the settings file is plain text and backed up.
 
 ## Progress log
 
@@ -152,12 +154,19 @@ Core rules: the Phase 5 key tests, run against this format too.
 - 2026-11-30: checked Responses against Chat Completions. Question 10 added, then decided: no OpenAI type.
 - 2026-11-30: mind meld confirmed. Questions 1 to 5 decided as suggested. Phases written.
 - 2026-12-01: plan accepted, including the rules added while writing the phases. Spec written.
+- 2026-12-01: Phase 1 built. Questions 11 and 12 decided at the start.
 
 ## Handoff
 
-The plan is accepted and its rules are in `docs/spec/llm.md`. Nothing is built, and no provider has been called.
+Phase 1 is built and waits for the human's review: `:llm` stores providers and models (`Llm(context).settings`). `:app` does not use it yet. No provider has been called.
+
+- `SettingsSnapshot.startedOver` is for Settings to say that the file could not be read. It stays true across restarts until something is saved.
+- Two models may have the same name. The spec does not forbid it.
+- A settings change is written before the in-memory copy changes, under one lock (`FileLlmSettings.change`). Phase 2's rule "delete the key first" goes in `saveProvider` and `deleteProvider`.
+- IDs are made by the caller, with `ProviderId.random()` and `SavedModelId.random()`.
+- Emulator and `:llm:connectedDebugAndroidTest` work. The `:llm` device tests run in their own test app, so they do not touch Any's data.
 
 - The agent never handles a real key. Tests use made-up ones. The human types real keys on the phone.
 - Doc facts in Findings were read through a fetch tool, some only in part. Phases 5 and 7 start by reading them again.
 
-First step of Phase 1: ask the human to OK the libraries listed there. Then add the `:llm` module, with a first JVM test that fails.
+First step after the OK: Phase 2, starting with the device test that the stored key file does not contain the key. No new library is needed.
