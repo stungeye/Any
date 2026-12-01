@@ -40,7 +40,8 @@ Every behaviour change starts with a failing test. Spikes are the one exception 
 Use the lightest test that gives confidence:
 
 - JVM unit tests (`app/src/test/`) for logic, mapping, and ViewModels (fakes, `runTest`, a main-dispatcher rule).
-- Compose UI tests (`app/src/androidTest/`) for screen behaviour and navigation. These need a device. If none is attached, start the emulator (`docs/build-and-release.md`).
+- Robolectric tests (`app/src/test/`) for the behaviour of a stateless screen, with `createComposeRule()`. They run on the JVM, with no device.
+- Device tests (`app/src/androidTest/`) for navigation, app launch, and anything that needs real Android. If no device is attached, start the emulator (`docs/build-and-release.md`).
 - Core rules: each core rule in `docs/spec/overview.md` that the work touches needs an automated test that fails if the rule is broken. Where a JVM test cannot prove it (the WebView, key storage, real networking), that is a device test in `app/src/androidTest/`. These tests must run. If they cannot, the work is not done.
 - A manual device check only where automation is not practical. Say so, and say what you checked instead.
 

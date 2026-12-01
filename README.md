@@ -13,7 +13,7 @@ Any is a Kotlin Android app that makes small personal apps from a text descripti
 | Language   | Kotlin                                             |
 | UI         | Jetpack Compose, Material 3                        |
 | Navigation | Navigation 3                                       |
-| Tests      | JUnit 4, Compose UI test  |
+| Tests      | JUnit 4, Compose UI test, Robolectric              |
 | Formatting | ktfmt (kotlinlang style) through Spotless          |
 
 ## Start here
@@ -28,7 +28,7 @@ Kotlin source root: `app/src/main/kotlin/com/stungeye/any/`.
 - Entry point: `MainActivity.kt`
 - Navigation: `Navigation.kt` (back stack and destinations) and `NavigationKeys.kt` (one key per destination)
 - Screens: `ui/<feature>/`, with the theme in `ui/theme/`
-- Tests: `app/src/test/` (JVM unit tests) and `app/src/androidTest/` (UI tests on a device)
+- Tests: `app/src/test/` (JVM: logic and screens) and `app/src/androidTest/` (on a device)
 
 ## How work happens
 

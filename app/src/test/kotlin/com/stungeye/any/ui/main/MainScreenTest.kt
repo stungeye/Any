@@ -3,10 +3,13 @@ package com.stungeye.any.ui.main
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.stungeye.any.ui.theme.AnyTheme
 import org.junit.Rule
 import org.junit.Test
+import org.junit.runner.RunWith
 
+@RunWith(AndroidJUnit4::class)
 class MainScreenTest {
 
     @get:Rule val composeTestRule = createComposeRule()

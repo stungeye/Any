@@ -85,6 +85,28 @@ android {
         }
     }
 
+    testOptions {
+        unitTests {
+            // Robolectric reads the app's resources and manifest.
+            isIncludeAndroidResources = true
+            // Robolectric needs these on Java 17 and up. The list is from its setup guide:
+            // https://robolectric.org/getting-started/
+            all {
+                it.jvmArgs(
+                    "--add-opens=java.base/java.lang=ALL-UNNAMED",
+                    "--add-opens=java.base/java.util=ALL-UNNAMED",
+                    "--add-opens=java.base/java.io=ALL-UNNAMED",
+                    "--add-opens=java.base/java.net=ALL-UNNAMED",
+                    "--add-opens=java.base/java.security=ALL-UNNAMED",
+                    "--add-opens=java.base/java.text=ALL-UNNAMED",
+                    "--add-opens=java.base/jdk.internal.access=ALL-UNNAMED",
+                    "--add-opens=java.desktop/java.awt.font=ALL-UNNAMED",
+                    "--add-opens=jdk.compiler/com.sun.tools.javac.api=ALL-UNNAMED",
+                )
+            }
+        }
+    }
+
     lint {
         warningsAsErrors = true
         // These warn when a newer AGP, library, or SDK comes out, which would fail an unchanged
@@ -131,8 +153,12 @@ dependencies {
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
 
-    // Local tests: JUnit
+    // Local tests: JUnit, and Compose UI tests on Robolectric
+    testImplementation(composeBom)
     testImplementation(libs.junit)
+    testImplementation(libs.androidx.compose.ui.test.junit4)
+    testImplementation(libs.androidx.test.ext.junit)
+    testImplementation(libs.robolectric)
 
     // Instrumented tests: jUnit rules and runners
     androidTestImplementation(libs.androidx.test.runner)

@@ -18,7 +18,7 @@ The standard check, run before calling any work done. It needs no device. Format
 
 `standardCheck` is defined in the root `build.gradle.kts`. It covers every module, and the build fails if a module's type is one it does not know how to check.
 
-One focused test class, for the red/green loop (use your test class name; there are no JVM tests yet):
+One focused test class, for the red/green loop (use your test class name):
 
 ```powershell
 .\gradlew.bat --console=plain :app:testDebugUnitTest --tests "*SomeTest"
@@ -29,11 +29,11 @@ One focused test class, for the red/green loop (use your test class name; there 
 | `standardCheck`                 | `spotlessCheck`, plus unit tests, lint, and UI test compile for each module |
 | `spotlessApply`                 | Formats all Kotlin and `.gradle.kts` files       |
 | `spotlessCheck`                 | Fails if any file is not formatted               |
-| `testDebugUnitTest`             | JVM unit tests                                   |
+| `testDebugUnitTest`             | JVM tests: logic, and stateless screens on Robolectric |
 | `lintDebug`                     | Android lint. Fails on any warning               |
 | `assembleDebug`                 | Debug APK                                        |
-| `compileDebugAndroidTestKotlin` | Compiles UI tests without a device               |
-| `connectedDebugAndroidTest`     | UI tests. Needs a device or emulator             |
+| `compileDebugAndroidTestKotlin` | Compiles device tests without a device           |
+| `connectedDebugAndroidTest`     | Device tests. Needs a device or emulator         |
 | `assembleRelease`               | Signed, minified APK. Needs `keystore.properties` |
 | `bundleRelease`                 | Signed Play bundle. Not used yet. Needs `keystore.properties` |
 
@@ -63,7 +63,8 @@ One focused test class, for the red/green loop (use your test class name; there 
 ## Toolchain
 
 - AGP 9.5.3, Gradle 9.9.3, Kotlin 2.4.21. The template shipped AGP 9.0.1, which does not support compileSdk 37.
-- App code compiles, and JVM tests run, on a JDK 21 toolchain (`jvmToolchain(21)`), which Gradle downloads into `~/.gradle/jdks`. The compiled code stays in Java 17 format (`compileOptions`).
+- App code compiles, and JVM tests run, on a JDK 21 toolchain (`jvmToolchain(21)`), which Gradle downloads into `~/.gradle/jdks`. The compiled code stays in Java 17 format (`compileOptions`). Do not lower the toolchain: Robolectric needs Java 21 for SDK 37.
+- The first Robolectric run for an SDK downloads its Android runtime jar (249 MB for SDK 37) from Maven Central into `~/.m2`. Gradle does not manage that download, so the run needs the network. Later runs do not.
 - `gradle/gradle-daemon-jvm.properties` runs the Gradle daemon on Java 25, also downloaded on demand, so builds do not depend on `JAVA_HOME`.
 - Android Studio must support the AGP version. Rabbit 2 (2026.2.2 Patch 3) syncs and runs this project. Older versions do not: Panda 4 supports up to AGP 9.2, Rabbit 1 up to 9.4.
 - SDK packages: `platforms/android-37.0` and `platforms/android-37.1`.

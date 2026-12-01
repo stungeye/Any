@@ -19,7 +19,7 @@ Run this once, at the start of building a phase or brief. Trace the change to th
 | Signal at the code the change will touch | Tidy first |
 | --- | --- |
 | The change must be made in two or more places that hold the same rule, so missing one would be a bug | Put the rule in one place, preferably a constant, or a property or function on the type that owns the data, before reaching for a new helper. Code that only looks alike is not this signal. Leave it until it has three copies and they clearly change together. |
-| The first test cannot be a JVM test, because the logic sits in a composable or Activity | Move the logic into the ViewModel or a plain function |
+| The first test of some logic needs Robolectric or a device, because the logic sits in a composable or Activity | Move the logic into the ViewModel or a plain function |
 | The first test cannot use a fake, because the code builds its own dependency or reads a global | Explicit parameters: pass the dependency in as an interface |
 | The behaviour being changed has no test | Add a test that pins the current behaviour (before any other tidying) |
 | The edit point is buried: a function longer than about 40 lines, or nested more than three levels deep | Guard clauses, extract helper |

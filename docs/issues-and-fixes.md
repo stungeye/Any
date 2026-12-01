@@ -4,8 +4,6 @@ Open issues only. Each entry gives just enough context to fix it without repeati
 
 Next issue number: 8. Numbers are never reused.
 
-Decided 2026-11-29: Issue 4 is cleared before the first plan.
-
 Statuses:
 
 - `OPEN`: logged, not scheduled.
@@ -30,17 +28,6 @@ Status: OPEN. Identified: YYYY-MM-DD. Effort: Small | Medium | Large.
 Kotlin paths below are relative to `app/src/main/kotlin/com/stungeye/any/` unless they start with `app/`.
 
 ---
-
-## Issue 4: Screen tests need a device (Medium)
-
-Status: OPEN. Identified: 2026-11-27. Effort: Small.
-
-- Files: `gradle/libs.versions.toml`, `app/build.gradle.kts`, `app/src/test/`, `CLAUDE.md`, `docs/technical-details.md`
-- Compose UI tests run only in `app/src/androidTest/`, so red/green for screen behaviour stalls whenever no device is attached.
-- Decided 2026-11-27: add Robolectric so tests of stateless screens run on the JVM under `testDebugUnitTest`. Do it before the first plan (Issue 2, which had to come first, is fixed). `androidTest` keeps navigation smoke tests and real-device checks.
-- Watch for: Robolectric may not support SDK 37 yet. If not, pin the tests to 36 in `app/src/test/resources/robolectric.properties`. Robolectric's SDK 36 may need Java 21 to run, and the project's toolchain is 17 (not tested). If so, run only the tests on a Java 21 launcher. Pinning to 35 probably will not work now that `minSdk` is 36 (not tested). The first run downloads a large Android runtime jar.
-- `MainScreenTest` is already on the v2 rule (`androidx.compose.ui.test.junit4.v2`). It is a stateless-screen test, so move it to the JVM here.
-- Acceptance: a stateless-screen test using `createComposeRule()` runs in `testDebugUnitTest` with no device attached. `CLAUDE.md` and `docs/technical-details.md` say which screen tests go where.
 
 ## Issue 6: The launch window is always light (Low)
 
