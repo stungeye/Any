@@ -60,7 +60,7 @@ These are the target shape for all new code, and the one place they are written 
 
 - **Where:** tests mirror the main package. The folder depends on what the test needs:
   - `app/src/test/kotlin/`, plain JUnit: logic, mapping, ViewModels. No Robolectric.
-  - `app/src/test/kotlin/`, on Robolectric: stateless screens. Use `@RunWith(AndroidJUnit4::class)` and the v2 `createComposeRule()`. They run on SDK 37.
+  - `app/src/test/kotlin/`, on Robolectric: stateless screens and theme resources. Use `@RunWith(AndroidJUnit4::class)`, and the v2 `createComposeRule()` for screens. They run on SDK 37.
   - `app/src/androidTest/kotlin/`, on a device: navigation, app launch, and what Robolectric cannot do for real, such as the WebView, edge-to-edge, key storage, and networking.
 - **Names** state the behaviour: `refresh_withNetworkError_showsError`. Backtick names with spaces work in `app/src/test/` only, not in `androidTest`.
 - **One behaviour per test.** No duplicate tests.

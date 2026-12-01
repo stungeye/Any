@@ -29,7 +29,7 @@ One focused test class, for the red/green loop (use your test class name):
 | `standardCheck`                 | `spotlessCheck`, plus JVM tests, lint, and device test compile for each module |
 | `spotlessApply`                 | Formats all Kotlin and `.gradle.kts` files       |
 | `spotlessCheck`                 | Fails if any file is not formatted               |
-| `testDebugUnitTest`             | JVM tests: logic, and stateless screens on Robolectric |
+| `testDebugUnitTest`             | JVM tests: logic, and stateless screens and theme resources on Robolectric |
 | `lintDebug`                     | Android lint. Fails on any warning               |
 | `assembleDebug`                 | Debug APK                                        |
 | `compileDebugAndroidTestKotlin` | Compiles device tests without a device           |
