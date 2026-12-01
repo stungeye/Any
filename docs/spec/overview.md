@@ -20,7 +20,7 @@ App name: `Any`.
 ## Core rules
 
 - Generated apps never see API keys. Any makes LLM calls on their behalf. *(planned)*
-- Each app has its own model settings. An app may suggest settings, but the user's choice wins. *(planned)*
+- Each app uses one saved model. An app may suggest one, but the user's choice wins. *(planned)*
 - Each app runs in its own origin, so apps cannot read each other's data. *(planned)*
 - Apps reach the network only through Any. The user approves each domain. Local and private addresses are blocked. No cookies or credentials are sent. *(planned)*
 - Keys and tokens are stored encrypted and never committed to a repo. *(planned)*
@@ -29,7 +29,7 @@ App name: `Any`.
 
 Each step is one plan, built in this order.
 
-1. **LLM library:** talk to OpenAI-compatible providers, with keys and settings stored on the phone.
+1. **LLM library:** talk to LLM providers, with keys and settings stored on the phone.
 2. **App runtime:** store apps and run them in a WebView.
 3. **Bridge:** let apps call LLMs and the network through Any.
 4. **Generator:** turn a prompt into an app, then check and fix it.
@@ -39,9 +39,9 @@ Each step is one plan, built in this order.
 
 | Feature   | Spec           | Covers                                                   |
 | --------- | -------------- | -------------------------------------------------------- |
-| LLM       | `llm.md`       | Providers, model settings, keys, the client API          |
+| LLM       | `llm.md`       | Providers, saved models, keys, the client API            |
 | Runtime   | `runtime.md`   | Storing and running apps, the bridge, the network proxy  |
 | Generator | `generator.md` | Prompt to app, edit tools, the check-and-fix loop        |
 | Sync      | `sync.md`      | Installing apps from the shared repo, the manifest format |
 
-None of these files exist yet. The first plan that touches a feature writes its spec.
+Only `llm.md` exists so far. The first plan that touches a feature writes its spec.

@@ -1,6 +1,6 @@
 # Plan: LLM library
 
-Status: DRAFT 2026-11-30.
+Status: ACCEPTED 2026-12-01. Phase 1 is next.
 
 ## Goal
 
@@ -18,50 +18,9 @@ Done on the phone: from Settings, add providers and models, then tap Test on a m
 
 ## Spec changes
 
-`docs/spec/llm.md` is new. On acceptance these rules go there, marked *(planned)*. Those marked **(new)** were added while writing the phases, after the mind meld.
-
-Providers and models:
-
-- A provider has a name, a type (OpenAI-compatible, OpenRouter, or Claude), a base URL, and a key. There can be any number, and more than one of a type.
-- A base URL is HTTPS and includes its version path, because Gemini's does not end in `/v1`.
-- A saved model has a provider, the provider's model ID (typed by hand), a name, an effort, and a token limit (16,000 unless changed, always sent). No temperature. The same model can be saved more than once, for example with different efforts.
-- The first saved model becomes the default. Deleting the default leaves none until the user picks one. Any never picks another for them. **(new)**
-- Code refers to a saved model by an internal ID that never changes, so renaming it breaks nothing.
-- Deleting a provider asks first, then deletes its key and its models.
-- Effort "model default" sends no effort setting. Any never swaps one level for another. If the provider rejects a level, the error says so. (OpenRouter itself swaps a level the model lacks for the nearest one.)
-- A settings file that cannot be read is set aside, not deleted. Settings start empty and say so. **(new)**
-
-Calls:
-
-- A call names a saved model and streams text. Cancelling stops the request.
-- A call ends in done (stop reason, and token counts if the provider sent them) or one error type: no key, bad key, rate limit, offline, timeout, rejected request, ran out of tokens, other.
-- A reply cut off by the token limit, even an empty one, is "ran out of tokens". Thinking can use up the limit.
-- A call fails as timeout after 15 seconds without a connection, or 2 minutes with no data. There are no automatic retries.
-- If a call fails partway, the text already streamed stays. **(new)**
-- Redirects are never followed.
-
-Keys:
-
-- Keys are encrypted with an AES key held in Android Keystore. Each app that uses the library has its own.
-- A saved key is never shown again. The screen says "Key saved". No fingerprint prompt.
-- A key being typed is not kept in the screen's saved state, so it is lost if Android kills the app. **(new)**
-- Changing a provider's host deletes its key. The encryption also ties a key to its host, so it cannot be decrypted for another. **(second sentence new)**
-- A key never appears in errors, logs, or `toString()`. Text from a provider is scrubbed of it. A bad-key error shows no provider text, because some providers echo part of the key. **(last sentence new)**
-- A key that cannot be decrypted counts as no key. The app asks for it again and does not crash.
-
-Screens:
-
-- A gear in the main top bar opens Settings, which lists providers and models. Each has an add/edit screen. With no providers it says "Add a provider to start". A provider with no key says "Key needed".
-- Test, on the model's screen, sends a fixed short prompt and streams the reply, with a Stop button. It survives rotation and stops when the user leaves the screen. It is off while there are unsaved changes. **(last sentence new)**
-
-Backup:
-
-- Providers and saved models are backed up and move to a new phone. Keys are not, in cloud backup or device transfer.
-- The key file goes in the no-backup folder, so this holds in any app that uses the library, whatever its backup rules say.
-
-`docs/spec/overview.md`: list `llm.md`, and make the two wording changes in question 1.
-
-`docs/technical-details.md` changes as the phases build: modules, libraries, and the backup note.
+- `docs/spec/llm.md` is new. All its rules are marked *(planned)* until a phase builds them.
+- `docs/spec/overview.md`: the two wording changes in question 1.
+- `docs/technical-details.md` changes as the phases build: modules, libraries, and the backup note.
 
 ## Core rules touched
 
@@ -178,8 +137,8 @@ Core rules: the Phase 5 key tests, run against this format too.
 
 1. Decided 2026-11-30: in `overview.md`, roadmap step 1 becomes "talk to LLM providers, with keys and settings stored on the phone". The core rule "Each app has its own model settings. An app may suggest settings, but the user's choice wins." becomes "Each app uses one saved model. An app may suggest one, but the user's choice wins." It is built with the Bridge.
 2. Decided 2026-11-30: besides its effort, a saved model stores a token limit. Claude needs one. No temperature, because newer Claude models reject it.
-3. Decided 2026-11-30: screens as in Spec changes.
-4. Decided 2026-11-30: Test and timeouts as in Spec changes. Two minutes leaves room for long thinking.
+3. Decided 2026-11-30: screens as in `docs/spec/llm.md`.
+4. Decided 2026-11-30: Test and timeouts as in `docs/spec/llm.md`. Two minutes leaves room for long thinking.
 5. Decided 2026-11-30: the library's package is `com.stungeye.llm`, not under `any`, because other apps will use it.
 6. Decided 2026-11-30: one Android module, because every app that will use it is an Android app.
 7. Decided 2026-11-30: the user picks one saved model by name, which carries provider, model, and effort. Effort levels differ by model, so a separate effort picker would have to change with each one.
@@ -192,7 +151,13 @@ Core rules: the Phase 5 key tests, run against this format too.
 - 2026-11-30: round 1 answered. Draft written.
 - 2026-11-30: checked Responses against Chat Completions. Question 10 added, then decided: no OpenAI type.
 - 2026-11-30: mind meld confirmed. Questions 1 to 5 decided as suggested. Phases written.
+- 2026-12-01: plan accepted, including the rules added while writing the phases. Spec written.
 
 ## Handoff
 
-The mind meld is confirmed and the phases are written. Next step: the human reviews the plan, including the **(new)** rules. On acceptance, remove the **(new)** marks, write `docs/spec/llm.md` and the `overview.md` changes, set the status to `ACCEPTED <date>. Phase 1 is next.`, and commit them together. Nothing is built, and no provider has been called.
+The plan is accepted and its rules are in `docs/spec/llm.md`. Nothing is built, and no provider has been called.
+
+- The agent never handles a real key. Tests use made-up ones. The human types real keys on the phone.
+- Doc facts in Findings were read through a fetch tool, some only in part. Phases 5 and 7 start by reading them again.
+
+First step of Phase 1: ask the human to OK the libraries listed there. Then add the `:llm` module, with a first JVM test that fails.

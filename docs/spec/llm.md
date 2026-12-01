@@ -1,0 +1,71 @@
+# Spec: LLM
+
+## Purpose
+
+- As the user, I want to save the models I use under names I choose, so that I can pick one by name wherever Any needs an LLM.
+- As Any's generator and bridge, I want one way to call any saved model, so that providers can change without changing me.
+- As a developer, I want this in a library of its own, so that I can reuse it in another Android app.
+
+## Behaviour
+
+Providers and models:
+
+- A provider has a name, a type (OpenAI-compatible, OpenRouter, or Claude), a base URL, and a key. There can be any number, and more than one of a type. *(planned)*
+- A base URL is HTTPS and includes its version path. *(planned)*
+- A saved model has a provider, the provider's model ID (typed by hand), a name, an effort, and a token limit (16,000 unless changed, always sent). *(planned)*
+- The same model can be saved more than once, for example with different efforts. *(planned)*
+- The first saved model becomes the default. Deleting the default leaves none until the user picks one. *(planned)*
+- Renaming a saved model breaks nothing that uses it. *(planned)*
+- Deleting a provider asks first, then deletes its key and its models. *(planned)*
+- Effort "model default" sends no effort setting. Any never swaps one level for another. If the provider rejects a level, the error says so. (OpenRouter itself swaps a level the model lacks for the nearest one.) *(planned)*
+- A settings file that cannot be read is set aside, not deleted. Settings start empty and say so. *(planned)*
+
+Calls:
+
+- A call names a saved model and streams text. Cancelling stops the request. *(planned)*
+- A call ends in done or in one error type: no key, bad key, rate limit, offline, timeout, rejected request, ran out of tokens, other. *(planned)*
+- A reply cut off by the token limit, even an empty one, is "ran out of tokens". Thinking can use up the limit. *(planned)*
+- A call times out after 15 seconds without a connection, or 2 minutes with no data. There are no automatic retries and no fallback to another model. *(planned)*
+- If a call fails partway, the text already streamed stays. *(planned)*
+- Redirects are never followed. *(planned)*
+
+Keys:
+
+- Keys are encrypted with an AES key held in Android Keystore, and each is tied to its provider's host. Each app that uses the library has its own AES key. *(planned)*
+- A saved key is never shown again. The screen says "Key saved". No fingerprint prompt. *(planned)*
+- A key being typed is not kept in the screen's saved state, so it is lost if Android kills the app. *(planned)*
+- Changing a provider's host deletes its key. *(planned)*
+- A key never appears in errors, logs, or `toString()`. Text from a provider is scrubbed of it, and a bad-key error shows none of the provider's text. *(planned)*
+- A key that cannot be decrypted counts as no key. The app asks for it again and does not crash. *(planned)*
+
+Screens:
+
+- A gear in the main top bar opens Settings, which lists providers and models. Each has an add/edit screen. *(planned)*
+- With no providers, Settings says "Add a provider to start". A provider with no key says "Key needed". *(planned)*
+- Test, on the model's screen, sends a fixed short prompt and streams the reply, with a Stop button. It is off while there are unsaved changes. *(planned)*
+- Test survives rotation and stops when the user leaves the screen. *(planned)*
+
+Backup:
+
+- Providers and saved models are backed up and move to a new phone. Keys are not, in cloud backup or device transfer. *(planned)*
+- This holds in any app that uses the library, whatever its backup rules say. *(planned)*
+
+## Contracts
+
+- The library is the Android module `:llm`, package `com.stungeye.llm`. It has no UI. *(planned)*
+- Callers can save, replace, delete, and check for a key. Nothing public returns one. *(planned)*
+- Callers see one client, whatever the provider (names may change): *(planned)*
+
+```kotlin
+interface LlmClient { fun stream(request: LlmRequest): Flow<LlmEvent> }
+// LlmRequest: saved model ID, system text, messages
+// LlmEvent:   Text, then Done (stop reason, token counts if sent) or Failed (error type)
+```
+
+## Decisions
+
+- 2026-11-30: the user picks one saved model by name, which carries its effort, because effort levels differ by model.
+- 2026-11-30: Claude uses its own API, because its OpenAI-style one ignores effort.
+- 2026-11-30: no OpenAI type until it is needed. It would use the Responses API and always send `store: false`.
+- 2026-11-30: no temperature, because newer Claude models reject values below 1.
+- 2026-11-30: keys are encrypted to protect copied or leaked files. Encryption does not protect them on a rooted phone or from hostile code inside the app's process.
