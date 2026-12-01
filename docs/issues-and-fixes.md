@@ -29,11 +29,4 @@ Kotlin paths below are relative to `app/src/main/kotlin/com/stungeye/any/` unles
 
 ---
 
-## Issue 6: The launch window is always light (Low)
-
-Status: OPEN. Identified: 2026-11-30. Effort: Small.
-
-- Files: `app/src/main/res/values/themes.xml`
-- `Theme.Any` extends `android:Theme.Material.Light.NoActionBar`, so the launch window may flash white in dark mode before Compose draws. Not checked on a device. Compose itself follows dark mode.
-- Direction: use a day/night parent, or a dark theme in `values-night/`.
-- Acceptance: in dark mode, a cold launch shows no light window.
+No open issues.

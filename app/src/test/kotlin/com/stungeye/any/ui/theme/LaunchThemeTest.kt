@@ -5,6 +5,7 @@ import android.view.ContextThemeWrapper
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.stungeye.any.R
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -17,6 +18,12 @@ class LaunchThemeTest {
     @Config(qualifiers = "notnight")
     fun launchTheme_inLightMode_isLight() {
         assertTrue(isLaunchThemeLight())
+    }
+
+    @Test
+    @Config(qualifiers = "night")
+    fun launchTheme_inDarkMode_isDark() {
+        assertFalse(isLaunchThemeLight())
     }
 
     private fun isLaunchThemeLight(): Boolean {
