@@ -1,11 +1,9 @@
 package com.stungeye.llm
 
 import java.io.File
-import java.io.FileOutputStream
 import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption.ATOMIC_MOVE
-import java.nio.file.StandardCopyOption.REPLACE_EXISTING
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
@@ -14,7 +12,6 @@ import kotlinx.serialization.json.Json
 internal class SettingsFile(private val folder: File) {
 
     private val file = File(folder, "settings.json")
-    private val tempFile = File(folder, "settings.json.tmp")
 
     /** A file that cannot be read is set aside, and the result is empty. */
     fun read(): SettingsSnapshot {
@@ -22,16 +19,10 @@ internal class SettingsFile(private val folder: File) {
         return decode() ?: startOver()
     }
 
-    /** A crash partway leaves the old file whole, because the new one is moved into place last. */
     fun write(snapshot: SettingsSnapshot) {
         val content =
             SettingsContent(VERSION, snapshot.providers, snapshot.models, snapshot.defaultModelId)
-        Files.createDirectories(folder.toPath())
-        FileOutputStream(tempFile).use {
-            it.write(Json.encodeToString(content).toByteArray())
-            it.fd.sync()
-        }
-        Files.move(tempFile.toPath(), file.toPath(), ATOMIC_MOVE, REPLACE_EXISTING)
+        replaceFile(file, Json.encodeToString(content).toByteArray())
     }
 
     private fun decode(): SettingsSnapshot? {
