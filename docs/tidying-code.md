@@ -40,7 +40,7 @@ Then decide:
 
 ## Tidyings
 
-The moves to choose from once a tidying is worth doing, not a checklist. When code breaks a convention in `docs/technical-details.md`, the convention says what to move toward, and these moves get it there.
+Common moves to choose from once a tidying is worth doing, not a checklist. Another structure-only move is fine if it fits the reason for tidying better and is no bigger than the job needs. The list being open does not add reasons to tidy. When code breaks a convention in `docs/technical-details.md`, the convention says what to move toward, and these moves get it there.
 
 1. **Guard clauses:** replace nesting with early exits (`?: return`, `require`, `check`).
 2. **Dead code:** delete unused code, resources, and dependencies. Do not comment them out.
