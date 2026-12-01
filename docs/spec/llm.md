@@ -10,7 +10,7 @@
 
 Providers and models:
 
-- A provider has a name, a type (OpenAI-compatible, OpenRouter, or Claude), a base URL, and a key. There can be any number, and more than one of a type. *(planned)*
+- A provider has a name, a type (OpenAI-compatible, OpenRouter, or Claude), a base URL, and a key. There can be any number, and more than one of a type.
 - A base URL is HTTPS and includes its version path. One with a user name, query, or fragment is rejected, because it could hold a secret and the settings file is plain text.
 - A saved model has a provider, the provider's model ID (typed by hand), a name, an effort, and a token limit (16,000 unless changed, always sent). *(planned)*
 - The same model can be saved more than once, for example with different efforts.
@@ -31,12 +31,13 @@ Calls:
 
 Keys:
 
-- Keys are encrypted with an AES key held in Android Keystore, and each is tied to its provider's host. Each app that uses the library has its own AES key. *(planned)*
+- Keys are encrypted with an AES key held in Android Keystore, and each is tied to its provider's host. Each app that uses the library has its own AES key.
 - A saved key is never shown again. The screen says "Key saved". No fingerprint prompt. *(planned)*
 - A key being typed is not kept in the screen's saved state, so it is lost if Android kills the app. *(planned)*
-- Changing a provider's host deletes its key. *(planned)*
+- Changing a provider's host deletes its key. Changing only the path, the port, or upper and lower case does not.
 - A key never appears in errors, logs, or `toString()`. Text from a provider is scrubbed of it, and a bad-key error shows none of the provider's text. *(planned)*
-- A key that cannot be decrypted counts as no key. The app asks for it again and does not crash. *(planned)*
+- A key that cannot be decrypted counts as no key. The app asks for it again and does not crash. *(the asking is planned)*
+- A key cannot be blank, and its provider must be saved first.
 
 Screens:
 
@@ -53,7 +54,7 @@ Backup:
 ## Contracts
 
 - The library is the Android module `:llm`, package `com.stungeye.llm`. It has no UI.
-- Callers can save, replace, delete, and check for a key. Nothing public returns one. *(planned)*
+- Callers can save, replace, delete, and check for a key. Nothing public returns one.
 - Callers see one client, whatever the provider (names may change): *(planned)*
 
 ```kotlin

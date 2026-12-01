@@ -14,6 +14,7 @@ import kotlinx.coroutines.withContext
 /** Keeps settings in one JSON file. Create one per folder, because it caches what it reads. */
 internal class FileLlmSettings(
     folder: File,
+    private val vault: KeyVault,
     private val ioDispatcher: CoroutineDispatcher,
 ) : LlmSettings {
 
@@ -29,10 +30,15 @@ internal class FileLlmSettings(
     override suspend fun saveProvider(provider: Provider) {
         val problems = provider.problems()
         require(problems.isEmpty()) { "The provider cannot be saved: $problems" }
-        change { old -> old.copy(providers = old.providers.saving(provider) { it.id }) }
+        change { old ->
+            // Also true for a new provider, so it never starts with a key left under its ID.
+            if (old.provider(provider.id)?.host != provider.host) vault.delete(provider.id)
+            old.copy(providers = old.providers.saving(provider) { it.id })
+        }
     }
 
     override suspend fun deleteProvider(id: ProviderId) = change { old ->
+        vault.delete(id)
         old.copy(providers = old.providers.filter { it.id != id })
             .withModels(old.models.filter { it.providerId != id })
     }
@@ -61,7 +67,12 @@ internal class FileLlmSettings(
         old.copy(defaultModelId = id)
     }
 
-    /** Writes before it updates the cache, so a failed write changes nothing. */
+    /** Gives [action] the saved provider, or null, and no change happens until it is done. */
+    suspend fun <T> withProvider(id: ProviderId, action: (Provider?) -> T): T = mutex.withLock {
+        withContext(ioDispatcher) { action(load().provider(id)) }
+    }
+
+    /** Writes before it updates the cache, so a failed write changes no settings. */
     private suspend fun change(edit: (SettingsSnapshot) -> SettingsSnapshot) {
         mutex.withLock {
             withContext(ioDispatcher) {
@@ -74,6 +85,8 @@ internal class FileLlmSettings(
 
     private fun load(): SettingsSnapshot = cached.value ?: file.read().also { cached.value = it }
 }
+
+private fun SettingsSnapshot.provider(id: ProviderId) = providers.find { it.id == id }
 
 private fun SettingsSnapshot.withModels(models: List<SavedModel>) =
     copy(

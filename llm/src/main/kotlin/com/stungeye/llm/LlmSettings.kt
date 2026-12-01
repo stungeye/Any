@@ -2,15 +2,21 @@ package com.stungeye.llm
 
 import kotlinx.coroutines.flow.Flow
 
-/** The user's providers and saved models. Saving one with an ID already in use replaces it. */
+/**
+ * The user's providers and saved models. Saving one with an ID already in use replaces it. A change
+ * that cannot be stored throws [java.io.IOException].
+ */
 public interface LlmSettings {
     /** The settings now, then again after every change. */
     public val snapshots: Flow<SettingsSnapshot>
 
-    /** Throws [IllegalArgumentException] if the provider has any [Provider.problems]. */
+    /**
+     * A new host deletes the provider's key first. If the save then fails, the key is gone. Throws
+     * [IllegalArgumentException] if the provider has any [Provider.problems].
+     */
     public suspend fun saveProvider(provider: Provider)
 
-    /** Also deletes the provider's models. */
+    /** Also deletes the provider's key, and its models. If this fails, the key may be gone. */
     public suspend fun deleteProvider(id: ProviderId)
 
     /**

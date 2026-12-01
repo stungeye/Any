@@ -6,6 +6,10 @@ import kotlinx.coroutines.Dispatchers
 
 /** The one way in. Create one per process, because it caches what it reads. */
 public class Llm(context: Context) {
-    public val settings: LlmSettings =
-        FileLlmSettings(File(context.filesDir, "llm"), Dispatchers.IO)
+    private val vault = EncryptedKeyFiles(File(context.noBackupFilesDir, "llm"))
+    private val fileSettings = FileLlmSettings(File(context.filesDir, "llm"), vault, Dispatchers.IO)
+
+    public val settings: LlmSettings = fileSettings
+
+    public val keys: ApiKeys = StoredApiKeys(fileSettings, vault)
 }

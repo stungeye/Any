@@ -1,6 +1,6 @@
 # Plan: LLM library
 
-Status: ACCEPTED 2026-12-01. Phase 2 is next.
+Status: Phase 2 awaiting review (accepted 2026-12-01)
 
 ## Goal
 
@@ -82,9 +82,9 @@ Goal: a key can be saved, replaced, and deleted, and read only inside `:llm`.
 Needs from the human: none.
 Core rules: *Keys are stored encrypted*: device tests that the stored file does not contain the key and sits in the no-backup folder.
 
-- [ ] `ApiKeys`: AES-256-GCM with a Keystore key, one entry per provider, tied to the provider's ID and host. Test first (device): the two core rule tests, round trip, another host cannot decrypt, and a corrupt file or lost Keystore key counts as no key.
-- [ ] Saving a provider with a new host, or deleting it, deletes its key first. Test first: JVM tests with a fake key store.
-- [ ] Test (JVM): the methods of `ApiKeys` are exactly save, delete, and has.
+- [x] `ApiKeys`: AES-256-GCM with a Keystore key, one entry per provider, tied to the provider's ID and host. Test first (device): the two core rule tests, round trip, another host cannot decrypt, and a corrupt file or lost Keystore key counts as no key.
+- [x] Saving a provider with a new host, or deleting it, deletes its key first. Test first: JVM tests with a fake key store.
+- [x] Test (JVM): the methods of `ApiKeys` are exactly save, delete, and has.
 
 ### Phase 3: Provider screens
 
@@ -156,18 +156,29 @@ Core rules: the Phase 5 key tests, run against this format too.
 - 2026-12-01: plan accepted, including the rules added while writing the phases. Spec written.
 - 2026-12-01: Phase 1 built. Questions 11 and 12 decided at the start.
 - 2026-12-01: Phase 1 approved.
+- 2026-12-01: Phase 2 built. A key is saved by provider ID, and the host comes from the saved provider, so a caller cannot tie a key to another host.
 
 ## Handoff
 
-Phase 1 is built and approved: `:llm` stores providers and models (`Llm(context).settings`). `:app` does not use it yet. No provider has been called.
+Phases 1 and 2 are built: `:llm` stores providers and models (`Llm(context).settings`) and keys (`Llm(context).keys`). `:app` does not use it yet. No provider has been called.
 
-- `SettingsSnapshot.startedOver` is for Settings to say that the file could not be read. It stays true across restarts until something is saved.
+For Phase 3:
+
+- Save the provider first, then its key. `keys.save` rejects a provider that is not saved, and saving a new provider or a new host deletes any key under its ID.
+- If saving a new host fails, its key is already gone. The form should check `keys.has` again after a failed save.
+- `keys.has` is false for a Keystore failure that passes, too. The key is not deleted, and is back on the next check.
+- `keys.has` is a one-time check, not a `Flow`. Check again after saving a key or changing a provider.
+- `keys.save` and `keys.delete` throw `IOException` if they fail, as settings changes do. Keystore failures in `keys.save` are included.
+- `SettingsSnapshot.startedOver` is for Settings to say that the file could not be read. It stays true across restarts until something is saved. Keys of the providers in that file stay on disk, encrypted and unused.
 - Two models may have the same name. The spec does not forbid it.
-- A settings change is written before the in-memory copy changes, under one lock (`FileLlmSettings.change`). Phase 2's rule "delete the key first" goes in `saveProvider` and `deleteProvider`.
 - IDs are made by the caller, with `ProviderId.random()` and `SavedModelId.random()`.
-- Emulator and `:llm:connectedDebugAndroidTest` work. The `:llm` device tests run in their own test app, so they do not touch Any's data.
 
+For Phase 5: no test yet checks that nothing is logged. The shared HTTP code reads a key with `KeyVault.read(id, host)`. Read it and the provider together, inside `FileLlmSettings.withProvider`. A key is saved as typed, so it may hold spaces or a line break at its ends. Check what OkHttp does with a bad header value: its error must not quote the key.
+
+Not tested: the Keystore error flags that keep the AES key (`meansKeyIsBroken`). No test can make Android's `KeyStoreException`. The one retry before a new AES key is tested.
+
+- Emulator and `:llm:connectedDebugAndroidTest` work. The `:llm` device tests run in their own test app, so they do not touch Any's data or its Keystore key.
 - The agent never handles a real key. Tests use made-up ones. The human types real keys on the phone.
 - Doc facts in Findings were read through a fetch tool, some only in part. Phases 5 and 7 start by reading them again.
 
-First step of Phase 2: start with the device test that the stored key file does not contain the key. No new library is needed.
+First step of Phase 3: build `Llm` in one place in `:app` and pass it in.

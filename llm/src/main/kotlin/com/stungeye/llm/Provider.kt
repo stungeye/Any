@@ -25,6 +25,10 @@ public data class Provider(
     val type: ProviderType,
     val baseUrl: String,
 ) {
+    /** Null only if [problems] would reject the base URL. Hosts ignore case. */
+    internal val host: String?
+        get() = runCatching { URI(baseUrl) }.getOrNull()?.host?.lowercase()
+
     /** Why this provider may not be saved. Empty if it may. */
     public fun problems(): Set<ProviderProblem> =
         setOfNotNull(

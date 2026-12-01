@@ -25,6 +25,8 @@ class FileLlmSettingsTest {
 
     private val folder by lazy { File(temp.root, "llm") }
     private val file by lazy { File(folder, "settings.json") }
+    private val vault = FakeKeyVault()
+    private val p1 = ProviderId("p1")
 
     // Saving and reloading
 
@@ -118,6 +120,118 @@ class FileLlmSettingsTest {
         assertEquals(listOf("p2"), snapshot.providers.map { it.id.value })
         assertEquals(listOf("m2"), snapshot.models.map { it.id.value })
     }
+
+    // The providers' keys
+
+    @Test
+    fun `saving a provider with a new host deletes its key`() = runTest {
+        val settings = openWithKey()
+
+        settings.saveProvider(testProvider(baseUrl = "https://other.example.com/v1"))
+
+        assertFalse(vault.holdsKeyOf(p1))
+    }
+
+    @Test
+    fun `saving a provider with the same host keeps its key`() = runTest {
+        val settings = openWithKey()
+
+        settings.saveProvider(testProvider(name = "Renamed", baseUrl = "https://EXAMPLE.com/v2"))
+
+        assertTrue(vault.holdsKeyOf(p1))
+    }
+
+    @Test
+    fun `saving a new provider deletes a key left under its ID`() = runTest {
+        vault.write(p1, "example.com", "made-up-key")
+
+        open().saveProvider(testProvider())
+
+        assertFalse(vault.holdsKeyOf(p1))
+    }
+
+    @Test
+    fun `an invalid provider with a new host keeps the key`() = runTest {
+        val settings = openWithKey()
+
+        assertRejected {
+            settings.saveProvider(testProvider(baseUrl = "http://other.example.com/v1"))
+        }
+
+        assertTrue(vault.holdsKeyOf(p1))
+    }
+
+    @Test
+    fun `deleting a provider deletes only its key`() = runTest {
+        val settings = openWithKey()
+        settings.saveProvider(testProvider(id = "p2"))
+        vault.write(ProviderId("p2"), "example.com", "another-made-up-key")
+
+        settings.deleteProvider(p1)
+
+        assertFalse(vault.holdsKeyOf(p1))
+        assertTrue(vault.holdsKeyOf(ProviderId("p2")))
+    }
+
+    @Test
+    fun `the key is deleted before the new host is saved`() = runTest {
+        val settings = openWithKey()
+        var savedAtDelete = ""
+        vault.beforeDelete = { savedAtDelete = file.readText() }
+
+        settings.saveProvider(testProvider(baseUrl = "https://other.example.com/v1"))
+
+        assertTrue(savedAtDelete.contains("https://example.com/v1"))
+    }
+
+    @Test
+    fun `the key is deleted before its provider`() = runTest {
+        val settings = openWithKey()
+        var savedAtDelete = ""
+        vault.beforeDelete = { savedAtDelete = file.readText() }
+
+        settings.deleteProvider(p1)
+
+        assertTrue(savedAtDelete.contains("https://example.com/v1"))
+    }
+
+    @Test
+    fun `a new host is not saved if the key cannot be deleted`() = runTest {
+        val settings = openWithKey()
+        vault.failDeletes()
+
+        assertSaveFails {
+            settings.saveProvider(testProvider(baseUrl = "https://other.example.com/v1"))
+        }
+
+        assertEquals(listOf(testProvider()), settings.now().providers)
+        assertEquals(listOf(testProvider()), open().now().providers)
+    }
+
+    @Test
+    fun `a provider is not deleted if its key cannot be`() = runTest {
+        val settings = openWithKey()
+        vault.failDeletes()
+
+        assertSaveFails { settings.deleteProvider(p1) }
+
+        assertEquals(listOf(testProvider()), settings.now().providers)
+        assertEquals(listOf(testProvider()), open().now().providers)
+    }
+
+    @Test
+    fun `a save that fails after the key is deleted keeps the old host and needs the key again`() =
+        runTest {
+            val settings = openWithKey()
+            blockTempFile()
+
+            assertSaveFails {
+                settings.saveProvider(testProvider(baseUrl = "https://other.example.com/v1"))
+            }
+
+            assertEquals(listOf(testProvider()), settings.now().providers)
+            assertFalse(vault.holdsKeyOf(p1))
+        }
 
     // Models
 
@@ -301,12 +415,19 @@ class FileLlmSettingsTest {
         assertEquals(listOf(testModel(name = "Renamed")), open().now().models)
     }
 
-    private fun TestScope.open() = FileLlmSettings(folder, StandardTestDispatcher(testScheduler))
+    private fun TestScope.open() =
+        FileLlmSettings(folder, vault, StandardTestDispatcher(testScheduler))
 
     private suspend fun TestScope.openWithProviderAndModel() =
         open().apply {
             saveProvider(testProvider())
             saveModel(testModel())
+        }
+
+    private suspend fun TestScope.openWithKey() =
+        open().apply {
+            saveProvider(testProvider())
+            vault.write(p1, "example.com", "made-up-key")
         }
 
     private suspend fun assertSaveFails(action: suspend () -> Unit) {
