@@ -18,17 +18,18 @@ Providers and models:
 - The first saved model becomes the default. Deleting the default leaves none until the user picks one.
 - Renaming a saved model breaks nothing that uses it.
 - Deleting a provider asks first, then deletes its key and its models.
-- Effort "model default" sends no effort setting. Any never swaps one level for another. If the provider rejects a level, the error says so. (OpenRouter itself swaps a level the model lacks for the nearest one.) *(planned)*
+- Effort "model default" sends no effort setting. Any never swaps one level for another. If the provider rejects a level, the error says so. (OpenRouter itself swaps a level the model lacks for the nearest one.)
 - A settings file that cannot be read is set aside, not deleted. Settings start empty and say so.
 
 Calls:
 
-- A call names a saved model and streams text. Cancelling stops the request. *(planned)*
-- A call ends in done or in one error type: no key, bad key, rate limit, offline, timeout, rejected request, ran out of tokens, other. *(planned)*
-- A reply cut off by the token limit, even an empty one, is "ran out of tokens". Thinking can use up the limit. *(planned)*
-- A call times out after 15 seconds without a connection, or 2 minutes with no data. There are no automatic retries and no fallback to another model. *(planned)*
-- If a call fails partway, the text already streamed stays. *(planned)*
-- Redirects are never followed. *(planned)*
+- A call names a saved model and streams text. Cancelling stops the request.
+- Calls work with every provider type. *(planned: Claude)*
+- A call ends in done or in one error type: no key, bad key, rate limit, offline, timeout, rejected request, ran out of tokens, other.
+- A reply cut off by the token limit, even an empty one, is "ran out of tokens". Thinking can use up the limit.
+- A call times out after 15 seconds without a connection, or 2 minutes with no data. There are no automatic retries and no fallback to another model.
+- If a call fails partway, the text already streamed stays.
+- Redirects are never followed.
 
 Keys:
 
@@ -37,7 +38,7 @@ Keys:
 - A saved key is never shown again. The screen says "Key saved". No fingerprint prompt.
 - A key being typed is not kept in the screen's saved state, so it is lost if Android kills the app. Nothing else typed on the form is kept either. Rotation keeps it all.
 - Changing a provider's host deletes its key. Changing only the path, the port, or upper and lower case does not.
-- A key never appears in errors, logs, or `toString()`. Text from a provider is scrubbed of it, and a bad-key error shows none of the provider's text. *(planned)*
+- A key never appears in errors, logs, or `toString()`. Text from a provider is scrubbed of it, and a bad-key error shows none of the provider's text.
 - A key that cannot be decrypted counts as no key. The app asks for it again ("Key needed") and does not crash.
 - A key cannot be blank, and its provider must be saved first.
 
@@ -62,12 +63,13 @@ Backup:
 
 - The library is the Android module `:llm`, package `com.stungeye.llm`. It has no UI.
 - Callers can save, replace, delete, and check for a key. Nothing public returns one.
-- Callers see one client, whatever the provider (names may change): *(planned)*
+- Callers see one client, whatever the provider. It never throws:
 
 ```kotlin
 interface LlmClient { fun stream(request: LlmRequest): Flow<LlmEvent> }
 // LlmRequest: saved model ID, system text, messages
-// LlmEvent:   Text, then Done (stop reason, token counts if sent) or Failed (error type)
+// LlmEvent:   Text, then Done (stop reason, token counts if sent)
+//             or Failed (error type, the provider's message with the key taken out)
 ```
 
 ## Decisions

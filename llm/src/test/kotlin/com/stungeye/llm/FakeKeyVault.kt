@@ -16,8 +16,13 @@ internal class FakeKeyVault : KeyVault {
         keys[id] = host to key
     }
 
-    override fun read(id: ProviderId, host: String): String? =
-        keys[id]?.takeIf { it.first == host }?.second
+    /** Runs before each read. */
+    var beforeRead: () -> Unit = {}
+
+    override fun read(id: ProviderId, host: String): String? {
+        beforeRead()
+        return keys[id]?.takeIf { it.first == host }?.second
+    }
 
     override fun delete(id: ProviderId) {
         beforeDelete()

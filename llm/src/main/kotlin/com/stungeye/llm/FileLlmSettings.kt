@@ -76,6 +76,11 @@ internal class FileLlmSettings(
         withContext(ioDispatcher) { action(load().provider(id)) }
     }
 
+    /** Gives [action] the settings, and no change happens until it is done. */
+    suspend fun <T> withSnapshot(action: (SettingsSnapshot) -> T): T = mutex.withLock {
+        withContext(ioDispatcher) { action(load()) }
+    }
+
     /** Writes before it updates the cache, so a failed write changes no settings. */
     private suspend fun change(edit: (SettingsSnapshot) -> SettingsSnapshot) {
         mutex.withLock {

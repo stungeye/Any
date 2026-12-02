@@ -42,6 +42,12 @@ In `:llm`:
 | `EncryptedKeyFiles`         | `EncryptedKeyFiles.kt` | The key files                                          |
 | `KeyCipher`                 | `KeyCipher.kt`       | Internal: encrypt and decrypt with a named AES key       |
 | `KeystoreCipher`            | `KeystoreCipher.kt`  | AES-256-GCM with keys in Android Keystore                |
+| `LlmClient`                 | `LlmClient.kt`       | Public interface: stream a reply. Requests and events    |
+| `HttpLlmClient`             | `HttpLlmClient.kt`   | The only code that puts a key in a request. HTTP rules, errors, cancelling |
+| `WireFormat`                | `WireFormat.kt`      | Internal: one provider API. Status codes to errors, and the format for each type |
+| `ChatCompletions`           | `ChatCompletions.kt` | The Chat Completions format, for OpenAI-compatible and OpenRouter |
+| `ServerSentEventReader`     | `ServerSentEvents.kt` | Reads a streamed reply into events                      |
+| `KeyScrubber`               | `KeyScrubber.kt`     | Takes the key out of what a provider sends back          |
 
 `:llm` uses explicit API mode, so public declarations are marked `public`. Make the rest `internal` or `private`.
 
@@ -95,6 +101,13 @@ These are the target shape for all new code, and the one place they are written 
 
 - Formatting belongs to ktfmt (kotlinlang style), applied by `spotlessApply`. Do not format by hand or tidy for layout.
 - Lint stays at zero issues, unused resources included. A `@Suppress` or lint `ignore` carries a comment saying why.
+
+## Networking
+
+- `:llm` calls providers with OkHttp. `llmHttpClient` in `HttpLlmClient.kt` holds the HTTP rules from the spec's Calls section. `retryOnConnectionFailure(false)` also stops OkHttp sending a call again after a 408. OkHttp still sends one again after a 503 that asks to wait 0 seconds, so a network interceptor removes `Retry-After`.
+- A format names the header the key goes in, but never holds the key. A key is trimmed when read. One with any character that is not visible ASCII is a bad key, and is never put in a header, because OkHttp's error for a bad header value would quote it.
+- `:llm` declares `INTERNET`. OkHttp's Android build declares it too, and adds an `androidx.startup` initializer to the merged manifest.
+- JVM tests call a fake provider over HTTPS with `mockwebserver3` and `okhttp-tls` (`ClientHarness`). `LlmClientFormatTest` and `KeyLeakTest` run once for each format in `FormatFixture.kt`.
 
 ## Manifest
 

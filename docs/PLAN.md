@@ -1,6 +1,6 @@
 # Plan: LLM library
 
-Status: ACCEPTED 2026-12-01. Phase 5 is next.
+Status: Phase 5 awaiting review.
 
 ## Goal
 
@@ -125,10 +125,24 @@ Goal: `LlmClient` streams in the Gemini and OpenRouter styles, tested against a 
 Needs from the human: none.
 Core rules: groundwork for *Generated apps never see API keys*: the key tests below.
 
-- [ ] Read the Gemini and OpenRouter docs for the token limit field, token counts, and error bodies. Put the answers in Findings.
-- [ ] Shared HTTP on OkHttp, and the Chat Completions format on top. It adds the key, follows no redirects, makes no retries (`retryOnConnectionFailure(false)`), and maps errors. Test first: one shared test class that runs against every format, covering text, done, each error type, cancel, cut-off reply, broken stream, and effort sent or left out. A separate test covers OpenRouter's effort field.
-- [ ] Key tests: with a server that echoes the key, no event, error, or `toString()` contains it. A redirect to a second server sends it nothing.
-- [ ] `INTERNET` permission in `:llm`, and the redirect test again on a device, on real networking.
+- [x] Read the Gemini and OpenRouter docs for the token limit field, token counts, and error bodies. Put the answers in Findings.
+- [x] Shared HTTP on OkHttp, and the Chat Completions format on top. It adds the key, follows no redirects, makes no retries (`retryOnConnectionFailure(false)`), and maps errors. Test first: one shared test class that runs against every format, covering text, done, each error type, cancel, cut-off reply, broken stream, and effort sent or left out. A separate test covers OpenRouter's effort field.
+- [x] Key tests: with a server that echoes the key, no event, error, or `toString()` contains it. A redirect to a second server sends it nothing.
+- [x] `INTERNET` permission in `:llm`, and the redirect test again on a device, on real networking.
+
+Findings, 2026-12-01 (docs read through a fetch tool; no live call made):
+
+- Gemini (`aistudio.google.com/docs/openai`): `Authorization: Bearer`, top-level `reasoning_effort`. The page names no token limit field, no `finish_reason` values, and no error body for this endpoint. One example sends `stream_options: {"include_usage": true}`. Its errors page covers another API: `{"error": {"code", "message"}}`, 401 for a bad key, 429 rate limit, 503 overloaded. The troubleshooting page says a leaked key gets 403.
+- OpenRouter: `Authorization: Bearer`, `reasoning: {"effort": ...}`. `max_tokens` is deprecated but kept; `max_completion_tokens` shares its budget, and thinking counts against it. Thinking that uses it all gives `finish_reason: "length"` with no text. Usage (`prompt_tokens`, `completion_tokens`) always comes in the last chunk before `data: [DONE]`; `stream_options` has no effect. Comment lines like `: OPENROUTER PROCESSING` come at any time. Errors are `{"error": {"code", "message", "metadata"}}`, with 401 bad key, 402 no credits, 403 moderation or limits, 408 timeout, 429 rate limit, 502 and 503 provider down. An error mid-stream is a `data:` chunk with a top-level `error` and `finish_reason: "error"`, and the status stays 200. `finish_reason` is one of `stop`, `length`, `content_filter`, `tool_calls`, `error`.
+- So the format sends `max_tokens`, the one field both accept, and always asks for usage. A status of 401 is a bad key. Other 4xx are rejected requests, with the provider's message, so 403 for a leaked key or moderation says why. Phase 6's live Test checks Gemini's token field and bad-key status.
+
+Findings while building, 2026-12-01:
+
+- Tidy first: no signal. The client is new code in new files. `FileLlmSettings` gained `withSnapshot` next to `withProvider`.
+- Changed how: the key is trimmed when read, and a key with any character that is not visible ASCII is a bad key, never put in a header. OkHttp's error for a bad value in `x-api-key` (Phase 7) would quote it.
+- `INTERNET`: OkHttp's Android build already declares it, so the device redirect test passed before `:llm` declared it, and could not go red. `:llm` declares it anyway. OkHttp also adds an `androidx.startup` initializer to the app's manifest.
+- The client code came before some of its tests in this phase, so each guard was checked by breaking it: retries on, redirects on, no cancel, and no hold-back in the scrubber each fail a test. A first test for "no retries" (a dropped connection) still passed with retries on, so it was replaced: with retries on, OkHttp sends a call again after a 408, and that test now counts requests.
+- Code review (subagent). Fixed test-first: OkHttp sends a call again after a 503 that asks to wait 0 seconds, even with retries off, so a network interceptor removes `Retry-After`. A settings file edited to plain HTTP would have sent the key in the clear; a provider with any problem now gets no call. `stream()` could throw if the settings file could not be set aside. Most of a key, held back at the end of a stream, was sent unmasked. Also: an event type carried over to the next event, Gemini-style list errors mid-stream lost their message, a later usage chunk could wipe a count, a cancel assertion proved nothing, and the device test left a Keystore key. Not fixed: a key holding `"` or `\` echoed inside JSON-in-a-string, an echoed key with its last characters cut off mid-reply, and bare CR line endings. Real keys and providers do not do these.
 
 ### Phase 6: Test button
 
@@ -189,26 +203,26 @@ Core rules: the Phase 5 key tests, run against this format too.
 - 2026-12-01: Phase 4 started. Questions 18 to 20 decided at the start.
 - 2026-12-01: Phase 4 built. Issue 10 logged.
 - 2026-12-01: Phase 4 approved.
+- 2026-12-01: Phase 5 built.
 
 ## Handoff
 
-Phases 1 to 4 are built and approved.
+Phases 1 to 4 are approved. Phase 5 is built and awaiting review.
 
 What is there now:
 
 - `AnyApplication` builds the one `Llm`. `MainActivity` passes `llm.settings` and `llm.keys` to `MainNavigation`, which gives them to each ViewModel's constructor. Each nav entry has its own ViewModel store, cleared when the entry is popped.
 - Destinations: `Main`, `Settings`, `EditProvider(id, isNew, visit)`, `EditModel(id, isNew, visit)`. A new provider or model gets its ID when the form opens, so the form keeps it if Android kills the app. `visit` makes each opening its own entry: an entry that is still fading out keeps its ViewModel, and reusing it closed the new form at once (TalkBack can tap during the fade). Screens leave with `backStack.remove(key)`, and open with `open(from, to)`, which only adds while `from` is on top, so double taps are safe.
-- `SettingsViewModel` stops when Settings is hidden, forgets what it showed, and starts again at Loading when it shows. That is what checks the keys again after the form saves one. It lists models with their provider's name, and `chooseDefault` stores the default at once. A failed choice shows an error until the next try or visit.
-- `ProviderViewModel` and `ModelViewModel` share a shape: a `Form` state with `isBusy`, Save that ends in `Done`, edits ignored and Back caught while busy, and a change that runs to the end if the user leaves. A new model's form offers every saved provider and picks the first. Picking a provider whose type lacks the effort resets it to model default. The token limit is kept as typed text, and anything that is not a whole number above 0 is a problem.
-- Effort labels live in `ui/model/EffortLabel.kt`, used by Settings and the model form. `ProviderType.effortChoices` in `:llm` says which efforts each type offers.
-- Test fakes: `app/src/test/.../testing/FakeLlm.kt` (settings and keys that fail or wait on demand, with `testProvider()` and `testModel()`) and `MainDispatcherRule.kt`.
-- Device tests in `SettingsNavigationTest` add and delete a provider named "Made-up provider for device tests", and a model under it, in the debug build's real settings. They delete only that provider afterwards, which deletes its models.
+- `SettingsViewModel` stops when Settings is hidden, forgets what it showed, and starts again at Loading when it shows. `ProviderViewModel` and `ModelViewModel` share a shape: a `Form` state with `isBusy`, Save that ends in `Done`, edits ignored and Back caught while busy, and a change that runs to the end if the user leaves.
+- Test fakes in `:app`: `app/src/test/.../testing/FakeLlm.kt` (settings and keys that fail or wait on demand) and `MainDispatcherRule.kt`. It has no client yet.
+- `Llm.client` is an `LlmClient`. `HttpLlmClient` reads the model, provider, and key in one `FileLlmSettings.withSnapshot`, then streams on the IO dispatcher inside a `callbackFlow`, whose close cancels the OkHttp call. A Claude provider fails with `OTHER` until Phase 7 adds its format in `formatOf`.
+- Errors: `Failed(error, providerMessage)`. The message is the provider's own words with the key replaced by `[key]`, or null. Phase 6 maps each `LlmError` to plain words; it can show the provider's message for `REJECTED`, for example when a model rejects an effort.
+- Tests: `LlmClientFormatTest` and `KeyLeakTest` run once per fixture in `FormatFixture.kt`. Phase 7 adds a Claude fixture to both lists. `ClientHarness` gives each test an HTTPS fake provider and a saved model with a made-up key. `HttpLlmClientTest` (device) repeats the redirect test on real networking and real key storage.
+- Nothing in `:llm` logs, but no test checks that.
 
-For Phase 5: no test yet checks that nothing is logged. The shared HTTP code reads a key with `KeyVault.read(id, host)`. Read it and the provider together, inside `FileLlmSettings.withProvider`. The form trims a key's ends, but a key saved another way may hold spaces or a line break there. Check what OkHttp does with a bad header value: its error must not quote the key. Effort `MODEL_DEFAULT` sends no effort field.
-
-For Phase 6: Test goes on the model form, off while there are unsaved changes. Save now closes the form, so it may need to stay open then.
+For Phase 6: Test goes on the model form, off while there are unsaved changes. Save now closes the form, so it may need to stay open then. `FakeLlm` needs a fake client. Phase 6's live run should check Gemini's token field (`max_tokens`) and what status a bad Gemini key gets (see Findings).
 
 - The agent never handles a real key. Tests use made-up ones. The human types real keys on the phone.
-- Doc facts in Findings were read through a fetch tool, some only in part. Phases 5 and 7 start by reading them again.
+- Doc facts in Findings were read through a fetch tool, some only in part. Phase 7 starts by reading the Claude docs again.
 
-First step of Phase 5: read the Gemini and OpenRouter docs for the token limit field, token counts, and error bodies.
+First step of Phase 6: a ViewModel test for Test streaming a reply with a fake client.

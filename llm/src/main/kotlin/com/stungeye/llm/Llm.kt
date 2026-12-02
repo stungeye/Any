@@ -12,4 +12,7 @@ public class Llm(context: Context) {
     public val settings: LlmSettings = fileSettings
 
     public val keys: ApiKeys = StoredApiKeys(fileSettings, vault)
+
+    public val client: LlmClient =
+        HttpLlmClient(fileSettings, vault, llmHttpClient(), Dispatchers.IO)
 }

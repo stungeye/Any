@@ -22,11 +22,15 @@ class ApiKeysTest {
     }
 
     @Test
-    fun `Llm offers only the settings and keys interfaces`() {
+    fun `Llm offers only the client, settings, and keys interfaces`() {
         val offered = Llm::class.java.declaredMethods.filter { Modifier.isPublic(it.modifiers) }
 
         assertEquals(
-            listOf("getKeys" to ApiKeys::class.java, "getSettings" to LlmSettings::class.java),
+            listOf(
+                "getClient" to LlmClient::class.java,
+                "getKeys" to ApiKeys::class.java,
+                "getSettings" to LlmSettings::class.java,
+            ),
             offered.map { it.name to it.returnType }.sortedBy { it.first },
         )
     }
@@ -41,6 +45,14 @@ class ApiKeysTest {
             getters.map { it.genericReturnType.typeName },
         )
         assertEquals(setOf("kotlin.Unit"), changes.map { kotlinResult(it) }.toSet())
+    }
+
+    @Test
+    fun `LlmClient returns only events`() {
+        assertEquals(
+            listOf("stream: kotlinx.coroutines.flow.Flow<com.stungeye.llm.LlmEvent>"),
+            LlmClient::class.java.methods.map { "${it.name}: ${it.genericReturnType.typeName}" },
+        )
     }
 
     /** Kotlin adds a suffix to the name, because the parameter is a value class. */
