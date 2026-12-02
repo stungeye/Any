@@ -23,6 +23,7 @@ The main screen has no data yet. The Settings and Provider screens follow the ro
 | Settings           | `ui/settings/`          | Lists providers, and whether each has a key      |
 | Provider form      | `ui/provider/`          | Adds, edits, and deletes a provider and its key  |
 | `BackTopBar`       | `ui/common/BackTopBar.kt` | Top bar with a title and a back arrow          |
+| Form parts         | `ui/common/FormParts.kt` | Text field, radio list, and delete dialog for forms |
 | Theme              | `ui/theme/`             | `AnyTheme`: the phone's wallpaper colours (dynamic color), and typography |
 
 In `:llm`:

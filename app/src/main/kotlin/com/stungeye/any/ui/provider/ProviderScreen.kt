@@ -5,25 +5,18 @@ import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.TextObfuscationMode
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedSecureTextField
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -33,11 +26,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -47,6 +38,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.stungeye.any.R
 import com.stungeye.any.ui.common.BackTopBar
+import com.stungeye.any.ui.common.ChoiceList
+import com.stungeye.any.ui.common.DeleteDialog
+import com.stungeye.any.ui.common.FormField
 import com.stungeye.any.ui.theme.AnyTheme
 import com.stungeye.llm.Provider
 import com.stungeye.llm.ProviderId
@@ -117,11 +111,11 @@ fun ProviderScreen(
                     FormButtons(state, onSave, onAsk)
                 }
                 state.asking?.let { question ->
-                    QuestionDialog(
-                        question,
-                        state.saved?.name.orEmpty(),
-                        onAnswerYes,
-                        onAnswerNo,
+                    DeleteDialog(
+                        title = stringResource(question.title, state.saved?.name.orEmpty()),
+                        explanation = stringResource(question.explanation),
+                        onYes = onAnswerYes,
+                        onNo = onAnswerNo,
                     )
                 }
             }
@@ -151,7 +145,13 @@ private fun ProviderFields(
         )
         Text(stringResource(R.string.provider_type), style = MaterialTheme.typography.titleSmall)
         if (form.saved == null) {
-            TypePicker(form.type, onTypeChange, enabled = !form.isBusy)
+            ChoiceList(
+                choices = ProviderType.entries,
+                picked = form.type,
+                label = { stringResource(it.label) },
+                onPick = onTypeChange,
+                enabled = !form.isBusy,
+            )
         } else {
             Text(stringResource(form.type.label))
         }
@@ -165,35 +165,6 @@ private fun ProviderFields(
             keyboardOptions =
                 KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Uri),
         )
-    }
-}
-
-@Composable
-private fun TypePicker(
-    picked: ProviderType,
-    onPick: (ProviderType) -> Unit,
-    enabled: Boolean,
-    modifier: Modifier = Modifier,
-) {
-    Column(modifier = modifier.selectableGroup()) {
-        ProviderType.entries.forEach { type ->
-            Row(
-                modifier =
-                    Modifier.fillMaxWidth()
-                        .selectable(
-                            selected = type == picked,
-                            enabled = enabled,
-                            role = Role.RadioButton,
-                            onClick = { onPick(type) },
-                        )
-                        .heightIn(min = 48.dp),
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                RadioButton(selected = type == picked, onClick = null, enabled = enabled)
-                Text(stringResource(type.label))
-            }
-        }
     }
 }
 
@@ -289,52 +260,6 @@ private fun FormButtons(
             }
         }
     }
-}
-
-@Composable
-private fun FormField(
-    value: String,
-    onValueChange: (String) -> Unit,
-    @StringRes label: Int,
-    @StringRes error: Int?,
-    enabled: Boolean,
-    keyboardOptions: KeyboardOptions,
-    modifier: Modifier = Modifier,
-    @StringRes hint: Int? = null,
-) {
-    OutlinedTextField(
-        value = value,
-        onValueChange = onValueChange,
-        modifier = modifier.fillMaxWidth(),
-        enabled = enabled,
-        label = { Text(stringResource(label)) },
-        supportingText = (error ?: hint)?.let { { Text(stringResource(it)) } },
-        isError = error != null,
-        keyboardOptions = keyboardOptions,
-        singleLine = true,
-    )
-}
-
-@Composable
-private fun QuestionDialog(
-    question: ProviderQuestion,
-    providerName: String,
-    onYes: () -> Unit,
-    onNo: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    AlertDialog(
-        onDismissRequest = onNo,
-        confirmButton = {
-            TextButton(onClick = onYes) { Text(stringResource(R.string.delete)) }
-        },
-        modifier = modifier,
-        dismissButton = {
-            TextButton(onClick = onNo) { Text(stringResource(R.string.cancel)) }
-        },
-        title = { Text(stringResource(question.title, providerName)) },
-        text = { Text(stringResource(question.explanation)) },
-    )
 }
 
 private val ProviderUiState.title: Int
