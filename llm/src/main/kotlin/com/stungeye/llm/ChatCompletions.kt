@@ -3,14 +3,11 @@ package com.stungeye.llm
 import com.stungeye.llm.LlmEvent.Done
 import com.stungeye.llm.LlmEvent.Failed
 import com.stungeye.llm.LlmEvent.Text
-import kotlinx.serialization.SerializationException
-import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
@@ -108,18 +105,3 @@ internal data class ChatCompletions(private val effortField: EffortField) : Wire
         }
     }
 }
-
-/** Null if the text is not a JSON object. Gemini may send a list holding one error object. */
-private fun parseObject(text: String): JsonObject? {
-    val json =
-        try {
-            Json.parseToJsonElement(text)
-        } catch (_: SerializationException) {
-            return null
-        }
-    return ((json as? JsonArray)?.firstOrNull() ?: json) as? JsonObject
-}
-
-private fun JsonObject.string(name: String): String? = (get(name) as? JsonPrimitive)?.contentOrNull
-
-private fun JsonObject.int(name: String): Int? = (get(name) as? JsonPrimitive)?.intOrNull
