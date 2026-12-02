@@ -1,6 +1,6 @@
 # Plan: LLM library
 
-Status: Phase 9 awaiting review. Accepted 2026-12-01.
+Status: COMPLETE 2026-12-02. Accepted 2026-12-01.
 
 ## Goal
 
@@ -338,8 +338,13 @@ Findings while building, 2026-12-02:
 - 2026-12-02: Phase 8 approved.
 - 2026-12-02: Phase 9 built. The human OK'd one made-up key sent to Gemini from the emulator, and decided question 29. The call showed Gemini answers a bad key with status 400; fixed. Issue 13 logged.
 - 2026-12-02: the human ran Test on the phone with a real Gemini key. `gemini-3.5-flash-lite` replied at model default, Low, and High, and ran out of tokens at a limit of 20. Busier models were overloaded on the free tier. A wrong key said the provider did not accept it.
+- 2026-12-02: Phase 9 approved. The human accepted the whole plan as done. Plan archived.
 
 ## Handoff
+
+The plan is complete. All nine phases are built and approved. Real-key runs are recorded for OpenAI and Gemini. None is recorded for Claude, which the goal names; the human accepted the plan as done. Open issues from this plan: 8, 10, 11, 13 (`docs/issues-and-fixes.md`).
+
+The notes below are kept as they were at the end of Phase 9.
 
 Phases 1 to 9 are built. Phase 9 (Gemini type on Interactions) awaits the human's review. It is the last phase: once approved and the real-key runs are in, finish the plan as `docs/feature-forge.md` step 7 says.
 
