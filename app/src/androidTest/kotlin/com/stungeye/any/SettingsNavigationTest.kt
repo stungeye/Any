@@ -74,7 +74,7 @@ class SettingsNavigationTest {
         field("Name").performTextInput(NAME)
 
         tapBackArrow()
-        composeTestRule.onNodeWithText("Providers").assertIsDisplayed()
+        waitForShown("Providers")
         openAddProvider()
 
         composeTestRule.onNodeWithText(NAME).assertDoesNotExist()
@@ -86,9 +86,11 @@ class SettingsNavigationTest {
         openSettings()
         openAddProvider()
         fillIn()
+        // Scrolling needs the clock, so it happens before the clock stops.
+        val save = composeTestRule.onNodeWithText("Save").performScrollTo()
         composeTestRule.mainClock.autoAdvance = false
 
-        tap("Save")
+        save.performClick()
         composeTestRule.mainClock.advanceTimeUntil(WAIT_MILLIS) {
             composeTestRule
                 .onAllNodes(hasText("Add provider") and hasClickAction())
@@ -295,6 +297,13 @@ class SettingsNavigationTest {
         }
     }
 
+    /** Settings starts over at Loading on each visit and reads on a thread `waitForIdle` skips. */
+    private fun waitForShown(text: String) {
+        composeTestRule.waitUntil(WAIT_MILLIS) {
+            runCatching { composeTestRule.onNodeWithText(text).assertIsDisplayed() }.isSuccess
+        }
+    }
+
     private fun waitForRow(keyStatus: String) {
         composeTestRule.waitUntil(WAIT_MILLIS) {
             composeTestRule
@@ -353,6 +362,7 @@ class SettingsNavigationTest {
         const val URL = "https://made-up.example.com/v1"
         const val KEY = "made-up-key-1234567890"
         const val NO_KEY = "This model's provider has no key. Add it on the provider's screen."
-        const val WAIT_MILLIS = 5_000L
+        // A key save and a Keystore read can take over 5 seconds on a busy emulator.
+        const val WAIT_MILLIS = 15_000L
     }
 }
