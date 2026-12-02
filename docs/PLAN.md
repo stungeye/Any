@@ -1,6 +1,6 @@
 # Plan: LLM library
 
-Status: Phase 5 awaiting review.
+Status: ACCEPTED 2026-12-01. Phase 6 is next.
 
 ## Goal
 
@@ -204,10 +204,11 @@ Core rules: the Phase 5 key tests, run against this format too.
 - 2026-12-01: Phase 4 built. Issue 10 logged.
 - 2026-12-01: Phase 4 approved.
 - 2026-12-01: Phase 5 built.
+- 2026-12-01: Phase 5 approved.
 
 ## Handoff
 
-Phases 1 to 4 are approved. Phase 5 is built and awaiting review.
+Phases 1 to 5 are built and approved.
 
 What is there now:
 
