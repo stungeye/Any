@@ -3,6 +3,8 @@ package com.stungeye.llm
 import java.net.URI
 import java.util.UUID
 import kotlinx.serialization.Serializable
+import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 @JvmInline
 @Serializable
@@ -41,6 +43,9 @@ public data class Provider(
     /** Null only if [problems] would reject the base URL. Hosts ignore case. */
     internal val host: String?
         get() = runCatching { URI(baseUrl) }.getOrNull()?.host?.lowercase()
+
+    /** Where a call to [path], under the base URL, goes. Null if OkHttp cannot read it. */
+    internal fun callUrl(path: String): HttpUrl? = "${baseUrl.trimEnd('/')}/$path".toHttpUrlOrNull()
 
     /** Why this provider may not be saved. Empty if it may. */
     public fun problems(): Set<ProviderProblem> =

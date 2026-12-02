@@ -19,7 +19,6 @@ import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.launch
 import okhttp3.Call
-import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -73,9 +72,7 @@ internal class HttpLlmClient(
         if (provider.problems().isNotEmpty()) return failure(OTHER)
         val format = formatOf(provider.type)
         val host = provider.host ?: return failure(OTHER)
-        val url =
-            "${provider.baseUrl.trimEnd('/')}/${format.path}".toHttpUrlOrNull()
-                ?: return failure(OTHER)
+        val url = provider.callUrl(format.path) ?: return failure(OTHER)
         val key = vault.read(provider.id, host)?.trim() ?: return failure(LlmError.NO_KEY)
         // A header holds only visible ASCII, and OkHttp's error for the rest would quote the key.
         if (key.any { it !in '!'..'~' }) return failure(LlmError.BAD_KEY)
