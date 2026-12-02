@@ -1,6 +1,6 @@
 # Plan: LLM library
 
-Status: Phase 8 awaiting review. Plan accepted 2026-12-01.
+Status: ACCEPTED 2026-12-01. Phase 9 is next.
 
 ## Goal
 
@@ -310,10 +310,11 @@ Notes from the docs, 2026-12-02 (`aistudio.google.com/docs/interactions-overview
 - 2026-12-02: Phases 8 and 9 accepted, with question 28. Spec written.
 - 2026-12-02: Phase 8 built. The human OK'd one made-up key sent to OpenAI from the emulator. Issue 12 fixed and archived.
 - 2026-12-02: the human ran Test on the phone with a real OpenAI key on the new type. `gpt-4.1-mini` and `gpt-5-mini` both replied.
+- 2026-12-02: Phase 8 approved.
 
 ## Handoff
 
-Phases 1 to 7 are built and approved. Phase 8 (OpenAI type on Responses) is built, and the human's real-key run passed. It awaits the human's OK. Phase 9 (Gemini type on Interactions) is accepted, with questions 24 to 28; its rules are in `docs/spec/llm.md`, marked *(planned)*. Next: after Phase 8 is approved, start Phase 9 in a fresh session, as `docs/feature-forge.md` step 1 says. Its first task is reading the Interactions docs again.
+Phases 1 to 8 are built and approved. Phase 9 (Gemini type on Interactions) is accepted, with questions 24 to 28; its rules are in `docs/spec/llm.md`, marked *(planned)*. Next: start Phase 9 in a fresh session, as `docs/feature-forge.md` step 1 says. Its first task is reading the Interactions docs again.
 
 Gotchas:
 
