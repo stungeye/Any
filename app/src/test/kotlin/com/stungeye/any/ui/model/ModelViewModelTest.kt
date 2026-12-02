@@ -1,14 +1,24 @@
 package com.stungeye.any.ui.model
 
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import com.stungeye.any.testing.FakeLlm
 import com.stungeye.any.testing.MainDispatcherRule
 import com.stungeye.any.testing.testModel
 import com.stungeye.any.testing.testProvider
 import com.stungeye.llm.Effort
+import com.stungeye.llm.LlmError
+import com.stungeye.llm.LlmEvent
+import com.stungeye.llm.LlmMessage
+import com.stungeye.llm.LlmRequest
+import com.stungeye.llm.LlmRole
 import com.stungeye.llm.ProviderType
 import com.stungeye.llm.SavedModel
 import com.stungeye.llm.SavedModelId
 import com.stungeye.llm.SavedModelProblem
+import com.stungeye.llm.StopReason
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
@@ -37,7 +47,7 @@ class ModelViewModelTest {
     fun newModel_beforeProvidersAreRead_isLoading() = runTest {
         llm.add(gemini)
 
-        val viewModel = ModelViewModel(NEW_ID, isNew = true, llm.settings)
+        val viewModel = ModelViewModel(NEW_ID, isNew = true, llm.settings, llm.client)
 
         assertEquals(ModelUiState.Loading, viewModel.state.value)
     }
@@ -233,7 +243,7 @@ class ModelViewModelTest {
     fun save_newModelAlreadyStored_replacesIt() = runTest {
         llm.add(gemini)
         llm.addModel(fast)
-        val viewModel = ModelViewModel(fast.id, isNew = true, llm.settings)
+        val viewModel = ModelViewModel(fast.id, isNew = true, llm.settings, llm.client)
         runCurrent()
         viewModel.changeName("Again")
         viewModel.changeProviderModelId("gemini-flash")
@@ -419,8 +429,180 @@ class ModelViewModelTest {
         assertEquals(0, llm.changes)
     }
 
+    // Testing
+
+    @Test
+    fun test_isOnlyForASavedModel() = runTest {
+        llm.add(gemini)
+        val viewModel = addingValid()
+        assertFalse(viewModel.form.canTest)
+
+        viewModel.test()
+        runCurrent()
+
+        assertEquals(emptyList<LlmRequest>(), llm.requests)
+    }
+
+    @Test
+    fun test_sendsTheTestPrompt_toTheSavedModel() = runTest {
+        testing()
+
+        val user = LlmMessage(LlmRole.USER, ModelViewModel.TEST_PROMPT)
+        assertEquals(listOf(LlmRequest(fast.id, system = "", listOf(user))), llm.requests)
+    }
+
+    @Test
+    fun test_streamsTheReply() = runTest {
+        val viewModel = testing()
+
+        reply(LlmEvent.Text("Hel"), LlmEvent.Text("lo"))
+
+        assertEquals(TestRun(reply = "Hello"), viewModel.form.test)
+    }
+
+    @Test
+    fun test_whenDone_saysSo_withTheTokenCounts() = runTest {
+        val viewModel = testing()
+
+        reply(LlmEvent.Text("Hello"), LlmEvent.Done(StopReason.END, 12, 30))
+
+        assertEquals(
+            TestRun("Hello", TestEnd.Finished(StopReason.END, 12, 30)),
+            viewModel.form.test,
+        )
+        assertEquals(0, llm.openCalls)
+    }
+
+    @Test
+    fun test_whenItFails_keepsTheReply_andSaysWhy_forEachError() = runTest {
+        llm.add(gemini)
+        llm.addModel(fast)
+        val viewModel = editing()
+
+        LlmError.entries.forEach { error ->
+            viewModel.test()
+            runCurrent()
+            reply(LlmEvent.Text("Part"), LlmEvent.Failed(error, "The provider's words"))
+
+            assertEquals(
+                TestRun("Part", TestEnd.Failed(error, "The provider's words")),
+                viewModel.form.test,
+            )
+        }
+    }
+
+    @Test
+    fun test_again_startsAFreshReply() = runTest {
+        val viewModel = testing()
+        reply(LlmEvent.Text("Hello"), LlmEvent.Done(StopReason.END, null, null))
+
+        viewModel.test()
+        runCurrent()
+
+        assertEquals(TestRun(), viewModel.form.test)
+        assertEquals(2, llm.requests.size)
+    }
+
+    @Test
+    fun whileTesting_aSecondTestDoesNothing() = runTest {
+        val viewModel = testing()
+
+        viewModel.test()
+        runCurrent()
+
+        assertEquals(1, llm.requests.size)
+        assertFalse(viewModel.form.canTest)
+    }
+
+    @Test
+    fun stop_cancelsTheCall_keepsTheReply_andSaysStopped() = runTest {
+        val viewModel = testing()
+        reply(LlmEvent.Text("Hel"))
+
+        viewModel.stopTest()
+        runCurrent()
+
+        assertEquals(TestRun("Hel", TestEnd.Stopped), viewModel.form.test)
+        assertEquals(0, llm.openCalls)
+    }
+
+    @Test
+    fun stop_afterTheReplyEnded_changesNothing() = runTest {
+        val viewModel = testing()
+        reply(LlmEvent.Done(StopReason.END, 1, 2))
+
+        viewModel.stopTest()
+        runCurrent()
+
+        assertEquals(TestRun(end = TestEnd.Finished(StopReason.END, 1, 2)), viewModel.form.test)
+    }
+
+    @Test
+    fun leaving_cancelsTheCall() = runTest {
+        llm.add(gemini)
+        llm.addModel(fast)
+        val store = ViewModelStore()
+        val factory = viewModelFactory {
+            initializer { ModelViewModel(fast.id, isNew = false, llm.settings, llm.client) }
+        }
+        val viewModel = ViewModelProvider.create(store, factory)[ModelViewModel::class]
+        runCurrent()
+        viewModel.test()
+        runCurrent()
+        assertEquals(1, llm.openCalls)
+
+        store.clear()
+        runCurrent()
+
+        assertEquals(0, llm.openCalls)
+    }
+
+    @Test
+    fun canTest_aSavedModel_untilTheFormIsChanged() = runTest {
+        llm.add(gemini)
+        llm.addModel(fast)
+        val viewModel = editing()
+        assertTrue(viewModel.form.canTest)
+        assertFalse(viewModel.form.hasUnsavedChanges)
+
+        viewModel.changeName("Faster")
+        assertFalse(viewModel.form.canTest)
+        assertTrue(viewModel.form.hasUnsavedChanges)
+
+        // Save would store the same model.
+        viewModel.changeName(" Fast ")
+        assertTrue(viewModel.form.canTest)
+    }
+
+    @Test
+    fun test_withUnsavedChanges_doesNothing() = runTest {
+        llm.add(gemini)
+        llm.addModel(fast)
+        val viewModel = editing()
+        viewModel.changeEffort(Effort.HIGH)
+
+        viewModel.test()
+        runCurrent()
+
+        assertEquals(0, llm.requests.size)
+        assertNull(viewModel.form.test)
+    }
+
+    @Test
+    fun whileSaving_cannotTest() = runTest {
+        llm.add(gemini)
+        llm.addModel(fast)
+        llm.gate = CompletableDeferred()
+        val viewModel = editing()
+
+        save(viewModel)
+
+        assertTrue(viewModel.form.isBusy)
+        assertFalse(viewModel.form.canTest)
+    }
+
     private fun TestScope.adding() =
-        ModelViewModel(NEW_ID, isNew = true, llm.settings).also { runCurrent() }
+        ModelViewModel(NEW_ID, isNew = true, llm.settings, llm.client).also { runCurrent() }
 
     private fun TestScope.addingValid() =
         adding().apply {
@@ -429,10 +611,25 @@ class ModelViewModelTest {
         }
 
     private fun TestScope.editing() =
-        ModelViewModel(fast.id, isNew = false, llm.settings).also { runCurrent() }
+        ModelViewModel(fast.id, isNew = false, llm.settings, llm.client).also { runCurrent() }
 
     private fun TestScope.save(viewModel: ModelViewModel) {
         viewModel.save()
+        runCurrent()
+    }
+
+    /** A saved model, with Test tapped. */
+    private fun TestScope.testing(): ModelViewModel {
+        llm.add(gemini)
+        llm.addModel(fast)
+        return editing().apply {
+            test()
+            runCurrent()
+        }
+    }
+
+    private suspend fun TestScope.reply(vararg events: LlmEvent) {
+        events.forEach { llm.replies.send(it) }
         runCurrent()
     }
 

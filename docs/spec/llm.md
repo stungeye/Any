@@ -51,8 +51,9 @@ Screens:
 - On the provider form, one Save saves the provider, then any typed key, and closes the form. An empty key field keeps the saved key. Spaces and line breaks at the ends of the name, URL, and key are trimmed.
 - Picking Claude or OpenRouter fills in its base URL (`https://api.anthropic.com/v1`, `https://openrouter.ai/api/v1`), unless the user typed one. A saved provider's type cannot change.
 - The key shows as dots, with no way to show it. Deleting a key asks first. Back leaves the form without asking, and unsaved changes are lost.
-- Test, on the model's screen, sends a fixed short prompt and streams the reply, with a Stop button. It is off while there are unsaved changes. *(planned)*
-- Test survives rotation and stops when the user leaves the screen. *(planned)*
+- Test, on a saved model's screen, sends a fixed short prompt and streams the reply, with a Stop button. It is off while there are unsaved changes, and says so. To test a new model, save it and open it again.
+- When the reply ends, Test says how: done, with the token counts if the provider sent them, stopped, the provider's filter, or the error in plain words. A failed Test also shows the provider's message, if it sent one.
+- Test survives rotation and stops when the user leaves the screen.
 
 Backup:
 

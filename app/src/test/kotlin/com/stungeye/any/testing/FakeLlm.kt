@@ -2,6 +2,9 @@ package com.stungeye.any.testing
 
 import com.stungeye.llm.ApiKeys
 import com.stungeye.llm.Effort
+import com.stungeye.llm.LlmClient
+import com.stungeye.llm.LlmEvent
+import com.stungeye.llm.LlmRequest
 import com.stungeye.llm.LlmSettings
 import com.stungeye.llm.Provider
 import com.stungeye.llm.ProviderId
@@ -12,12 +15,16 @@ import com.stungeye.llm.SettingsSnapshot
 import java.io.IOException
 import java.net.URI
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 
-/** Settings and keys that fail or wait on demand. Like the real ones, a new host loses the key. */
+/**
+ * Settings and keys that fail or wait on demand. Like the real ones, a new host loses the key. A
+ * client that streams what the test sends.
+ */
 class FakeLlm {
     val snapshot = MutableStateFlow(SettingsSnapshot())
     val savedKeys = mutableMapOf<ProviderId, String>()
@@ -112,6 +119,30 @@ class FakeLlm {
             override suspend fun has(providerId: ProviderId): Boolean {
                 failIf(readFails)
                 return providerId in savedKeys
+            }
+        }
+
+    /** Each call to [client] streams from here until it sends Done or Failed. */
+    val replies = Channel<LlmEvent>(Channel.UNLIMITED)
+    val requests = mutableListOf<LlmRequest>()
+
+    /** Calls that have started and not yet ended or been cancelled. */
+    var openCalls = 0
+        private set
+
+    val client: LlmClient =
+        object : LlmClient {
+            override fun stream(request: LlmRequest): Flow<LlmEvent> = flow {
+                requests += request
+                openCalls++
+                try {
+                    for (event in replies) {
+                        emit(event)
+                        if (event is LlmEvent.Done || event is LlmEvent.Failed) break
+                    }
+                } finally {
+                    openCalls--
+                }
             }
         }
 

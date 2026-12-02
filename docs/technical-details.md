@@ -11,18 +11,18 @@ Hard constraints, architecture, and conventions: how the code is built. What the
 
 ## Architecture
 
-The main screen has no data yet. The Settings, Provider, and Model screens follow the route, screen, and ViewModel pattern below, on top of `:llm`.
+The main screen has no data yet. The Settings, Provider, and Model screens follow the route, screen, and ViewModel pattern below, on top of `:llm`. A Test call runs in the model form's `viewModelScope`, so it lives through rotation and stops when the form's nav entry is cleared.
 
 | Piece              | File                    | Job                                              |
 | ------------------ | ----------------------- | ------------------------------------------------ |
 | `AnyApplication`   | `AnyApplication.kt`     | Builds the one `Llm` in the process              |
-| `MainActivity`     | `MainActivity.kt`       | Edge-to-edge, `AnyTheme`, hosts `MainNavigation` with the `Llm` settings and keys |
+| `MainActivity`     | `MainActivity.kt`       | Edge-to-edge, `AnyTheme`, hosts `MainNavigation` with the `Llm` settings, keys, and client |
 | `MainNavigation`   | `Navigation.kt`         | Navigation 3 back stack, `NavDisplay` entries, a ViewModel store for each entry |
 | Navigation keys    | `NavigationKeys.kt`     | One `@Serializable` `NavKey` per destination     |
 | `MainScreen`       | `ui/main/MainScreen.kt` | Stateless: top bar with the gear, and the empty message |
 | Settings           | `ui/settings/`          | Lists providers and whether each has a key, and models with the default |
 | Provider form      | `ui/provider/`          | Adds, edits, and deletes a provider and its key  |
-| Model form         | `ui/model/`             | Adds, edits, and deletes a saved model. Effort labels |
+| Model form         | `ui/model/`             | Adds, edits, deletes, and tests a saved model. Effort labels, and error words in `TestSection.kt` |
 | `BackTopBar`       | `ui/common/BackTopBar.kt` | Top bar with a title and a back arrow          |
 | Form parts         | `ui/common/FormParts.kt` | Text field, radio list, and delete dialog for forms |
 | Theme              | `ui/theme/`             | `AnyTheme`: the phone's wallpaper colours (dynamic color), and typography |

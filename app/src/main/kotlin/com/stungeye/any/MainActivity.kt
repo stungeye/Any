@@ -22,7 +22,7 @@ class MainActivity : ComponentActivity() {
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background,
                 ) {
-                    MainNavigation(llm.settings, llm.keys)
+                    MainNavigation(llm.settings, llm.keys, llm.client)
                 }
             }
         }

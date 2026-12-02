@@ -1,6 +1,6 @@
 # Plan: LLM library
 
-Status: ACCEPTED 2026-12-01. Phase 6 is next.
+Status: Phase 6 awaiting review.
 
 ## Goal
 
@@ -150,7 +150,16 @@ Goal: Test streams a real reply on the phone.
 Needs from the human: run Test on the phone with a real Gemini or OpenRouter key. The agent never handles a real key.
 Core rules: none new.
 
-- [ ] Test and Stop on the model screen, with each error in plain words. Test first: ViewModel tests with a fake client (streaming, Stop, leaving cancels, each error), then Robolectric.
+- [x] Test and Stop on the model screen, with each error in plain words. Test first: ViewModel tests with a fake client (streaming, Stop, leaving cancels, each error), then Robolectric.
+
+Findings, 2026-12-01:
+
+- Tidy first: Test needs to know whether the form differs from the saved model, using the same mapping as Save (two places, one rule). `Form.toModel` now builds it, in its own commit.
+- Changed how: rotation is covered by a device test with no network call. A provider with no key makes Test fail at once with "no key", and that result is still on screen after the activity is recreated. Streaming, Stop, and leaving are ViewModel tests with `FakeLlm.client`, which streams what a test sends it and counts open calls.
+- The prompt is "Say hello in one short sentence.", with no system text. Editing the form during a Test is allowed: the call goes on, and Test stays off until the form matches the saved model again.
+- The done line was "Done. 12 tokens in, 30 out." in question 23. Lint wants a number followed by a word to be a plural, so each number now ends its phrase instead.
+- Error words live in `ui/model/TestSection.kt` as `llm_error_*` strings, ready to move when a second screen shows LLM errors.
+- Not checked yet: a real reply. That is the human's run with a real key (below).
 
 ### Phase 7: Claude format
 
@@ -185,6 +194,9 @@ Core rules: the Phase 5 key tests, run against this format too.
 18. Decided 2026-12-01: Settings has a Models section below Providers, shown once there is a provider. Each row shows the model's name, its provider, and its effort. One "Add model" button. The form picks the provider from the saved ones.
 19. Decided 2026-12-01: each model row in Settings has a radio button. Tapping it makes that model the default at once. Tapping the rest of the row opens the form.
 20. Decided 2026-12-01: a saved model's provider is fixed, like a provider's type. To move it, add it again.
+21. Decided 2026-12-01: Save still closes the model form. Test shows only on a saved model, and is off while there are unsaved changes. To test a new model, save it and open it again.
+22. Decided 2026-12-01: a failed Test shows plain words for its error type, then the provider's message when there is one (scrubbed of the key, and never sent for a bad key).
+23. Decided 2026-12-01: a finished Test shows a line after the reply, with the token counts the provider sent, for example "Done. Tokens in: 12. Tokens out: 30."
 
 ## Progress log
 
@@ -205,25 +217,27 @@ Core rules: the Phase 5 key tests, run against this format too.
 - 2026-12-01: Phase 4 approved.
 - 2026-12-01: Phase 5 built.
 - 2026-12-01: Phase 5 approved.
+- 2026-12-01: Phase 6 started. Questions 21 to 23 decided at the start.
+- 2026-12-01: Phase 6 built.
 
 ## Handoff
 
-Phases 1 to 5 are built and approved.
+Phases 1 to 5 are built and approved. Phase 6 is built and awaits the human's review, including a run of Test with a real Gemini or OpenRouter key on the phone. The agent never handles a real key.
+
+For that run, note in Findings: whether Gemini accepts `max_tokens` (a reply that stops at a small token limit says "used up the token limit"), and what a bad Gemini key shows ("did not accept the key" means 401, "rejected" with a provider message means another 4xx).
 
 What is there now:
 
-- `AnyApplication` builds the one `Llm`. `MainActivity` passes `llm.settings` and `llm.keys` to `MainNavigation`, which gives them to each ViewModel's constructor. Each nav entry has its own ViewModel store, cleared when the entry is popped.
+- `AnyApplication` builds the one `Llm`. `MainActivity` passes `llm.settings`, `llm.keys`, and `llm.client` to `MainNavigation`, which gives them to each ViewModel's constructor. Each nav entry has its own ViewModel store, cleared when the entry is popped.
 - Destinations: `Main`, `Settings`, `EditProvider(id, isNew, visit)`, `EditModel(id, isNew, visit)`. A new provider or model gets its ID when the form opens, so the form keeps it if Android kills the app. `visit` makes each opening its own entry: an entry that is still fading out keeps its ViewModel, and reusing it closed the new form at once (TalkBack can tap during the fade). Screens leave with `backStack.remove(key)`, and open with `open(from, to)`, which only adds while `from` is on top, so double taps are safe.
 - `SettingsViewModel` stops when Settings is hidden, forgets what it showed, and starts again at Loading when it shows. `ProviderViewModel` and `ModelViewModel` share a shape: a `Form` state with `isBusy`, Save that ends in `Done`, edits ignored and Back caught while busy, and a change that runs to the end if the user leaves.
-- Test fakes in `:app`: `app/src/test/.../testing/FakeLlm.kt` (settings and keys that fail or wait on demand) and `MainDispatcherRule.kt`. It has no client yet.
+- Test: `ModelViewModel.test()` streams in `viewModelScope` into `Form.test` (`TestRun`: the reply, then a `TestEnd`). `Form.canTest` needs a saved model, no unsaved changes (`Form.toModel` equals the saved one), not busy, and no Test running. `TestSection.kt` draws it and maps `LlmError` to words.
+- Test fakes in `:app`: `app/src/test/.../testing/FakeLlm.kt` (settings and keys that fail or wait on demand, and a client fed through `replies`) and `MainDispatcherRule.kt`.
 - `Llm.client` is an `LlmClient`. `HttpLlmClient` reads the model, provider, and key in one `FileLlmSettings.withSnapshot`, then streams on the IO dispatcher inside a `callbackFlow`, whose close cancels the OkHttp call. A Claude provider fails with `OTHER` until Phase 7 adds its format in `formatOf`.
-- Errors: `Failed(error, providerMessage)`. The message is the provider's own words with the key replaced by `[key]`, or null. Phase 6 maps each `LlmError` to plain words; it can show the provider's message for `REJECTED`, for example when a model rejects an effort.
-- Tests: `LlmClientFormatTest` and `KeyLeakTest` run once per fixture in `FormatFixture.kt`. Phase 7 adds a Claude fixture to both lists. `ClientHarness` gives each test an HTTPS fake provider and a saved model with a made-up key. `HttpLlmClientTest` (device) repeats the redirect test on real networking and real key storage.
+- Tests in `:llm`: `LlmClientFormatTest` and `KeyLeakTest` run once per fixture in `FormatFixture.kt`. Phase 7 adds a Claude fixture to both lists. `ClientHarness` gives each test an HTTPS fake provider and a saved model with a made-up key. `HttpLlmClientTest` (device) repeats the redirect test on real networking and real key storage.
 - Nothing in `:llm` logs, but no test checks that.
 
-For Phase 6: Test goes on the model form, off while there are unsaved changes. Save now closes the form, so it may need to stay open then. `FakeLlm` needs a fake client. Phase 6's live run should check Gemini's token field (`max_tokens`) and what status a bad Gemini key gets (see Findings).
+For Phase 7:
 
 - The agent never handles a real key. Tests use made-up ones. The human types real keys on the phone.
 - Doc facts in Findings were read through a fetch tool, some only in part. Phase 7 starts by reading the Claude docs again.
-
-First step of Phase 6: a ViewModel test for Test streaming a reply with a fake client.

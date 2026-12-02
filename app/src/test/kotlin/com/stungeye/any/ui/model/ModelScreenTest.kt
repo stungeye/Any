@@ -1,6 +1,10 @@
 package com.stungeye.any.ui.model
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
@@ -17,8 +21,10 @@ import com.stungeye.any.testing.testModel
 import com.stungeye.any.testing.testProvider
 import com.stungeye.any.ui.theme.AnyTheme
 import com.stungeye.llm.Effort
+import com.stungeye.llm.LlmError
 import com.stungeye.llm.ProviderType
 import com.stungeye.llm.SavedModelProblem
+import com.stungeye.llm.StopReason
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -205,15 +211,129 @@ class ModelScreenTest {
         assertEquals(listOf("back"), events)
     }
 
+    // Testing
+
+    @Test
+    fun newModel_hasNoTest() {
+        show(adding)
+
+        composeTestRule.onNodeWithText("Test").assertDoesNotExist()
+    }
+
+    @Test
+    fun savedModel_tapTest_tests() {
+        show(editing)
+
+        composeTestRule.onNodeWithText("Test").performScrollTo().performClick()
+
+        assertEquals(listOf("test"), events)
+    }
+
+    @Test
+    fun withUnsavedChanges_testIsOff_andSaysWhy() {
+        show(editing.copy(name = "Faster"))
+
+        composeTestRule.onNodeWithText("Test").performScrollTo().assertIsNotEnabled()
+        composeTestRule
+            .onNodeWithText("Test uses the saved model. Save to test your changes.")
+            .performScrollTo()
+            .assertIsDisplayed()
+    }
+
+    @Test
+    fun whileTesting_showsTheReply_andStopStops() {
+        show(editing.copy(test = TestRun(reply = "Hel")))
+
+        composeTestRule.onNodeWithText("Hel").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithText("Test").assertDoesNotExist()
+        composeTestRule.onNodeWithText("Stop").performScrollTo().performClick()
+
+        assertEquals(listOf("stop"), events)
+    }
+
+    @Test
+    fun whenDone_keepsTheReply_andGivesTheTokenCounts() {
+        show(editing.copy(test = TestRun("Hello", TestEnd.Finished(StopReason.END, 12, 30))))
+
+        composeTestRule.onNodeWithText("Hello").performScrollTo().assertIsDisplayed()
+        composeTestRule
+            .onNodeWithText("Done. Tokens in: 12. Tokens out: 30.")
+            .performScrollTo()
+            .assertIsDisplayed()
+        composeTestRule.onNodeWithText("Test").performScrollTo().assertIsEnabled()
+    }
+
+    @Test
+    fun whenDone_withNoTokenCounts_saysDone() {
+        show(editing.copy(test = TestRun("Hello", TestEnd.Finished(StopReason.OTHER, 12, null))))
+
+        composeTestRule.onNodeWithText("Done.").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun whenFiltered_saysSo() {
+        val end = TestEnd.Finished(StopReason.CONTENT_FILTER, 12, 30)
+        show(editing.copy(test = TestRun("Hel", end)))
+
+        composeTestRule
+            .onNodeWithText("The provider's filter stopped the reply.")
+            .performScrollTo()
+            .assertIsDisplayed()
+    }
+
+    @Test
+    fun whenStopped_saysSo() {
+        show(editing.copy(test = TestRun("Hel", TestEnd.Stopped)))
+
+        composeTestRule.onNodeWithText("Stopped.").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun whenFailed_saysEachErrorInPlainWords() {
+        var state by mutableStateOf(editing)
+        showState { state }
+
+        ERROR_WORDS.forEach { (error, words) ->
+            state = editing.copy(test = TestRun("Part", TestEnd.Failed(error, null)))
+
+            composeTestRule.onNodeWithText(words).performScrollTo().assertIsDisplayed()
+        }
+        assertEquals(LlmError.entries.toSet(), ERROR_WORDS.keys)
+    }
+
+    @Test
+    fun whenFailed_withTheProvidersMessage_showsItToo() {
+        val end = TestEnd.Failed(LlmError.REJECTED, "Unknown model.")
+        show(editing.copy(test = TestRun(end = end)))
+
+        composeTestRule
+            .onNodeWithText("The provider rejected the request.")
+            .performScrollTo()
+            .assertIsDisplayed()
+        composeTestRule
+            .onNodeWithText("The provider says: Unknown model.")
+            .performScrollTo()
+            .assertIsDisplayed()
+    }
+
+    @Test
+    fun whenFailed_withNoProviderMessage_showsOnlyTheError() {
+        show(editing.copy(test = TestRun(end = TestEnd.Failed(LlmError.BAD_KEY, null))))
+
+        composeTestRule.onNodeWithText("The provider says", substring = true).assertDoesNotExist()
+    }
+
     private fun choice(label: String) = composeTestRule.onNodeWithText(label).performScrollTo()
 
     private fun field(label: String) = composeTestRule.onNode(hasText(label) and hasSetTextAction())
 
-    private fun show(state: ModelUiState) {
+    private fun show(state: ModelUiState) = showState { state }
+
+    private fun showState(state: () -> ModelUiState) {
         composeTestRule.setContent {
             AnyTheme {
                 ModelScreen(
-                    state = state,
+                    state = state(),
                     onBack = { events += "back" },
                     onNameChange = { events += "name $it" },
                     onProviderChange = { events += "provider ${it.value}" },
@@ -224,12 +344,28 @@ class ModelScreenTest {
                     onAskToDelete = { events += "ask" },
                     onAnswerYes = { events += "yes" },
                     onAnswerNo = { events += "no" },
+                    onTest = { events += "test" },
+                    onStopTest = { events += "stop" },
                 )
             }
         }
     }
 
     private companion object {
+        val ERROR_WORDS =
+            mapOf(
+                LlmError.NO_KEY to
+                    "This model's provider has no key. Add it on the provider's screen.",
+                LlmError.BAD_KEY to "The provider did not accept the key.",
+                LlmError.RATE_LIMIT to "The provider says to slow down. Try again later.",
+                LlmError.OFFLINE to "Could not reach the provider. Check the connection.",
+                LlmError.TIMEOUT to "The provider took too long to answer.",
+                LlmError.REJECTED to "The provider rejected the request.",
+                LlmError.OUT_OF_TOKENS to
+                    "The reply used up the token limit. Thinking counts toward it.",
+                LlmError.OTHER to "Something went wrong.",
+            )
+
         val GEMINI = testProvider(id = "p1", name = "Gemini")
         val CLAUDE = testProvider(id = "p2", name = "Claude", type = ProviderType.CLAUDE)
         val FAST = testModel(id = "m1", providerId = "p1", name = "Fast")
@@ -242,6 +378,8 @@ class ModelScreenTest {
                 saved = FAST,
                 name = FAST.name,
                 providerModelId = FAST.providerModelId,
+                effort = FAST.effort,
+                tokenLimit = FAST.tokenLimit.toString(),
             )
     }
 }

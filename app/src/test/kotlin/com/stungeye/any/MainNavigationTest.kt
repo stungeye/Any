@@ -30,7 +30,9 @@ class MainNavigationTest {
     // Leaving would cancel the save, and Settings could show the key as it was before.
     @Test
     fun back_whileSaving_staysOnTheForm_untilTheSaveIsDone() {
-        composeTestRule.setContent { AnyTheme { MainNavigation(llm.settings, llm.keys) } }
+        composeTestRule.setContent {
+            AnyTheme { MainNavigation(llm.settings, llm.keys, llm.client) }
+        }
         composeTestRule.onNodeWithContentDescription("Settings").performClick()
         composeTestRule.onNodeWithText("Add provider").performClick()
         field("Name").performTextInput("Gemini")

@@ -4,12 +4,18 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.stungeye.any.ui.model.ModelUiState.Form
 import com.stungeye.llm.Effort
+import com.stungeye.llm.LlmClient
+import com.stungeye.llm.LlmEvent
+import com.stungeye.llm.LlmMessage
+import com.stungeye.llm.LlmRequest
+import com.stungeye.llm.LlmRole
 import com.stungeye.llm.LlmSettings
 import com.stungeye.llm.ProviderId
 import com.stungeye.llm.SavedModelId
 import com.stungeye.llm.SavedModelProblem
 import com.stungeye.llm.SettingsSnapshot
 import java.io.IOException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -26,11 +32,14 @@ class ModelViewModel(
     private val id: SavedModelId,
     private val isNew: Boolean,
     private val settings: LlmSettings,
+    private val client: LlmClient,
 ) : ViewModel() {
 
     private val mutableState = MutableStateFlow<ModelUiState>(ModelUiState.Loading)
 
     val state: StateFlow<ModelUiState> = mutableState.asStateFlow()
+
+    private var testCall: Job? = null
 
     init {
         viewModelScope.launch { mutableState.value = load() }
@@ -86,6 +95,39 @@ class ModelViewModel(
         change(ModelFailure.NOT_SAVED) { settings.saveModel(model) }
     }
 
+    /** Streams the saved model's reply to [TEST_PROMPT]. It stops if the user leaves. */
+    fun test() {
+        val form = mutableState.value as? Form ?: return
+        if (!form.canTest || form.saved == null) return
+        val request =
+            LlmRequest(form.saved.id, system = "", listOf(LlmMessage(LlmRole.USER, TEST_PROMPT)))
+        mutableState.value = form.copy(test = TestRun())
+        testCall = viewModelScope.launch {
+            client.stream(request).collect { event -> changeTest { it.after(event) } }
+        }
+    }
+
+    fun stopTest() {
+        testCall?.cancel()
+        changeTest { if (it.isRunning) it.copy(end = TestEnd.Stopped) else it }
+    }
+
+    private fun changeTest(change: (TestRun) -> TestRun) {
+        val form = mutableState.value as? Form ?: return
+        val test = form.test ?: return
+        mutableState.value = form.copy(test = change(test))
+    }
+
+    private fun TestRun.after(event: LlmEvent): TestRun =
+        when (event) {
+            is LlmEvent.Text -> copy(reply = reply + event.text)
+            is LlmEvent.Done ->
+                copy(
+                    end = TestEnd.Finished(event.stopReason, event.inputTokens, event.outputTokens)
+                )
+            is LlmEvent.Failed -> copy(end = TestEnd.Failed(event.error, event.providerMessage))
+        }
+
     private suspend fun load(): ModelUiState =
         try {
             settings.snapshots.first().toForm() ?: ModelUiState.Done
@@ -136,5 +178,10 @@ class ModelViewModel(
                     }
                 }
         }
+    }
+
+    companion object {
+        /** Short, so a Test costs little. */
+        const val TEST_PROMPT = "Say hello in one short sentence."
     }
 }

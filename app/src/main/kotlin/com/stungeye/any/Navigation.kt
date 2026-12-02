@@ -16,10 +16,11 @@ import com.stungeye.any.ui.provider.ProviderViewModel
 import com.stungeye.any.ui.settings.SettingsRoute
 import com.stungeye.any.ui.settings.SettingsViewModel
 import com.stungeye.llm.ApiKeys
+import com.stungeye.llm.LlmClient
 import com.stungeye.llm.LlmSettings
 
 @Composable
-fun MainNavigation(llmSettings: LlmSettings, apiKeys: ApiKeys) {
+fun MainNavigation(llmSettings: LlmSettings, apiKeys: ApiKeys, llmClient: LlmClient) {
     val backStack = rememberNavBackStack(Main)
 
     NavDisplay(
@@ -59,7 +60,8 @@ fun MainNavigation(llmSettings: LlmSettings, apiKeys: ApiKeys) {
                 }
                 entry<EditModel> { key ->
                     ModelRoute(
-                        viewModel = viewModel { ModelViewModel(key.id, key.isNew, llmSettings) },
+                        viewModel =
+                            viewModel { ModelViewModel(key.id, key.isNew, llmSettings, llmClient) },
                         onClose = { backStack.remove(key) },
                     )
                 }

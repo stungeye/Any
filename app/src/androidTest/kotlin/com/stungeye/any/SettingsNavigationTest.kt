@@ -156,6 +156,31 @@ class SettingsNavigationTest {
         composeTestRule.onNodeWithText(MODEL).assertDoesNotExist()
     }
 
+    // The provider has no key, so Test fails at once, with no network call.
+    @Test
+    fun modelTest_afterRotation_stillShowsTheResult() {
+        openSettings()
+        openAddProvider()
+        fillIn()
+        tap("Save")
+        waitForRow("Key needed")
+        tap("Add model")
+        waitFor("Model ID")
+        field("Name").performTextInput(MODEL)
+        tap(NAME) // Picks the provider, if the phone has others.
+        field("Model ID").performScrollTo().performTextInput("made-up-model")
+        tap("Save")
+        waitFor(MODEL)
+        composeTestRule.onNodeWithText(MODEL).performClick()
+        waitFor("Edit model")
+
+        tap("Test")
+        waitFor(NO_KEY)
+        composeTestRule.activityRule.scenario.recreate()
+
+        composeTestRule.onNodeWithText(NO_KEY).performScrollTo().assertIsDisplayed()
+    }
+
     @Test
     fun rotation_keepsWhatWasTyped() {
         openSettings()
@@ -284,6 +309,7 @@ class SettingsNavigationTest {
         const val MODEL = "Made-up model for device tests"
         const val URL = "https://made-up.example.com/v1"
         const val KEY = "made-up-key-1234567890"
+        const val NO_KEY = "This model's provider has no key. Add it on the provider's screen."
         const val WAIT_MILLIS = 5_000L
     }
 }

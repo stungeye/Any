@@ -79,4 +79,20 @@
     <string name="model_delete_explanation">If it is the default, no model is the default until you pick one.</string>
     <string name="model_not_saved">The model could not be saved.</string>
     <string name="model_not_deleted">The model could not be deleted.</string>
+    <string name="model_test">Test</string>
+    <string name="model_test_stop">Stop</string>
+    <string name="model_test_unsaved">Test uses the saved model. Save to test your changes.</string>
+    <string name="model_test_done">Done.</string>
+    <string name="model_test_done_tokens">Done. Tokens in: %1$d. Tokens out: %2$d.</string>
+    <string name="model_test_filtered">The provider\'s filter stopped the reply.</string>
+    <string name="model_test_stopped">Stopped.</string>
+    <string name="model_test_provider_says">The provider says: %1$s</string>
+    <string name="llm_error_no_key">This model\'s provider has no key. Add it on the provider\'s screen.</string>
+    <string name="llm_error_bad_key">The provider did not accept the key.</string>
+    <string name="llm_error_rate_limit">The provider says to slow down. Try again later.</string>
+    <string name="llm_error_offline">Could not reach the provider. Check the connection.</string>
+    <string name="llm_error_timeout">The provider took too long to answer.</string>
+    <string name="llm_error_rejected">The provider rejected the request.</string>
+    <string name="llm_error_out_of_tokens">The reply used up the token limit. Thinking counts toward it.</string>
+    <string name="llm_error_other">Something went wrong.</string>
 </resources>

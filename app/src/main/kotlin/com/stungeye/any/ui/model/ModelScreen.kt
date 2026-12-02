@@ -37,12 +37,14 @@ import com.stungeye.any.ui.common.DeleteDialog
 import com.stungeye.any.ui.common.FormField
 import com.stungeye.any.ui.theme.AnyTheme
 import com.stungeye.llm.Effort
+import com.stungeye.llm.LlmError
 import com.stungeye.llm.Provider
 import com.stungeye.llm.ProviderId
 import com.stungeye.llm.ProviderType
 import com.stungeye.llm.SavedModel
 import com.stungeye.llm.SavedModelId
 import com.stungeye.llm.SavedModelProblem
+import com.stungeye.llm.StopReason
 
 @Composable
 fun ModelRoute(viewModel: ModelViewModel, onClose: () -> Unit, modifier: Modifier = Modifier) {
@@ -60,6 +62,8 @@ fun ModelRoute(viewModel: ModelViewModel, onClose: () -> Unit, modifier: Modifie
         onAskToDelete = viewModel::askToDelete,
         onAnswerYes = viewModel::answerYes,
         onAnswerNo = viewModel::answerNo,
+        onTest = viewModel::test,
+        onStopTest = viewModel::stopTest,
         modifier = modifier,
     )
 }
@@ -77,6 +81,8 @@ fun ModelScreen(
     onAskToDelete: () -> Unit,
     onAnswerYes: () -> Unit,
     onAnswerNo: () -> Unit,
+    onTest: () -> Unit,
+    onStopTest: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     // Leaving would not stop the save, but Settings could show the model as it was before.
@@ -108,6 +114,7 @@ fun ModelScreen(
                         onTokenLimitChange,
                     )
                     FormButtons(state, onSave, onAskToDelete)
+                    if (state.saved != null) TestSection(state, onTest, onStopTest)
                 }
                 if (state.askingToDelete) {
                     DeleteDialog(
@@ -298,6 +305,54 @@ private fun ModelScreenEditPreview() {
     )
 }
 
+@Preview(name = "Testing")
+@Composable
+private fun ModelScreenTestingPreview() {
+    ModelScreenPreview(previewSaved.copy(test = TestRun(reply = "Hello! How can I")))
+}
+
+@Preview(name = "Test done")
+@Composable
+private fun ModelScreenTestDonePreview() {
+    val end = TestEnd.Finished(StopReason.END, 12, 30)
+    ModelScreenPreview(previewSaved.copy(test = TestRun("Hello! How can I help today?", end)))
+}
+
+@Preview(name = "Test failed")
+@Composable
+private fun ModelScreenTestFailedPreview() {
+    val end = TestEnd.Failed(LlmError.REJECTED, "Model not found.")
+    ModelScreenPreview(previewSaved.copy(test = TestRun(end = end)))
+}
+
+@Preview(name = "Unsaved changes")
+@Composable
+private fun ModelScreenUnsavedPreview() {
+    ModelScreenPreview(previewSaved.copy(name = "Fast, changed"))
+}
+
+private val previewSaved: ModelUiState.Form
+    get() {
+        val model =
+            SavedModel(
+                SavedModelId("m1"),
+                previewGemini.id,
+                "gemini-flash",
+                "Fast",
+                Effort.LOW,
+                16_000,
+            )
+        return ModelUiState.Form(
+            providers = listOf(previewGemini),
+            provider = previewGemini,
+            saved = model,
+            name = model.name,
+            providerModelId = model.providerModelId,
+            effort = model.effort,
+            tokenLimit = model.tokenLimit.toString(),
+        )
+    }
+
 @Preview(name = "Invalid")
 @Composable
 private fun ModelScreenInvalidPreview() {
@@ -313,5 +368,5 @@ private fun ModelScreenInvalidPreview() {
 
 @Composable
 private fun ModelScreenPreview(state: ModelUiState) {
-    AnyTheme { ModelScreen(state, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}) }
+    AnyTheme { ModelScreen(state, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}) }
 }
