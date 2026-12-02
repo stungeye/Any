@@ -82,7 +82,7 @@ Status: OPEN. Identified: 2026-12-01. Effort: Small.
 
 ## Issue 8: One failed disk read sets aside good settings (Low)
 
-Status: OPEN. Identified: 2026-12-01. Effort: Small.
+Status: PLANNED (Phase 4). Identified: 2026-12-01. Effort: Small.
 
 - Files: `llm/src/main/kotlin/com/stungeye/llm/SettingsFile.kt`
 - `decode()` treats an `IOException` like a damaged file. If a read fails once, a good file is renamed and settings start empty. Providers added again get new IDs, so their old key files stay on disk, encrypted and unused. Found by reading, not seen.
