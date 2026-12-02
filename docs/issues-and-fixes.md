@@ -2,7 +2,7 @@
 
 Open issues only. Each entry gives just enough context to fix it without repeating the investigation. Fix one with a mend brief from `docs/mind-meld.md`, or schedule it in a plan.
 
-Next issue number: 12. Numbers are never reused.
+Next issue number: 13. Numbers are never reused.
 
 Statuses:
 
@@ -28,6 +28,15 @@ Status: OPEN. Identified: YYYY-MM-DD. Effort: Small | Medium | Large.
 Kotlin paths below are relative to `app/src/main/kotlin/com/stungeye/any/` unless they start with `app/`.
 
 ---
+
+## Issue 12: OpenAI reasoning models may reject max_tokens (Medium)
+
+Status: OPEN. Identified: 2026-12-02. Effort: Small.
+
+- Files: `llm/src/main/kotlin/com/stungeye/llm/ChatCompletions.kt`, `llm/src/test/kotlin/com/stungeye/llm/ChatCompletionsTest.kt`
+- Chat Completions requests always send `max_tokens`. OpenAI's reasoning models (o-series, GPT-5) are known to refuse it with an "Unsupported parameter" error and ask for `max_completion_tokens`. So an OpenAI compatible provider at `https://api.openai.com/v1` may fail on those models. Found by reading, not yet seen. Check with the Test button on an OpenAI reasoning model.
+- Possible direction: send `max_completion_tokens`. First check that Gemini's OpenAI endpoint accepts it, since Gemini uses the same type. If it does not, choose the field by provider, as `EffortField` already does.
+- Acceptance: a JVM test of the request body, and a reply from an OpenAI reasoning model and from Gemini on a device.
 
 ## Issue 11: A UI dump shows the typed key in plain text (Medium)
 
