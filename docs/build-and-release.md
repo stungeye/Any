@@ -57,6 +57,7 @@ One focused test class, for the red/green loop (use your test class name):
 
 - The debug build is `com.stungeye.any.debug`, labelled "Any Debug" in the launcher, so it installs next to the release build. Its top bar still says "Any".
 - `connectedDebugAndroidTest` uninstalls the debug build when it finishes, which deletes that build's data. The release build is left alone.
+- To put a file in the debug build's data for a demo, such as a made-up `files/llm/settings.json`, force-stop the app, then pipe the file in from Git Bash: `adb exec-in run-as com.stungeye.any.debug sh -c 'mkdir -p files/llm && cat > files/llm/settings.json' < settings.json`. Writing JSON with `adb shell` from PowerShell loses its quotes.
 - Phone: Pixel 8 Pro, serial `38231FDJG00136`.
 - `connectedDebugAndroidTest` runs on every attached device. With both attached, set `$env:ANDROID_SERIAL` to the target serial (from `adb devices`) in the same command as Gradle. With the `android` CLI, pass `--device=<serial>`.
 

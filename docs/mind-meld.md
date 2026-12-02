@@ -38,7 +38,7 @@ Topics to draw from. Pick the ones that apply; this is not a questionnaire.
 - **Screen states:** loading, empty, error, partly loaded, very long text or lists.
 - **Android life:** rotation, dark theme, back, the app being killed in the background and restored, first launch, offline, a permission denied.
 - **Data:** what is stored and where, whether it should survive a reinstall or move with a backup, whether it is sensitive.
-- **Text and access:** wording, content descriptions, large fonts, TalkBack.
+- **Text and access:** wording, content descriptions, large fonts, TalkBack. Re-read any existing message that will show at different times after the change.
 - **Hard to undo:** stored data formats, the app ID, anything that ships to Play.
 - **Checking:** which checks need a device or the human.
 
