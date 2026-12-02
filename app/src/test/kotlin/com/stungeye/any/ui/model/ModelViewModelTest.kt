@@ -238,7 +238,7 @@ class ModelViewModelTest {
         assertEquals(listOf("Faster", "Other"), llm.snapshot.value.models.map { it.name })
     }
 
-    // A new model can be saved before Android kills the app, and its form reopens as new.
+    // A new model can be saved before Android kills the app, and its form reopens with isNew.
     @Test
     fun newModel_alreadyStored_opensAsSaved_withItsProviderFixed() = runTest {
         llm.add(gemini)

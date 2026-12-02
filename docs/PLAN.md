@@ -63,6 +63,7 @@ Findings:
 
 - A new provider form now reads the settings before it shows, as the model form already did. It starts at Loading, and says "could not load" if the settings cannot be read; it used to show an empty form at once. This was needed to open a stored provider as saved.
 - `SettingsNavigationTest.addProvider_againWhileTheLastFormIsClosing_staysOpen` now waits for the new form, because it checked the form right after a fixed clock advance.
+- 2026-12-02 code review, at the human's request (no core rule needed one): a subagent found no bugs. It found no path left where the app saves a changed type or provider, and no race between the load and typing, since edits are ignored while Loading. Acted on: a test that a new provider form is Loading before it reads, and two test comments.
 
 ### Phase 3: Issue 15, a base URL is checked as a call reads it
 
@@ -108,6 +109,7 @@ Core rules: none.
 - 2026-12-02: Phase 1 built as two `[tidy]` commits. Issue 13 closed. Tidy-after check found nothing.
 - 2026-12-02: Phase 1 approved.
 - 2026-12-02: Phase 2 built as one `[fix]` commit. Issue 14 closed. A new provider form now loads first, like the model form. Tidy-after check found nothing.
+- 2026-12-02: Phase 2 code review found no bugs. Its two small findings fixed in a second `[fix]` commit.
 
 ## Handoff
 

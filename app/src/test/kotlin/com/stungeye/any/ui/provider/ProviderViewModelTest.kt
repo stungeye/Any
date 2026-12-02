@@ -36,6 +36,13 @@ class ProviderViewModelTest {
     }
 
     @Test
+    fun newProvider_beforeItIsRead_isLoading() = runTest {
+        val viewModel = ProviderViewModel(ProviderId.random(), isNew = true, llm.settings, llm.keys)
+
+        assertEquals(ProviderUiState.Loading, viewModel.state.value)
+    }
+
+    @Test
     fun newProvider_whenSettingsCannotBeRead_isLoadFailed() = runTest {
         llm.readFails = true
 
@@ -242,7 +249,7 @@ class ProviderViewModelTest {
         assertEquals(ProviderUiState.Done, viewModel.state.value)
     }
 
-    // A new provider whose key failed is saved, but its form reopens as new after the app is
+    // A new provider whose key failed is saved, but its form reopens with isNew after the app is
     // killed.
     @Test
     fun newProvider_alreadyStored_opensAsSaved_withItsTypeFixed() = runTest {
