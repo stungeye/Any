@@ -27,6 +27,7 @@ internal data class ChatCompletions(private val effortField: EffortField) : Wire
     override val path = "chat/completions"
     override val keyHeader = "Authorization"
     override val keyPrefix = "Bearer "
+    override val headers = emptyMap<String, String>()
 
     override fun requestBody(model: SavedModel, request: LlmRequest): String = buildJsonObject {
         put("model", model.providerModelId)

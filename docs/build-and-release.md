@@ -155,3 +155,4 @@ Grows with the app. Run on a device before each release.
 
 1. Launch the app: the main screen shows with "Any" in the top bar and "No apps yet".
 2. Tap the gear: Settings opens. Back returns to the main screen.
+3. Add a Claude provider with a made-up key (never a real one), then a model on it, for example `claude-haiku-5-5` at Low. Open the model and tap Test: it says "The provider did not accept the key." This checks that R8 kept what the call needs. Delete the provider afterwards.

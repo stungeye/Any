@@ -98,7 +98,7 @@ internal class KeyLeakTest(private val format: FormatFixture) {
             harness.server.enqueue(
                 MockResponse.Builder()
                     .code(307)
-                    .setHeader("Location", other.url("/v1/chat/completions"))
+                    .setHeader("Location", other.url("/v1/elsewhere"))
                     .build()
             )
 
@@ -128,6 +128,6 @@ internal class KeyLeakTest(private val format: FormatFixture) {
     companion object {
         @JvmStatic
         @Parameterized.Parameters(name = "{0}")
-        fun formats(): List<FormatFixture> = listOf(ChatCompletionsFixture)
+        fun formats(): List<FormatFixture> = listOf(ChatCompletionsFixture, ClaudeMessagesFixture)
     }
 }

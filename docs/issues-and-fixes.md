@@ -2,7 +2,7 @@
 
 Open issues only. Each entry gives just enough context to fix it without repeating the investigation. Fix one with a mend brief from `docs/mind-meld.md`, or schedule it in a plan.
 
-Next issue number: 11. Numbers are never reused.
+Next issue number: 12. Numbers are never reused.
 
 Statuses:
 
@@ -28,6 +28,15 @@ Status: OPEN. Identified: YYYY-MM-DD. Effort: Small | Medium | Large.
 Kotlin paths below are relative to `app/src/main/kotlin/com/stungeye/any/` unless they start with `app/`.
 
 ---
+
+## Issue 11: A UI dump shows the typed key in plain text (Medium)
+
+Status: OPEN. Identified: 2026-12-02. Effort: Small.
+
+- Files: `ui/provider/ProviderScreen.kt`, `docs/no-fix-issues.md` (issue 9)
+- In the release build on the emulator, `adb shell uiautomator dump` lists the key field as `password="true"` with the typed key as its `text`. `uiautomator` reads through the accessibility framework, so other accessibility services may see it too. Issue 9 says accessibility does not see the key; that may be wrong. Not yet checked with a normal accessibility service, or whether a classic `EditText` password field does the same.
+- Possible direction: first find out whether a normal accessibility service gets the text. If it does, check Compose's semantics for `OutlinedSecureTextField`, and correct issue 9's note.
+- Acceptance: a device test that the key field's accessibility node holds no key text, or a recorded decision that this is how Android password fields work.
 
 ## Issue 10: A device test failed once on return to Settings (Low)
 

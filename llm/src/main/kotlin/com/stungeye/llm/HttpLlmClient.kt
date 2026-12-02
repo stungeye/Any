@@ -71,7 +71,7 @@ internal class HttpLlmClient(
             snapshot.providers.find { it.id == model.providerId } ?: return failure(OTHER)
         // The file may have been changed by hand, for example to plain HTTP.
         if (provider.problems().isNotEmpty()) return failure(OTHER)
-        val format = formatOf(provider.type) ?: return failure(OTHER)
+        val format = formatOf(provider.type)
         val host = provider.host ?: return failure(OTHER)
         val url =
             "${provider.baseUrl.trimEnd('/')}/${format.path}".toHttpUrlOrNull()
@@ -82,6 +82,7 @@ internal class HttpLlmClient(
         val httpRequest =
             Request.Builder()
                 .url(url)
+                .apply { format.headers.forEach { (name, value) -> header(name, value) } }
                 .header(format.keyHeader, format.keyPrefix + key)
                 .post(format.requestBody(model, request).toRequestBody(JSON))
                 .build()

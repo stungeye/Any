@@ -1,6 +1,6 @@
 # Plan: LLM library
 
-Status: ACCEPTED 2026-12-01. Phase 7 is next.
+Status: Phase 7 awaiting review.
 
 ## Goal
 
@@ -167,9 +167,31 @@ Goal: the same Test works with Claude, and in the release build.
 Needs from the human: OK to send one made-up key to a provider from the emulator. Run Test on the phone with a real Claude key, at two efforts, and with Gemini if Phase 6 used OpenRouter.
 Core rules: the Phase 5 key tests, run against this format too.
 
-- [ ] Read the Claude docs again for the version header, required fields, and stop reasons. Put the answers in Findings.
-- [ ] Claude Messages format. Test first: the shared class, plus tests that `ping` and unknown events are ignored and that an error mid-stream ends the call.
-- [ ] Manual check on the emulator, because R8 only runs on release builds: in the release APK, add a provider, a made-up key, and a model. Test says the key is bad. Add this to the smoke test, and update `README.md`.
+- [x] Read the Claude docs again for the version header, required fields, and stop reasons. Put the answers in Findings.
+- [x] Claude Messages format. Test first: the shared class, plus tests that `ping` and unknown events are ignored and that an error mid-stream ends the call.
+- [x] Manual check on the emulator, because R8 only runs on release builds: in the release APK, add a provider, a made-up key, and a model. Test says the key is bad. Add this to the smoke test, and update `README.md`.
+
+Findings from the docs, 2026-12-02 (`platform.claude.com/docs`, read through a fetch tool, long pages only in part):
+
+- The human OK'd sending one made-up key to `api.anthropic.com` from the emulator.
+- Version: the latest is `anthropic-version: 2026-10-21`. It removes `temperature`, `top_p`, and `top_k` (a 400 on every model). Any sends none of them. The versioning page says the header is required. The format sends it.
+- Headers: `x-api-key` holds the key, with no prefix. Personal and service account keys need `anthropic-workspace-id`; not supported (see Findings above).
+- Body: `model`, `max_tokens`, `messages` (`role`, `content` as a string), top-level `system`, `stream: true`. The part of the page that marks required fields was not read; examples always send these three.
+- Effort: `output_config.effort`, one of low, medium, high, xhigh, max. No beta header. It works with or without `thinking`, so Any sends no `thinking` field. Thinking counts against `max_tokens`.
+- Stream: `message_start` (`message.usage.input_tokens`), `content_block_start`, `content_block_delta` (`delta.type` is `text_delta` with `delta.text`, or `thinking_delta`, `signature_delta`, `input_json_delta`), `content_block_stop`, `message_delta` (`delta.stop_reason`, `usage.output_tokens`, counts cumulative), `message_stop`. `ping` can come at any time. Unknown event types must be tolerated. An error mid-stream is `event: error` with `{"type":"error","error":{"type","message"}}`.
+- Stop reasons: `end_turn`, `stop_sequence`, `max_tokens`, `model_context_window_exceeded` (the reply filled the context window), `refusal` (a safety stop, sent with status 200), `tool_use`, `pause_turn`.
+- Errors: `{"type":"error","error":{"type","message"},"request_id"}`. 400 `invalid_request_error` (also a spend limit), 401 `authentication_error`, 402 `billing_error`, 403 `permission_error`, 404 `not_found_error`, 409 `conflict_error`, 413 `request_too_large`, 429 `rate_limit_error`, 500 `api_error`, 504 `timeout_error`, 529 `overloaded_error`.
+- So: text comes only from `text_delta`, so thinking is never shown. `max_tokens` and `model_context_window_exceeded` are "ran out of tokens". `refusal` ends like a content filter. A stream error's type maps as its status would. The reply ends at `message_stop`; a stream that ends without it fails.
+
+Findings while building, 2026-12-02:
+
+- Tidy first: the Claude format needs the JSON helpers that were private to `ChatCompletions.kt`. Moved to `JsonReading.kt` in their own commit.
+- Changed how: `WireFormat` gained `headers`, for `anthropic-version`. They are set before the key header, so none can replace it. `formatOf` now covers every type, so its null case is gone.
+- The device redirect test now runs for both formats. It would have failed for Claude before this phase, because no request was made.
+- Release build: R8 kept what the call needs. On the emulator, the release APK with a Claude provider, a made-up key, and `claude-haiku-5-5` at Low said "The provider did not accept the key." That was the one live call. A 401 does not prove `2026-10-21` is accepted, since the key may be checked first. The human's real-key run settles it.
+- The smoke test has a step for this, and `README.md` names Claude.
+- While driving the screens, `uiautomator dump` showed the typed key as the key field's text. Logged as issue 11, not fixed here.
+- Code review (subagent): no key leak or wrong mapping found. Fixed test-first: an unknown event whose data was not JSON failed the reply; the reader now looks at the event type first. Not changed: Claude may reject an empty message or an empty list (a 400, so "rejected" with Claude's words). Test always sends one message with text, and no other caller exists yet. The JVM redirect test now points at a neutral path, as the device one does.
 
 ## Open questions
 
@@ -220,23 +242,23 @@ Core rules: the Phase 5 key tests, run against this format too.
 - 2026-12-01: Phase 6 started. Questions 21 to 23 decided at the start.
 - 2026-12-01: Phase 6 built.
 - 2026-12-01: Phase 6 approved.
+- 2026-12-02: Phase 7 built. The human OK'd one made-up key sent to Claude from the emulator. Issue 11 logged.
 
 ## Handoff
 
-Phases 1 to 6 are built and approved. No results from a real-key run are recorded yet. When the human runs Test with a real Gemini key, note in Phase 6's Findings: whether Gemini accepts `max_tokens` (a reply that stops at a small token limit says "used up the token limit"), and what a bad Gemini key shows ("did not accept the key" means 401, "rejected" with a provider message means another 4xx).
+All seven phases are built. Phase 7 awaits review. After that, the plan is done once the human has run Test with real keys on the phone.
+
+The human's run, to record under Phase 7's Findings:
+
+- Claude, real key, at two efforts (for example Low and High): a reply streams, then "Done. Tokens in: N. Tokens out: N." This also confirms `anthropic-version: 2026-10-21`; if Claude rejects the version, Test says the request was rejected, with Claude's words.
+- Gemini, real key, if not yet run (see Phase 6): whether it accepts `max_tokens` (a small token limit gives "used up the token limit"), and what a bad Gemini key shows ("did not accept the key" means 401, "rejected" with a message means another 4xx).
 
 What is there now:
 
-- `AnyApplication` builds the one `Llm`. `MainActivity` passes `llm.settings`, `llm.keys`, and `llm.client` to `MainNavigation`, which gives them to each ViewModel's constructor. Each nav entry has its own ViewModel store, cleared when the entry is popped.
-- Destinations: `Main`, `Settings`, `EditProvider(id, isNew, visit)`, `EditModel(id, isNew, visit)`. A new provider or model gets its ID when the form opens, so the form keeps it if Android kills the app. `visit` makes each opening its own entry: an entry that is still fading out keeps its ViewModel, and reusing it closed the new form at once (TalkBack can tap during the fade). Screens leave with `backStack.remove(key)`, and open with `open(from, to)`, which only adds while `from` is on top, so double taps are safe.
-- `SettingsViewModel` stops when Settings is hidden, forgets what it showed, and starts again at Loading when it shows. `ProviderViewModel` and `ModelViewModel` share a shape: a `Form` state with `isBusy`, Save that ends in `Done`, edits ignored and Back caught while busy, and a change that runs to the end if the user leaves.
-- Test: `ModelViewModel.test()` streams in `viewModelScope` into `Form.test` (`TestRun`: the reply, then a `TestEnd`). `Form.canTest` needs a saved model, no unsaved changes (`Form.toModel` equals the saved one), not busy, and no Test running. `TestSection.kt` draws it and maps `LlmError` to words.
-- Test fakes in `:app`: `app/src/test/.../testing/FakeLlm.kt` (settings and keys that fail or wait on demand, and a client fed through `replies`) and `MainDispatcherRule.kt`.
-- `Llm.client` is an `LlmClient`. `HttpLlmClient` reads the model, provider, and key in one `FileLlmSettings.withSnapshot`, then streams on the IO dispatcher inside a `callbackFlow`, whose close cancels the OkHttp call. A Claude provider fails with `OTHER` until Phase 7 adds its format in `formatOf`.
-- Tests in `:llm`: `LlmClientFormatTest` and `KeyLeakTest` run once per fixture in `FormatFixture.kt`. Phase 7 adds a Claude fixture to both lists. `ClientHarness` gives each test an HTTPS fake provider and a saved model with a made-up key. `HttpLlmClientTest` (device) repeats the redirect test on real networking and real key storage.
-- Nothing in `:llm` logs, but no test checks that.
+- `AnyApplication` builds the one `Llm`. `MainActivity` passes `llm.settings`, `llm.keys`, and `llm.client` to `MainNavigation`, which gives them to each ViewModel's constructor.
+- `HttpLlmClient` reads the model, provider, and key in one snapshot, builds the request from the provider type's `WireFormat` (`formatOf`), and streams on the IO dispatcher. `ChatCompletions` serves OpenAI-compatible and OpenRouter. `ClaudeMessages` serves Claude.
+- Tests in `:llm`: `LlmClientFormatTest` and `KeyLeakTest` run once per fixture in `FormatFixture.kt` (Chat Completions and Claude Messages). `ChatCompletionsTest` and `ClaudeMessagesTest` cover each format's own rules. `HttpLlmClientTest` (device) runs the redirect test for both formats.
+- Open issues from this plan: 8, 10, 11 (`docs/issues-and-fixes.md`).
+- The agent never handles a real key. Tests use made-up ones.
 
-For Phase 7:
-
-- The agent never handles a real key. Tests use made-up ones. The human types real keys on the phone.
-- Doc facts in Findings were read through a fetch tool, some only in part. Phase 7 starts by reading the Claude docs again.
+When the human accepts the whole plan, finish it as `docs/feature-forge.md` step 7 says.

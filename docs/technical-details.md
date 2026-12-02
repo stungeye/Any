@@ -44,8 +44,10 @@ In `:llm`:
 | `KeystoreCipher`            | `KeystoreCipher.kt`  | AES-256-GCM with keys in Android Keystore                |
 | `LlmClient`                 | `LlmClient.kt`       | Public interface: stream a reply. Requests and events    |
 | `HttpLlmClient`             | `HttpLlmClient.kt`   | The only code that puts a key in a request. HTTP rules, errors, cancelling |
-| `WireFormat`                | `WireFormat.kt`      | Internal: one provider API. Status codes to errors, and the format for each type |
+| `WireFormat`                | `WireFormat.kt`      | Internal: one provider API: path, key header, other headers, body, reply. Status codes to errors, and the format for each type |
 | `ChatCompletions`           | `ChatCompletions.kt` | The Chat Completions format, for OpenAI-compatible and OpenRouter |
+| `ClaudeMessages`            | `ClaudeMessages.kt`  | Claude's Messages format, with its API version header    |
+| JSON helpers                | `JsonReading.kt`     | Read fields from a provider's JSON without throwing      |
 | `ServerSentEventReader`     | `ServerSentEvents.kt` | Reads a streamed reply into events                      |
 | `KeyScrubber`               | `KeyScrubber.kt`     | Takes the key out of what a provider sends back          |
 

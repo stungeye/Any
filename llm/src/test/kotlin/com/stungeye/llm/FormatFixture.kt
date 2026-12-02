@@ -115,3 +115,121 @@ internal object ChatCompletionsFixture : FormatFixture {
 
     private const val DONE = "data: [DONE]\n\n"
 }
+
+internal object ClaudeMessagesFixture : FormatFixture {
+    override val providerType = ProviderType.CLAUDE
+
+    override fun toString() = "Claude Messages"
+
+    override fun keyOf(request: RecordedRequest) = request.headers["x-api-key"]
+
+    override fun effortOf(body: JsonObject) =
+        (body["output_config"] as? JsonObject)?.get("effort")?.jsonPrimitive?.contentOrNull
+
+    override fun textEvent(text: String) =
+        event(
+            "content_block_delta",
+            buildJsonObject {
+                put("type", "content_block_delta")
+                put("index", 0)
+                putJsonObject("delta") {
+                    put("type", "text_delta")
+                    put("text", text)
+                }
+            },
+        )
+
+    override fun reply(pieces: List<String>, inputTokens: Int, outputTokens: Int) =
+        start(inputTokens) + texts(pieces) + end("end_turn", outputTokens)
+
+    override fun cutOff(pieces: List<String>) = start(1) + texts(pieces) + end("max_tokens", 1)
+
+    override fun rateLimitMidStream(pieces: List<String>, message: String) =
+        start(1) + texts(pieces) + error("rate_limit_error", message)
+
+    override fun errorBody(code: Int, message: String) = errorJson(typeOf(code), message).toString()
+
+    override val brokenEvent = "event: content_block_delta\ndata: {not json\n\n"
+
+    fun start(inputTokens: Int) =
+        event(
+            "message_start",
+            buildJsonObject {
+                put("type", "message_start")
+                putJsonObject("message") {
+                    put("id", "msg_1")
+                    put("type", "message")
+                    put("role", "assistant")
+                    putJsonArray("content") {}
+                    put("model", "claude-test")
+                    put("stop_reason", null as String?)
+                    putJsonObject("usage") {
+                        put("input_tokens", inputTokens)
+                        put("output_tokens", 1)
+                    }
+                }
+            },
+        ) +
+            event(
+                "content_block_start",
+                buildJsonObject {
+                    put("type", "content_block_start")
+                    put("index", 0)
+                    putJsonObject("content_block") {
+                        put("type", "text")
+                        put("text", "")
+                    }
+                },
+            )
+
+    /** The block's end, then the stop reason and output count, then the message's end. */
+    fun end(stopReason: String?, outputTokens: Int) =
+        event(
+            "content_block_stop",
+            buildJsonObject {
+                put("type", "content_block_stop")
+                put("index", 0)
+            },
+        ) +
+            messageDelta(stopReason, outputTokens) +
+            event("message_stop", buildJsonObject { put("type", "message_stop") })
+
+    fun messageDelta(stopReason: String?, outputTokens: Int) =
+        event(
+            "message_delta",
+            buildJsonObject {
+                put("type", "message_delta")
+                putJsonObject("delta") {
+                    put("stop_reason", stopReason)
+                    put("stop_sequence", null as String?)
+                }
+                putJsonObject("usage") { put("output_tokens", outputTokens) }
+            },
+        )
+
+    fun error(type: String, message: String) = event("error", errorJson(type, message))
+
+    fun event(type: String, data: JsonObject) = "event: $type\ndata: $data\n\n"
+
+    private fun texts(pieces: List<String>) = pieces.joinToString("") { textEvent(it) }
+
+    private fun errorJson(type: String, message: String) = buildJsonObject {
+        put("type", "error")
+        putJsonObject("error") {
+            put("type", type)
+            put("message", message)
+        }
+    }
+
+    private fun typeOf(code: Int) =
+        when (code) {
+            400 -> "invalid_request_error"
+            401 -> "authentication_error"
+            403 -> "permission_error"
+            408,
+            504 -> "timeout_error"
+            429 -> "rate_limit_error"
+            529 -> "overloaded_error"
+            else -> "api_error"
+        }
+}

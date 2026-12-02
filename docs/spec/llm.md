@@ -24,7 +24,7 @@ Providers and models:
 Calls:
 
 - A call names a saved model and streams text. Cancelling stops the request.
-- Calls work with every provider type. *(planned: Claude)*
+- Calls work with every provider type.
 - A call ends in done or in one error type: no key, bad key, rate limit, offline, timeout, rejected request, ran out of tokens, other.
 - A reply cut off by the token limit, even an empty one, is "ran out of tokens". Thinking can use up the limit.
 - A call times out after 15 seconds without a connection, or 2 minutes with no data. There are no automatic retries and no fallback to another model.

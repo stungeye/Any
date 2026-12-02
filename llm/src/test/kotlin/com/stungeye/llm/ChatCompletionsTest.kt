@@ -78,7 +78,7 @@ class ChatCompletionsTest {
             listOf(
                 ChatCompletions(EffortField.TOP_LEVEL),
                 ChatCompletions(EffortField.REASONING_OBJECT),
-                null,
+                ClaudeMessages,
             ),
             ProviderType.entries.map(::formatOf),
         )

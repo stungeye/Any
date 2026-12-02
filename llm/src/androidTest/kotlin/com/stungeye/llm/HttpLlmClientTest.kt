@@ -14,9 +14,12 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.Parameterized
 
-/** The client on real Android networking, with real key storage. */
-class HttpLlmClientTest {
+/** The client on real Android networking, with real key storage. Run for each wire format. */
+@RunWith(Parameterized::class)
+class HttpLlmClientTest(private val type: ProviderType) {
 
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private val folder = File(context.cacheDir, "llm-client-test")
@@ -61,7 +64,7 @@ class HttpLlmClientTest {
             Provider(
                 providerId,
                 "Fake",
-                ProviderType.OPENAI_COMPATIBLE,
+                type,
                 "${provider.url("/v1")}",
             )
         val model =
@@ -79,7 +82,7 @@ class HttpLlmClientTest {
         provider.enqueue(
             MockResponse.Builder()
                 .code(307)
-                .setHeader("Location", other.url("/v1/chat/completions"))
+                .setHeader("Location", other.url("/v1/elsewhere"))
                 .build()
         )
 
@@ -89,5 +92,12 @@ class HttpLlmClientTest {
         assertEquals(listOf(LlmEvent.Failed(LlmError.OTHER)), events)
         assertEquals(1, provider.requestCount)
         assertEquals(0, other.requestCount)
+    }
+
+    companion object {
+        @JvmStatic
+        @Parameterized.Parameters(name = "{0}")
+        fun types(): List<ProviderType> =
+            listOf(ProviderType.OPENAI_COMPATIBLE, ProviderType.CLAUDE)
     }
 }

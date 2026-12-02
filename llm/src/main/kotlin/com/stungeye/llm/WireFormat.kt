@@ -13,6 +13,9 @@ internal interface WireFormat {
     /** Goes before the key in [keyHeader]. */
     val keyPrefix: String
 
+    /** Sent with every request, besides the key. */
+    val headers: Map<String, String>
+
     fun requestBody(model: SavedModel, request: LlmRequest): String
 
     /** A reader for one reply. */
@@ -43,10 +46,9 @@ internal fun errorOfStatus(code: Int): LlmError =
         else -> LlmError.OTHER
     }
 
-internal fun formatOf(type: ProviderType): WireFormat? =
+internal fun formatOf(type: ProviderType): WireFormat =
     when (type) {
         ProviderType.OPENAI_COMPATIBLE -> ChatCompletions(ChatCompletions.EffortField.TOP_LEVEL)
         ProviderType.OPENROUTER -> ChatCompletions(ChatCompletions.EffortField.REASONING_OBJECT)
-        // Phase 7 of the LLM library plan.
-        ProviderType.CLAUDE -> null
+        ProviderType.CLAUDE -> ClaudeMessages
     }
