@@ -1,6 +1,6 @@
 # Plan: LLM library tidy and fixes
 
-Status: Phase 3 awaiting review.
+Status: ACCEPTED 2026-12-02. Phase 4 is next.
 
 ## Goal
 
@@ -78,9 +78,7 @@ Core rules: a key is tied to its provider's host, and only `HttpLlmClient` puts 
 
 Findings:
 
-- The IPv6 test passed when first written, because the underscore test had already moved the host to OkHttp. With the old `URI` host it fails, so it guards the rule.
-- Where `URI` read a host, OkHttp reads the same one, except IPv6. OkHttp also reads hosts `URI` rejected, so they now save: percent-encoded and non-ASCII hosts (`https://%65xample.com/v1` is `example.com`), and odd ones such as `-a.com`. The key still goes only to the host the call goes to, and `ProviderTest` pins that.
-- The code review logged issue 16: port 0 says "Enter a full address that starts with https://".
+- OkHttp also reads hosts `URI` rejected, such as percent-encoded and non-ASCII ones, so they now save. The key still goes only to the host the call goes to, and `ProviderTest` pins that.
 
 ### Phase 4: Issue 8, a failed disk read keeps the settings
 
@@ -116,12 +114,13 @@ Core rules: none.
 - 2026-12-02: Phase 2 code review found no bugs. Its two small findings fixed in a second `[fix]` commit.
 - 2026-12-02: Phase 2 approved.
 - 2026-12-02: Phase 3 built as a `[tidy]` commit, then a `[fix]` commit. Issue 15 closed. The code review found no bugs; a test that a call goes to its key's host was added, and issue 16 logged. Tidy-after check found nothing.
+- 2026-12-02: Phase 3 approved.
 
 ## Handoff
 
-Phases 1 and 2 are approved. Phase 3 awaits the human's review. The spec change for Phase 4 is in `docs/spec/llm.md`, marked *(planned)*.
+Phases 1 to 3 are done and approved. The spec change for Phase 4 is in `docs/spec/llm.md`, marked *(planned)*.
 
-Phase 4 first step, after Phase 3 is approved: set the status to `Phase 4 in progress`, then run the change-cost check on `SettingsFile.kt` and `FileLlmSettings.kt`.
+Phase 4 first step: set the status to `Phase 4 in progress`, then run the change-cost check on `SettingsFile.kt` and `FileLlmSettings.kt`.
 
 Gotchas:
 
