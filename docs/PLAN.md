@@ -1,26 +1,27 @@
 # Plan: LLM library
 
-Status: ACCEPTED 2026-12-01. All phases approved. Waiting on the human's real-key run, then finish the plan.
+Status: DRAFT 2026-12-02. Phases 1 to 7 approved. Phases 8 and 9 are being planned.
 
 ## Goal
 
 Build roadmap step 1: an Android library, `:llm`, that sends text to LLM providers and streams the reply, with providers, models, and keys stored on the phone. It proves the part that the bridge and the generator will both use, and other Android apps can reuse it.
 
-Done on the phone: from Settings, add providers and models, then tap Test on a model and watch its reply stream in. The last check is the human running Test with real Claude and Gemini keys.
+Done on the phone: from Settings, add providers and models, then tap Test on a model and watch its reply stream in. The last check is the human running Test with real Claude, OpenAI, and Gemini keys, each on its own type.
 
 ## Constraints
 
 - One Android library module, `:llm`. Settings screens live in `:app`. The library has no UI.
-- Callers see one interface, `LlmClient`. Behind it are two wire formats: Chat Completions (Gemini, OpenRouter, and others like them) and Claude Messages. The set of formats is closed: no plugin system.
+- Callers see one interface, `LlmClient`. Behind it are four wire formats: Chat Completions (OpenRouter, and others like it), Claude Messages, OpenAI Responses, and Gemini's native API. Each big provider gets its own format. OpenAI-compatible is for the rest. The set of formats is closed: no plugin system.
 - Key handling lives only in the shared HTTP code. A format names the header the key goes in, but never holds the key.
 - Outside `:llm`, code can save, replace, delete, and check for a key. Nothing public returns one.
-- Not in this plan: chat screen, tool calls, images, Responses API, native Gemini format, prompt caching, model list from the provider, automatic fallback or retry, local servers or plain HTTP, per-app model choice, one-off effort override, publishing the library.
+- Not in this plan: chat screen, tool calls, images, prompt caching, model list from the provider, automatic fallback or retry, local servers or plain HTTP, per-app model choice, one-off effort override, publishing the library.
 
 ## Spec changes
 
 - `docs/spec/llm.md` is new. All its rules are marked *(planned)* until a phase builds them.
 - `docs/spec/overview.md`: the two wording changes in question 1.
 - `docs/technical-details.md` changes as the phases build: modules, libraries, and the backup note.
+- Phases 8 and 9, in `docs/spec/llm.md`: the OpenAI and Gemini types, their effort choices and base URLs. The 2026-11-30 decision on OpenAI is rewritten (question 24).
 
 ## Core rules touched
 
@@ -193,6 +194,29 @@ Findings while building, 2026-12-02:
 - While driving the screens, `uiautomator dump` showed the typed key as the key field's text. Logged as issue 11, not fixed here.
 - Code review (subagent): no key leak or wrong mapping found. Fixed test-first: an unknown event whose data was not JSON failed the reply; the reader now looks at the event type first. Not changed: Claude may reject an empty message or an empty list (a 400, so "rejected" with Claude's words). Test always sends one message with text, and no other caller exists yet. The JVM redirect test now points at a neutral path, as the device one does.
 
+### Phase 8: OpenAI type
+
+Goal: an OpenAI provider type on the Responses API, so `gpt-5-mini` replies. Fixes issue 12.
+Needs from the human: run Test on the phone with a real OpenAI key on the new type, with `gpt-5-mini` and `gpt-4.1-mini`.
+Core rules: the Phase 5 key tests, run against this format too.
+
+- [ ] Read OpenAI's Responses docs: streaming events, the token limit field, effort, `store`, stop and incomplete reasons, usage, and error bodies. Put the answers in Findings.
+- [ ] `ProviderType.OPENAI`, with its effort choices, and `https://api.openai.com/v1` filled in on the form. Test first.
+- [ ] OpenAI Responses format, always sending `store: false`. Test first: the shared class (add a fixture to `FormatFixture.kt`), plus tests that the request body has `store: false` and the token limit, and tests for this format's own events.
+- [ ] The device redirect test runs for this format too. The release build check and the smoke test cover the new type.
+
+### Phase 9: Gemini type
+
+Goal: a Gemini provider type on Gemini's native API.
+Needs from the human: run Test on the phone with a real Gemini key on the new type, at two efforts, and with a small token limit.
+Core rules: the Phase 5 key tests, run against this format too.
+
+- [ ] Read Gemini's native API docs: `streamGenerateContent` with `alt=sse`, the key header, the token limit and thinking fields, finish reasons, usage, and error bodies. Put the answers in Findings.
+- [ ] `WireFormat.path` depends on the model, because Gemini puts the model ID in the path. The ID is encoded so it cannot change the path. Test first.
+- [ ] `ProviderType.GEMINI`, with its effort choices, and `https://generativelanguage.googleapis.com/v1beta` filled in on the form. Test first.
+- [ ] Gemini format. Test first: the shared class, plus this format's own request body and events.
+- [ ] The device redirect test runs for this format too. The release build check and the smoke test cover the new type.
+
 ## Open questions
 
 1. Decided 2026-11-30: in `overview.md`, roadmap step 1 becomes "talk to LLM providers, with keys and settings stored on the phone". The core rule "Each app has its own model settings. An app may suggest settings, but the user's choice wins." becomes "Each app uses one saved model. An app may suggest one, but the user's choice wins." It is built with the Bridge.
@@ -219,6 +243,10 @@ Findings while building, 2026-12-02:
 21. Decided 2026-12-01: Save still closes the model form. Test shows only on a saved model, and is off while there are unsaved changes. To test a new model, save it and open it again.
 22. Decided 2026-12-01: a failed Test shows plain words for its error type, then the provider's message when there is one (scrubbed of the key, and never sent for a bad key).
 23. Decided 2026-12-01: a finished Test shows a line after the reply, with the token counts the provider sent, for example "Done. Tokens in: 12. Tokens out: 30."
+24. Decided 2026-12-02, replacing 10: OpenAI and Gemini each get their own type and format. OpenAI uses Responses and always sends `store: false`. Gemini uses its native API. Why: one "compatible" type for the big providers already differs by effort field, token field, and stored state, and Gemini's OpenAI-style docs name no token field, finish reasons, or error body. OpenAI-compatible stays for other providers and, in a later plan, local models. OpenAI comes first, because `gpt-5-mini` fails today.
+25. Decided 2026-12-02: no migration. Providers saved as OpenAI-compatible keep working. The human deletes them and adds them again on the new types.
+26. Decided 2026-12-02: OpenAI-compatible keeps sending `max_tokens`, which local servers take. Issue 12 is fixed by the OpenAI type.
+27. Decided 2026-12-02: picking OpenAI or Gemini fills in its base URL, as Claude and OpenRouter do.
 
 ## Progress log
 
@@ -245,24 +273,29 @@ Findings while building, 2026-12-02:
 - 2026-12-02: Phase 7 built. The human OK'd one made-up key sent to Claude from the emulator. Issue 11 logged.
 - 2026-12-02: the human ran Test with a real OpenAI key, as OpenAI-compatible at `https://api.openai.com/v1`. `gpt-4.1-mini` replied ("Hello!", tokens in 14, out 2). `gpt-5-mini` was rejected for `max_tokens`: logged as issue 12.
 - 2026-12-02: Phase 7 approved. The human chose to fix issue 12 next, with a mend brief in a fresh session, before the plan is finished.
+- 2026-12-02: instead of the issue 12 brief, the human chose own types for OpenAI and Gemini. Phases 8 and 9 drafted. Questions 24 to 27 decided. Gemini's OpenAI-style docs, read today, name neither `max_tokens` nor `max_completion_tokens`.
 
 ## Handoff
 
-All seven phases are built and approved. Next: fix issue 12 with a mend brief (`docs/mind-meld.md`). Then the plan is done once the human has run Test with real keys on the phone.
+Phases 1 to 7 are built and approved. Phases 8 (OpenAI type, fixes issue 12) and 9 (Gemini type) are drafted, and questions 24 to 27 are decided. Next: the human reviews the two phases. On their OK, set the status to `ACCEPTED 2026-12-01. Phase 8 is next.`, write the spec changes into `docs/spec/llm.md` marked *(planned)*, and commit as `[docs] Plan Phases 8 and 9`. Then start Phase 8 in a fresh session, with its docs reading.
 
-Issue 12 touches decision 10: the human now uses OpenAI directly, and decision 10 said that would mean an OpenAI type on Responses. Ask the human whether that still holds before writing the brief.
+Gotchas:
 
-The human's run, to record under Phase 7's Findings:
+- `HttpLlmClient` builds the URL as base URL + `/` + `format.path`. Gemini's native path holds the model ID, so Phase 9 changes that.
+- `ProviderType` is stored by name in the settings file. Adding entries is safe. Renaming one is not.
+- Effort levels for the new types come from each phase's docs reading. The Findings above were read for the OpenAI-style endpoints.
 
-- Claude, real key, at two efforts (for example Low and High): a reply streams, then "Done. Tokens in: N. Tokens out: N." This also confirms `anthropic-version: 2026-10-21`; if Claude rejects the version, Test says the request was rejected, with Claude's words.
-- Gemini, real key, if not yet run (see Phase 6): whether it accepts `max_tokens` (a small token limit gives "used up the token limit"), and what a bad Gemini key shows ("did not accept the key" means 401, "rejected" with a message means another 4xx).
+The human's real-key runs, to record under each phase's Findings:
+
+- Claude (Phase 7), at two efforts (for example Low and High): a reply streams, then "Done. Tokens in: N. Tokens out: N." This also confirms `anthropic-version: 2026-10-21`; if Claude rejects the version, Test says the request was rejected, with Claude's words.
+- OpenAI (Phase 8) and Gemini (Phase 9), as their phases say. For Gemini, also what a bad key shows ("did not accept the key" means 401, "rejected" with a message means another 4xx).
 
 What is there now:
 
 - `AnyApplication` builds the one `Llm`. `MainActivity` passes `llm.settings`, `llm.keys`, and `llm.client` to `MainNavigation`, which gives them to each ViewModel's constructor.
 - `HttpLlmClient` reads the model, provider, and key in one snapshot, builds the request from the provider type's `WireFormat` (`formatOf`), and streams on the IO dispatcher. `ChatCompletions` serves OpenAI-compatible and OpenRouter. `ClaudeMessages` serves Claude.
 - Tests in `:llm`: `LlmClientFormatTest` and `KeyLeakTest` run once per fixture in `FormatFixture.kt` (Chat Completions and Claude Messages). `ChatCompletionsTest` and `ClaudeMessagesTest` cover each format's own rules. `HttpLlmClientTest` (device) runs the redirect test for both formats.
-- Open issues from this plan: 8, 10, 11, 12 (`docs/issues-and-fixes.md`).
+- Open issues from this plan: 8, 10, 11, 12 (`docs/issues-and-fixes.md`). Issue 12 is `PLANNED (Phase 8)`.
 - The agent never handles a real key. Tests use made-up ones.
 
 When the human accepts the whole plan, finish it as `docs/feature-forge.md` step 7 says.

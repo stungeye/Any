@@ -31,12 +31,12 @@ Kotlin paths below are relative to `app/src/main/kotlin/com/stungeye/any/` unles
 
 ## Issue 12: OpenAI reasoning models reject max_tokens (Medium)
 
-Status: OPEN. Identified: 2026-12-02. Effort: Small.
+Status: PLANNED (Phase 8). Identified: 2026-12-02. Effort: Medium.
 
-- Files: `llm/src/main/kotlin/com/stungeye/llm/ChatCompletions.kt`, `llm/src/test/kotlin/com/stungeye/llm/ChatCompletionsTest.kt`
+- Files: a new OpenAI Responses format in `llm/src/main/kotlin/com/stungeye/llm/`, and its tests.
 - Chat Completions requests always send `max_tokens`. OpenAI's reasoning models refuse it. Seen 2026-12-02 with the Test button: an OpenAI compatible provider at `https://api.openai.com/v1` with `gpt-5-mini` (effort at model default) failed with "Unsupported parameter: max_tokens is not supported with this model. Use max_completion_tokens instead". The same provider with `gpt-4.1-mini` worked.
-- Possible direction: send `max_completion_tokens`. First check that Gemini's OpenAI endpoint accepts it, since Gemini uses the same type. If it does not, choose the field by provider, as `EffortField` already does.
-- Acceptance: a JVM test of the request body, and a reply from an OpenAI reasoning model and from Gemini on a device.
+- Direction, decided 2026-12-02 (question 24 in `docs/PLAN.md`): OpenAI gets its own type on the Responses API. OpenAI-compatible keeps `max_tokens`.
+- Acceptance: a JVM test of the request body, and a reply from `gpt-5-mini` on the OpenAI type on a device.
 
 ## Issue 11: A UI dump shows the typed key in plain text (Medium)
 
