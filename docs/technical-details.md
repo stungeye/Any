@@ -47,7 +47,7 @@ In `:llm`:
 | `WireFormat`                | `WireFormat.kt`      | Internal: one provider API: path, key header, other headers, body, reply. Status codes to errors, and the format for each type |
 | `ChatCompletions`           | `ChatCompletions.kt` | The Chat Completions format, for OpenAI-compatible and OpenRouter |
 | `ClaudeMessages`            | `ClaudeMessages.kt`  | Claude's Messages format, with its API version header    |
-| JSON helpers                | `JsonReading.kt`     | Read fields from a provider's JSON without throwing      |
+| JSON helpers                | `JsonReading.kt`     | Read fields and error messages from a provider's JSON without throwing |
 | `ServerSentEventReader`     | `ServerSentEvents.kt` | Reads a streamed reply into events                      |
 | `KeyScrubber`               | `KeyScrubber.kt`     | Takes the key out of what a provider sends back          |
 
