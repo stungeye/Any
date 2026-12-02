@@ -72,6 +72,18 @@ To back up and restore the debug build on the emulator, without a Google account
 
 When typing with `adb shell input`, the emulator's keyboard may show a stylus tutorial the first time a field is tapped. It swallows the typed text. Tap Cancel.
 
+To drive the screens from the command line, as the smoke test does, `tools/screen.ps1` lists what is on screen and taps by text. It works on the emulator unless given `-Device`.
+
+```powershell
+.\tools\screen.ps1 texts
+```
+
+```powershell
+.\tools\screen.ps1 tap "Add provider"
+```
+
+Add `-Index 2` to tap the second match, such as the Gemini type button when a field also says "Gemini". To type into the tapped field, use `adb shell input text "made-up-key"`. `adb shell input keyevent 4` hides the keyboard, and `adb shell input swipe 540 1800 540 600` scrolls down to a button below the screen.
+
 ## Toolchain
 
 - AGP 9.5.3, Gradle 9.9.3, Kotlin 2.4.21. The template shipped AGP 9.0.1, which does not support compileSdk 37.
@@ -151,7 +163,7 @@ An agent never uploads or publishes.
 
 ## Smoke test
 
-Grows with the app. Run on a device before each release.
+Grows with the app. Run on a device before each release. `tools/screen.ps1` can drive it (see Devices).
 
 1. Launch the app: the main screen shows with "Any" in the top bar and "No apps yet".
 2. Tap the gear: Settings opens. Back returns to the main screen.
