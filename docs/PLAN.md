@@ -1,6 +1,6 @@
 # Plan: LLM library tidy and fixes
 
-Status: Phase 1 in progress.
+Status: Phase 1 awaiting review.
 
 ## Goal
 
@@ -104,16 +104,16 @@ Core rules: none.
 - 2026-12-02: planning rounds 1 to 3 done. Found that a reopened new form could ask for a type change, so Phase 2 covers the screens too.
 - 2026-12-02: issue 8 added as Phase 4, at the human's request.
 - 2026-12-02: plan accepted.
+- 2026-12-02: Phase 1 built as two `[tidy]` commits. Issue 13 closed. Tidy-after check found nothing.
 
 ## Handoff
 
-The plan is accepted and its spec changes are in `docs/spec/llm.md`, marked *(planned)*. No phase has started.
+Phase 1 is built and awaits the human's review. Its two `[tidy]` commits fixed the Gemini comments (issue 13, closed) and dropped the formats' empty-text checks. The spec changes for Phases 2 to 4 are in `docs/spec/llm.md`, marked *(planned)*.
 
-Phase 1 first step: set the status to `Phase 1 in progress`. Then rewrite the four Gemini comments in `llm/src/main/kotlin/com/stungeye/llm/ChatCompletions.kt` and close issue 13 (move it to `docs/archive/issues/`) in one `[tidy]` commit. Next, add the empty-text test to `LlmClientFormatTest`, see it pass, then remove the four formats' empty-text checks.
+After the OK, record it (`docs/feature-forge.md` step 6.4), then start Phase 2. Phase 2 first step: in `FileLlmSettingsTest`, a failing test that saving a stored provider with another type throws `IllegalArgumentException` and leaves the settings and key unchanged. Then make it pass in `FileLlmSettings.saveProvider`, with the check before the key is deleted for a new host.
 
 Gotchas:
 
-- No test pinned the formats' empty-text check before this plan. The client drops empty text after scrubbing (`HttpLlmClient.readStream`), which is why the formats' checks can go.
 - Phase 2's reopened-form case: a new provider or model form that Android restores after killing the app has `saved = null`, even when the item is stored. Without Phase 2's ViewModel change, the new library rule would make its Save throw and crash the app.
 - Phase 3: OkHttp alone reads `https:///v1` as host `v1` and accepts spaces and backslashes. Keep `URI` for the text check. `FakeLlm` in `:app` keeps `URI` for the host, since `:app` has no OkHttp.
 - Phase 4: the old test made the file unreadable by putting a folder in its place. Remove the folder to make it readable again.
