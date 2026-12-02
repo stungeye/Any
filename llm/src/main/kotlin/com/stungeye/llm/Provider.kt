@@ -40,9 +40,12 @@ public data class Provider(
     val type: ProviderType,
     val baseUrl: String,
 ) {
-    /** Null only if [problems] would reject the base URL. Hosts ignore case. */
+    /**
+     * The host as OkHttp, which makes the calls, reads it: lower case, and an IPv6 address has no
+     * brackets. Null only if [problems] would reject the base URL.
+     */
     internal val host: String?
-        get() = runCatching { URI(baseUrl) }.getOrNull()?.host?.lowercase()
+        get() = baseUrl.toHttpUrlOrNull()?.host
 
     /** Where a call to [path], under the base URL, goes. Null if OkHttp cannot read it. */
     internal fun callUrl(path: String): HttpUrl? = "${baseUrl.trimEnd('/')}/$path".toHttpUrlOrNull()
@@ -66,8 +69,6 @@ public enum class ProviderProblem {
     BASE_URL_HAS_EXTRAS,
 }
 
-private const val MAX_PORT = 65535
-
 private fun baseUrlProblem(baseUrl: String): ProviderProblem? {
     if (baseUrl.isBlank()) return ProviderProblem.BASE_URL_EMPTY
     val uri = runCatching { URI(baseUrl) }.getOrNull()
@@ -78,6 +79,8 @@ private fun baseUrlProblem(baseUrl: String): ProviderProblem? {
     if ('@' in authority || uri.rawQuery != null || uri.rawFragment != null) {
         return ProviderProblem.BASE_URL_HAS_EXTRAS
     }
-    if (uri.host == null || uri.port > MAX_PORT) return ProviderProblem.BASE_URL_NOT_HTTPS
+    // URI checks the text. OkHttp, which makes the calls, decides the host and the port: it rejects
+    // port 0, and reads a host with an underscore that URI does not.
+    if (baseUrl.toHttpUrlOrNull() == null) return ProviderProblem.BASE_URL_NOT_HTTPS
     return null
 }

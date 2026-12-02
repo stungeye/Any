@@ -1,6 +1,6 @@
 # Plan: LLM library tidy and fixes
 
-Status: ACCEPTED 2026-12-02. Phase 3 is next.
+Status: Phase 3 awaiting review.
 
 ## Goal
 
@@ -69,12 +69,18 @@ Goal: OkHttp decides a base URL's host and whether it can be called. `URI` still
 Needs from the human: nothing.
 Core rules: a key is tied to its provider's host, and only `HttpLlmClient` puts it in a request. The host now comes from OkHttp. Prove it with JVM tests on `Provider.host`, keep `KeyLeakTest` and `LlmClientFormatTest` green, and run the `:llm` device tests (`LlmTest`, `EncryptedKeyFilesTest`, `HttpLlmClientTest`). A subagent reviews the diff, as `docs/feature-forge.md` step 3 says.
 
-- [ ] Tidy first, expected from the change-cost check: build the call URL in one place, on `Provider`, so `HttpLlmClient` no longer parses the base URL itself.
-- [ ] `ProviderTest`: `https://example.com:0/v1` says not HTTPS. Then make it pass.
-- [ ] `ProviderTest`: `https://my_host.example.com/v1` has no problems, and its host is `my_host.example.com`. Then make it pass.
-- [ ] `ProviderTest`: an IPv6 base URL's host is as OkHttp reads it (`::1`). The existing tests for a missing host, a space, a user name, a query, and a fragment stay unchanged and green.
-- [ ] `docs/technical-details.md`, Persistence and backup: the host a key is tied to is OkHttp's.
-- [ ] Spec change above; close issue 15.
+- [x] Tidy first, expected from the change-cost check: build the call URL in one place, on `Provider`, so `HttpLlmClient` no longer parses the base URL itself.
+- [x] `ProviderTest`: `https://example.com:0/v1` says not HTTPS. Then make it pass.
+- [x] `ProviderTest`: `https://my_host.example.com/v1` has no problems, and its host is `my_host.example.com`. Then make it pass.
+- [x] `ProviderTest`: an IPv6 base URL's host is as OkHttp reads it (`::1`). The existing tests for a missing host, a space, a user name, a query, and a fragment stay unchanged and green.
+- [x] `docs/technical-details.md`, Persistence and backup: the host a key is tied to is OkHttp's.
+- [x] Spec change above; close issue 15.
+
+Findings:
+
+- The IPv6 test passed when first written, because the underscore test had already moved the host to OkHttp. With the old `URI` host it fails, so it guards the rule.
+- Where `URI` read a host, OkHttp reads the same one, except IPv6. OkHttp also reads hosts `URI` rejected, so they now save: percent-encoded and non-ASCII hosts (`https://%65xample.com/v1` is `example.com`), and odd ones such as `-a.com`. The key still goes only to the host the call goes to, and `ProviderTest` pins that.
+- The code review logged issue 16: port 0 says "Enter a full address that starts with https://".
 
 ### Phase 4: Issue 8, a failed disk read keeps the settings
 
@@ -109,15 +115,15 @@ Core rules: none.
 - 2026-12-02: Phase 2 built as one `[fix]` commit. Issue 14 closed. A new provider form now loads first, like the model form. Tidy-after check found nothing.
 - 2026-12-02: Phase 2 code review found no bugs. Its two small findings fixed in a second `[fix]` commit.
 - 2026-12-02: Phase 2 approved.
+- 2026-12-02: Phase 3 built as a `[tidy]` commit, then a `[fix]` commit. Issue 15 closed. The code review found no bugs; a test that a call goes to its key's host was added, and issue 16 logged. Tidy-after check found nothing.
 
 ## Handoff
 
-Phases 1 and 2 are done and approved. The spec changes for Phases 3 and 4 are in `docs/spec/llm.md`, marked *(planned)*.
+Phases 1 and 2 are approved. Phase 3 awaits the human's review. The spec change for Phase 4 is in `docs/spec/llm.md`, marked *(planned)*.
 
-Phase 3 first step: set the status to `Phase 3 in progress`. Then run the change-cost check on `Provider.kt` and `HttpLlmClient.kt`. The expected tidy is to build the call URL in one place, on `Provider`, so `HttpLlmClient` no longer parses the base URL itself. Commit it as `[tidy]` before the first test.
+Phase 4 first step, after Phase 3 is approved: set the status to `Phase 4 in progress`, then run the change-cost check on `SettingsFile.kt` and `FileLlmSettings.kt`.
 
 Gotchas:
 
-- Phase 3: OkHttp alone reads `https:///v1` as host `v1` and accepts spaces and backslashes. Keep `URI` for the text check. `FakeLlm` in `:app` keeps `URI` for the host, since `:app` has no OkHttp.
-- Phase 3 touches a core rule (a key is tied to its host), so the `:llm` device tests must run and a subagent reviews the diff (`docs/feature-forge.md` step 3).
 - Phase 4: the old test made the file unreadable by putting a folder in its place. Remove the folder to make it readable again.
+- `FakeLlm` in `:app` still reads the host with `URI`, so it differs from the library for underscore and IPv6 hosts. No test uses one.

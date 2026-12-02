@@ -1,6 +1,7 @@
 package com.stungeye.llm
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Test
 
 class ProviderTest {
@@ -15,6 +16,42 @@ class ProviderTest {
         val provider = testProvider(baseUrl = "https://example.com:8443/v1")
 
         assertEquals(emptySet<ProviderProblem>(), provider.problems())
+    }
+
+    @Test
+    fun `a host with an underscore has no problems and is the whole host`() {
+        val provider = testProvider(baseUrl = "https://my_host.example.com/v1")
+
+        assertEquals(emptySet<ProviderProblem>(), provider.problems())
+        assertEquals("my_host.example.com", provider.host)
+    }
+
+    @Test
+    fun `an IPv6 host is as OkHttp reads it`() {
+        val provider = testProvider(baseUrl = "https://[0:0:0:0:0:0:0:1]:8443/v1")
+
+        assertEquals(emptySet<ProviderProblem>(), provider.problems())
+        assertEquals("::1", provider.host)
+    }
+
+    @Test
+    fun `a call goes to the host its key is tied to`() {
+        val baseUrls =
+            listOf(
+                "https://my_host.example.com/v1",
+                "https://[0:0:0:0:0:0:0:1]:8443/v1",
+                "https://[::ffff:127.0.0.1]/v1",
+                "https://EXAMPLE.com./v1/",
+                "https://%65xample.com/v1",
+                "https://ex%C3%A4mple.com/v1",
+            )
+        for (baseUrl in baseUrls) {
+            val provider = testProvider(baseUrl = baseUrl)
+
+            assertEquals(baseUrl, emptySet<ProviderProblem>(), provider.problems())
+            assertNotNull(baseUrl, provider.host)
+            assertEquals(baseUrl, provider.host, provider.callUrl("chat/completions")?.host)
+        }
     }
 
     @Test
@@ -50,6 +87,11 @@ class ProviderTest {
     @Test
     fun `problems with a port out of range says not HTTPS`() {
         assertUrlProblem(ProviderProblem.BASE_URL_NOT_HTTPS, "https://example.com:65536/v1")
+    }
+
+    @Test
+    fun `problems with port 0 says not HTTPS`() {
+        assertUrlProblem(ProviderProblem.BASE_URL_NOT_HTTPS, "https://example.com:0/v1")
     }
 
     @Test

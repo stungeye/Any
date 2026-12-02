@@ -2,7 +2,7 @@
 
 Open issues only. Each entry gives just enough context to fix it without repeating the investigation. Fix one with a mend brief from `docs/mind-meld.md`, or schedule it in a plan.
 
-Next issue number: 16. Numbers are never reused.
+Next issue number: 17. Numbers are never reused.
 
 Statuses:
 
@@ -29,17 +29,14 @@ Kotlin paths below are relative to `app/src/main/kotlin/com/stungeye/any/` unles
 
 ---
 
-## Issue 15: A base URL that every call rejects can be saved (Low)
+## Issue 16: A base URL with a bad port says it must start with https:// (Low)
 
-Status: PLANNED (Phase 3). Identified: 2026-12-02. Effort: Small.
+Status: OPEN. Identified: 2026-12-02. Effort: Small.
 
-- Files: `llm/src/main/kotlin/com/stungeye/llm/Provider.kt`, `llm/src/main/kotlin/com/stungeye/llm/HttpLlmClient.kt`
-- `problems()` checks the base URL with `java.net.URI`. A call builds it with OkHttp's `toHttpUrlOrNull`. The two disagree:
-  - `https://api.openai.com:0/v1` has no problems, so it saves. OkHttp rejects port 0, so `prepare` fails and every Test says "Something went wrong." with no hint that the URL is at fault.
-  - `https://my_host.example.com/v1` is rejected with "Enter a full address that starts with https://", because `URI` finds no host when it has an underscore. OkHttp would call it.
-- Checked 2026-12-02 by parsing both URLs with `URI` and OkHttp 4.12's `HttpUrl` (5.x parses ports the same way). Not seen in the app.
-- Possible direction: check the URL with `toHttpUrlOrNull` too, or reject what OkHttp rejects. Decide whether underscore hosts are worth allowing; `Provider.host` would then need the same parser, or keys could be tied to a host the call does not use.
-- Acceptance: a JVM test that a base URL with port 0 has a problem, and a recorded decision on underscore hosts.
+- Files: `ui/provider/ProviderScreen.kt`, `app/src/main/res/values/strings.xml`, `llm/src/main/kotlin/com/stungeye/llm/Provider.kt`
+- Every base URL that cannot be called gives `BASE_URL_NOT_HTTPS`, so the form says "Enter a full address that starts with https://". For `https://example.com:0/v1` or a host OkHttp rejects, the URL already starts with https://, so the hint points the wrong way. Found in the Phase 3 code review.
+- Possible direction: a wider message, such as "Enter a full https:// address that can be called", or a new problem for a bad host or port.
+- Acceptance: a Robolectric test that a base URL with port 0 shows a message that does not ask for https://.
 
 ## Issue 11: A UI dump shows the typed key in plain text (Medium)
 
