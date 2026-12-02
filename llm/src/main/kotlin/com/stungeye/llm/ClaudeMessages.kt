@@ -30,8 +30,8 @@ internal data object ClaudeMessages : WireFormat {
             }
         }
         put("stream", true)
-        if (model.effort != Effort.MODEL_DEFAULT) {
-            putJsonObject("output_config") { put("effort", model.effort.name.lowercase()) }
+        model.effort.wireName?.let { effort ->
+            putJsonObject("output_config") { put("effort", effort) }
         }
     }
         .toString()

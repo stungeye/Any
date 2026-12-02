@@ -46,6 +46,10 @@ internal fun errorOfStatus(code: Int): LlmError =
         else -> LlmError.OTHER
     }
 
+/** The effort as providers spell it, or null for model default, which sends none. */
+internal val Effort.wireName: String?
+    get() = takeIf { it != Effort.MODEL_DEFAULT }?.name?.lowercase()
+
 internal fun formatOf(type: ProviderType): WireFormat =
     when (type) {
         ProviderType.OPENAI_COMPATIBLE -> ChatCompletions(ChatCompletions.EffortField.TOP_LEVEL)

@@ -50,7 +50,7 @@ internal data class ChatCompletions(private val effortField: EffortField) : Wire
         putJsonObject("stream_options") { put("include_usage", true) }
         // Both providers take this field. OpenRouter prefers max_completion_tokens.
         put("max_tokens", model.tokenLimit)
-        val effort = model.effort.takeIf { it != Effort.MODEL_DEFAULT }?.name?.lowercase()
+        val effort = model.effort.wireName
         if (effort != null) {
             when (effortField) {
                 EffortField.TOP_LEVEL -> put("reasoning_effort", effort)
