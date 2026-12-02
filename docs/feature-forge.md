@@ -45,7 +45,7 @@ Run the tidy-after check in `docs/tidying-code.md` on the committed change. Tidy
 1. **Report:** the commits, what changed, the spec diff, the tests added, the result of both tidy checks, any code review findings, the commands run and their results, what could not be checked, and any remaining risk.
 2. **Demo:** install the debug build on the emulator, show a screenshot, and give one to three steps to try it on the phone. If the work has no visible result, show it working another way, such as sample output.
 3. **Stop for their OK.** If they ask for changes, make them and review again.
-4. **Record the OK:** for a plan, set the status to `ACCEPTED YYYY-MM-DD. Phase N+1 is next.` (keep the date the plan was accepted), add a Progress log line, and commit (`[docs] Approve Phase N`). After the last phase, go to step 7 instead.
+4. **Record the OK:** for a plan, set the status to `ACCEPTED YYYY-MM-DD. Phase N+1 is next.` (keep the date the plan was accepted), add a Progress log line, and cut the phase's findings to the lines a later phase needs, so the next session can read the plan in one go (git history keeps the full text). Commit (`[docs] Approve Phase N`). After the last phase, go to step 7 instead.
 
 If the session's context is large or the next phase is big, suggest a fresh session for it.
 
