@@ -51,16 +51,6 @@ Status: PLANNED (Phase 2). Identified: 2026-12-02. Effort: Small.
 - Possible direction: `saveProvider` throws `IllegalArgumentException` if the saved provider has another type; `saveModel` does the same if the saved model has another provider. Say so in the `LlmSettings` docs.
 - Acceptance: JVM tests in `FileLlmSettingsTest` that both changes are rejected and the settings stay as they were.
 
-## Issue 13: Comments say Gemini and OpenAI use Chat Completions (Low)
-
-Status: PLANNED (Phase 1). Identified: 2026-12-02. Effort: Small.
-
-- Files: `llm/src/main/kotlin/com/stungeye/llm/ChatCompletions.kt`
-- The comment on the top-level effort field says `reasoning_effort` is "as Gemini and OpenAI take it". Both now have their own types and formats, so the comment points readers the wrong way.
-- 2026-12-02 review: three more comments in the same file do the same. The class comment says "as Gemini and OpenRouter take it". The one on `stream_options` says "Gemini needs this to send token counts". The one on `max_tokens` says "Both providers", meaning Gemini and OpenRouter.
-- Possible direction: say it is for OpenAI-compatible providers and OpenRouter.
-- Acceptance: no comment in the file names a provider that has its own format.
-
 ## Issue 11: A UI dump shows the typed key in plain text (Medium)
 
 Status: OPEN. Identified: 2026-12-02. Effort: Small.

@@ -1,6 +1,6 @@
 # Plan: LLM library tidy and fixes
 
-Status: ACCEPTED 2026-12-02. Phase 1 is next.
+Status: Phase 1 in progress.
 
 ## Goal
 
@@ -42,7 +42,7 @@ Goal: the two tidyings, as two `[tidy]` commits.
 Needs from the human: nothing.
 Core rules: none. Scrubbing is untouched; `KeyLeakTest` stays green.
 
-- [ ] Rewrite the four comments in `llm/src/main/kotlin/com/stungeye/llm/ChatCompletions.kt` (the class, `TOP_LEVEL`, `stream_options`, `max_tokens`) to name OpenAI-compatible providers and OpenRouter. Acceptance: no "Gemini" in the file, and no code line changed. Close issue 13 in the same commit.
+- [x] Rewrite the four comments in `llm/src/main/kotlin/com/stungeye/llm/ChatCompletions.kt` (the class, `TOP_LEVEL`, `stream_options`, `max_tokens`) to name OpenAI-compatible providers and OpenRouter. Acceptance: no "Gemini" in the file, and no code line changed. Close issue 13 in the same commit.
 - [ ] In `LlmClientFormatTest`, add a test that an empty text event, between two pieces, gives no `Text` event, for all four formats. It passes before the change. Then remove the empty-text checks from the four formats' text readers. Acceptance: the new test and the full `:llm` suite stay green.
 
 ### Phase 2: Issue 14, provider type and model provider are fixed

@@ -13,11 +13,11 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
 
-/** The Chat Completions API, as Gemini and OpenRouter take it. */
+/** The Chat Completions API, as OpenAI-compatible providers and OpenRouter take it. */
 internal data class ChatCompletions(private val effortField: EffortField) : WireFormat {
 
     enum class EffortField {
-        /** `reasoning_effort`, as Gemini and OpenAI take it. */
+        /** `reasoning_effort`, as OpenAI-compatible providers take it. */
         TOP_LEVEL,
 
         /** `reasoning.effort`, as OpenRouter takes it. */
@@ -46,9 +46,11 @@ internal data class ChatCompletions(private val effortField: EffortField) : Wire
             }
         }
         put("stream", true)
-        // Gemini needs this to send token counts. OpenRouter always sends them.
+        // Some OpenAI-compatible providers need this to send token counts.
+        // OpenRouter always sends them.
         putJsonObject("stream_options") { put("include_usage", true) }
-        // Both providers take this field. OpenRouter prefers max_completion_tokens.
+        // OpenAI-compatible providers and OpenRouter both take this field.
+        // OpenRouter prefers max_completion_tokens.
         put("max_tokens", model.tokenLimit)
         val effort = model.effort.wireName
         if (effort != null) {
