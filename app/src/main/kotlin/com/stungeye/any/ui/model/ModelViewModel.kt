@@ -6,7 +6,6 @@ import com.stungeye.any.ui.model.ModelUiState.Form
 import com.stungeye.llm.Effort
 import com.stungeye.llm.LlmSettings
 import com.stungeye.llm.ProviderId
-import com.stungeye.llm.SavedModel
 import com.stungeye.llm.SavedModelId
 import com.stungeye.llm.SavedModelProblem
 import com.stungeye.llm.SettingsSnapshot
@@ -78,16 +77,7 @@ class ModelViewModel(
 
     fun save() {
         val form = idleForm() ?: return
-        val model =
-            SavedModel(
-                id = id,
-                providerId = form.provider.id,
-                providerModelId = form.providerModelId.trim(),
-                name = form.name.trim(),
-                effort = form.effort,
-                // 0 is never a valid limit, so problems() reports anything that is not a number.
-                tokenLimit = form.tokenLimit.trim().toIntOrNull() ?: 0,
-            )
+        val model = form.toModel(id)
         val problems = model.problems()
         if (problems.isNotEmpty()) {
             mutableState.value = form.copy(problems = problems, failure = null)
