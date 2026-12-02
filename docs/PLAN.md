@@ -270,7 +270,7 @@ Findings while building, 2026-12-02:
 - Release build: on the emulator, the release APK with a Gemini provider, a made-up key, and `gemini-3.8-flash` at Low said "The provider rejected the request. The provider says: API key not valid. Please pass a valid API key." That was the one live call. So Gemini answers a bad key with status 400, not the 401 `authentication` its docs list.
 - Changed how: `WireFormat` gained `errorOf(status, body)`, which maps a status alone unless a format overrides it. Gemini's reads a 400 whose message starts "API key not valid", or whose details give `API_KEY_INVALID`, as a bad key. Fixed test-first. Not run again in the release build, since the human OK'd one call; the JVM test sends the words Gemini sent. The human's real-key run, or the next smoke test, shows it on a device.
 - Code review (subagent): no key leak found. Fixed test-first besides the bad key: the snake_case codes Gemini uses for statuses not in its table (`unauthorized`, `request_timeout`, `cancelled`, and others) now map as their status would; thinking is counted when output is left out of usage; an `error` event with its fields at the top is read, as for OpenAI. Not changed: a prompt blocked as an HTTP 400 with code `safety` shows as rejected with Google's words, not as the provider's filter, since the client maps HTTP errors to errors, and the words say why. A comment in `ChatCompletions.kt` that names Gemini and OpenAI is logged as issue 13.
-- The human's real-key run, 2026-12-02, release build on the phone, Gemini type, free tier. `gemini-3.8-flash` and `gemini-3.6-flash` said Google's "experiencing high demand ... try again later" words. `gemini-2.5-flash` said the model is no longer available. `gemini-3.5-flash-lite` replied: at model default "Hello, how can I help you today?", tokens in 8, out 9; at Low "Hello there!", in 8, out 3; at High "Hello there!", in 8, out 168 (thinking included); at High with a token limit of 20, "The reply used up the token limit." The provider used the filled-in `v1` URL. The wrong-key case was not run on the phone, so the bad-key fix is shown only by its JVM test.
+- The human's real-key run, 2026-12-02, release build on the phone, Gemini type, free tier. `gemini-3.8-flash` and `gemini-3.6-flash` said Google's "experiencing high demand ... try again later" words. `gemini-2.5-flash` said the model is no longer available. `gemini-3.5-flash-lite` replied: at model default "Hello, how can I help you today?", tokens in 8, out 9; at Low "Hello there!", in 8, out 3; at High "Hello there!", in 8, out 168 (thinking included); at High with a token limit of 20, "The reply used up the token limit." The provider used the filled-in `v1` URL. With a wrong key, Test said "The provider did not accept the key.", so the bad-key fix works on a device. On the `v1beta` URL, `gemini-3.5-flash-lite` at model default also replied, tokens in 8, out 9.
 
 ## Open questions
 
@@ -337,7 +337,7 @@ Findings while building, 2026-12-02:
 - 2026-12-02: the human ran Test on the phone with a real OpenAI key on the new type. `gpt-4.1-mini` and `gpt-5-mini` both replied.
 - 2026-12-02: Phase 8 approved.
 - 2026-12-02: Phase 9 built. The human OK'd one made-up key sent to Gemini from the emulator, and decided question 29. The call showed Gemini answers a bad key with status 400; fixed. Issue 13 logged.
-- 2026-12-02: the human ran Test on the phone with a real Gemini key. `gemini-3.5-flash-lite` replied at model default, Low, and High, and ran out of tokens at a limit of 20. Busier models were overloaded on the free tier.
+- 2026-12-02: the human ran Test on the phone with a real Gemini key. `gemini-3.5-flash-lite` replied at model default, Low, and High, and ran out of tokens at a limit of 20. Busier models were overloaded on the free tier. A wrong key said the provider did not accept it.
 
 ## Handoff
 
@@ -346,7 +346,7 @@ Phases 1 to 9 are built. Phase 9 (Gemini type on Interactions) awaits the human'
 The human's real-key runs, to record under each phase's Findings:
 
 - Claude (Phase 7), at two efforts (for example Low and High): a reply streams, then "Done. Tokens in: N. Tokens out: N." This also confirms `anthropic-version: 2026-10-21`; if Claude rejects the version, Test says the request was rejected, with Claude's words.
-- Gemini (Phase 9): done 2026-12-02, recorded under Phase 9, except the wrong key. With a wrong key, Test should say "The provider did not accept the key." The release build check saw "rejected" before the fix; the fix has not run on a device.
+- Gemini (Phase 9): done 2026-12-02, recorded under Phase 9.
 
 Gotchas:
 
