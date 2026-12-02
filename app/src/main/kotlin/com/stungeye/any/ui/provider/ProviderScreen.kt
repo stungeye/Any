@@ -281,6 +281,7 @@ private val ProviderType.label: Int
             ProviderType.OPENROUTER -> R.string.provider_type_openrouter
             ProviderType.CLAUDE -> R.string.provider_type_claude
             ProviderType.OPENAI -> R.string.provider_type_openai
+            ProviderType.GEMINI -> R.string.provider_type_gemini
         }
 
 /** Null if the problem is not with the base URL. */

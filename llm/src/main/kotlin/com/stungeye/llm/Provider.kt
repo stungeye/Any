@@ -16,7 +16,8 @@ public enum class ProviderType {
     OPENAI_COMPATIBLE,
     OPENROUTER,
     CLAUDE,
-    OPENAI;
+    OPENAI,
+    GEMINI;
 
     /** The efforts a saved model of this type may have, lowest first after model default. */
     public val effortChoices: List<Effort>
@@ -26,6 +27,7 @@ public enum class ProviderType {
                 OPENROUTER,
                 OPENAI -> Effort.entries
                 CLAUDE -> Effort.entries - setOf(Effort.NONE, Effort.MINIMAL)
+                GEMINI -> Effort.entries - setOf(Effort.NONE, Effort.MAX)
             }
 }
 

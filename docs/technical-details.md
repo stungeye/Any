@@ -48,6 +48,7 @@ In `:llm`:
 | `ChatCompletions`           | `ChatCompletions.kt` | The Chat Completions format, for OpenAI-compatible and OpenRouter |
 | `ClaudeMessages`            | `ClaudeMessages.kt`  | Claude's Messages format, with its API version header    |
 | `OpenAiResponses`           | `OpenAiResponses.kt` | OpenAI's Responses format, always with `store: false`    |
+| `GeminiInteractions`        | `GeminiInteractions.kt` | Gemini's Interactions format, always with `store: false` |
 | JSON helpers                | `JsonReading.kt`     | Read fields and error messages from a provider's JSON without throwing |
 | `ServerSentEventReader`     | `ServerSentEvents.kt` | Reads a streamed reply into events                      |
 | `KeyScrubber`               | `KeyScrubber.kt`     | Takes the key out of what a provider sends back          |

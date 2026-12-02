@@ -34,4 +34,19 @@ class EffortChoicesTest {
     fun `OpenAI offers every effort`() {
         assertEquals(Effort.entries, ProviderType.OPENAI.effortChoices)
     }
+
+    @Test
+    fun `Gemini offers model default and minimal to xhigh`() {
+        assertEquals(
+            listOf(
+                Effort.MODEL_DEFAULT,
+                Effort.MINIMAL,
+                Effort.LOW,
+                Effort.MEDIUM,
+                Effort.HIGH,
+                Effort.XHIGH,
+            ),
+            ProviderType.GEMINI.effortChoices,
+        )
+    }
 }

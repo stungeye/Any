@@ -174,4 +174,5 @@ private val ProviderType.usualBaseUrl: String
             ProviderType.OPENROUTER -> "https://openrouter.ai/api/v1"
             ProviderType.CLAUDE -> "https://api.anthropic.com/v1"
             ProviderType.OPENAI -> "https://api.openai.com/v1"
+            ProviderType.GEMINI -> "https://generativelanguage.googleapis.com/v1"
         }

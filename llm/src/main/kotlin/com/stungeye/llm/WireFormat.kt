@@ -23,6 +23,9 @@ internal interface WireFormat {
 
     /** What the provider said in an error response body, if it can be found. */
     fun errorMessage(body: String): String?
+
+    /** The error an error response stands for. Most providers say it by the status alone. */
+    fun errorOf(status: Int, body: String): LlmError = errorOfStatus(status)
 }
 
 /** Reads one streamed reply. */
@@ -56,4 +59,5 @@ internal fun formatOf(type: ProviderType): WireFormat =
         ProviderType.OPENROUTER -> ChatCompletions(ChatCompletions.EffortField.REASONING_OBJECT)
         ProviderType.CLAUDE -> ClaudeMessages
         ProviderType.OPENAI -> OpenAiResponses
+        ProviderType.GEMINI -> GeminiInteractions
     }

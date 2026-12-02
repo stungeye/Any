@@ -134,7 +134,7 @@ internal class HttpLlmClient(
 
     private fun failureOf(response: Response, format: WireFormat): Failed {
         val body = response.peekBody(MAX_ERROR_BYTES).string()
-        return Failed(errorOfStatus(response.code), format.errorMessage(body))
+        return Failed(format.errorOf(response.code, body), format.errorMessage(body))
     }
 
     private fun errorOf(e: IOException): LlmError =

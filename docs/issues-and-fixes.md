@@ -2,7 +2,7 @@
 
 Open issues only. Each entry gives just enough context to fix it without repeating the investigation. Fix one with a mend brief from `docs/mind-meld.md`, or schedule it in a plan.
 
-Next issue number: 13. Numbers are never reused.
+Next issue number: 14. Numbers are never reused.
 
 Statuses:
 
@@ -28,6 +28,15 @@ Status: OPEN. Identified: YYYY-MM-DD. Effort: Small | Medium | Large.
 Kotlin paths below are relative to `app/src/main/kotlin/com/stungeye/any/` unless they start with `app/`.
 
 ---
+
+## Issue 13: A comment says Gemini and OpenAI use Chat Completions (Low)
+
+Status: OPEN. Identified: 2026-12-02. Effort: Small.
+
+- Files: `llm/src/main/kotlin/com/stungeye/llm/ChatCompletions.kt`
+- The comment on the top-level effort field says `reasoning_effort` is "as Gemini and OpenAI take it". Both now have their own types and formats, so the comment points readers the wrong way.
+- Possible direction: say it is for OpenAI-compatible providers.
+- Acceptance: the comment names no provider that has its own format.
 
 ## Issue 11: A UI dump shows the typed key in plain text (Medium)
 

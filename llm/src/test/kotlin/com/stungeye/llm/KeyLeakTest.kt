@@ -129,6 +129,11 @@ internal class KeyLeakTest(private val format: FormatFixture) {
         @JvmStatic
         @Parameterized.Parameters(name = "{0}")
         fun formats(): List<FormatFixture> =
-            listOf(ChatCompletionsFixture, ClaudeMessagesFixture, OpenAiResponsesFixture)
+            listOf(
+                ChatCompletionsFixture,
+                ClaudeMessagesFixture,
+                OpenAiResponsesFixture,
+                GeminiInteractionsFixture,
+            )
     }
 }

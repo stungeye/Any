@@ -343,3 +343,117 @@ internal object OpenAiResponsesFixture : FormatFixture {
 
     private fun texts(pieces: List<String>) = pieces.joinToString("") { textEvent(it) }
 }
+
+internal object GeminiInteractionsFixture : FormatFixture {
+    override val providerType = ProviderType.GEMINI
+
+    override fun toString() = "Gemini Interactions"
+
+    override fun keyOf(request: RecordedRequest) = request.headers["x-goog-api-key"]
+
+    override fun effortOf(body: JsonObject) =
+        (body["generation_config"] as? JsonObject)
+            ?.get("thinking_level")
+            ?.jsonPrimitive
+            ?.contentOrNull
+
+    override fun textEvent(text: String) =
+        event(
+            "step.delta",
+            buildJsonObject {
+                put("index", 1)
+                putJsonObject("delta") {
+                    put("type", "text")
+                    put("text", text)
+                }
+            },
+        )
+
+    override fun reply(pieces: List<String>, inputTokens: Int, outputTokens: Int) =
+        created() + texts(pieces) + completed("completed", inputTokens, outputTokens) + DONE
+
+    override fun cutOff(pieces: List<String>) =
+        created() + texts(pieces) + completed("incomplete", 1, 1) + DONE
+
+    override fun rateLimitMidStream(pieces: List<String>, message: String) =
+        created() + texts(pieces) + error("rate_limit_exceeded", message)
+
+    override fun errorBody(code: Int, message: String) = buildJsonObject {
+        putJsonObject("error") {
+            put("code", codeOf(code))
+            put("message", message)
+        }
+    }
+        .toString()
+
+    override val brokenEvent = "event: step.delta\ndata: {not json\n\n"
+
+    /** The interaction's start, then the model's output step. */
+    fun created() =
+        event(
+            "interaction.created",
+            buildJsonObject {
+                putJsonObject("interaction") {
+                    put("id", "v1_1")
+                    put("status", "in_progress")
+                    put("object", "interaction")
+                }
+            },
+        ) +
+            event(
+                "step.start",
+                buildJsonObject {
+                    put("index", 1)
+                    putJsonObject("step") { put("type", "model_output") }
+                },
+            )
+
+    /** The end event with [status] and these token counts. */
+    fun completed(status: String, inputTokens: Int, outputTokens: Int, thought: Int = 0) =
+        event(
+            "interaction.completed",
+            buildJsonObject {
+                putJsonObject("interaction") {
+                    put("id", "v1_1")
+                    put("status", status)
+                    putJsonObject("usage") {
+                        put("total_tokens", inputTokens + outputTokens + thought)
+                        put("total_input_tokens", inputTokens)
+                        put("total_output_tokens", outputTokens)
+                        put("total_thought_tokens", thought)
+                    }
+                }
+            },
+        )
+
+    fun error(code: String?, message: String) =
+        event(
+            "error",
+            buildJsonObject {
+                putJsonObject("error") {
+                    put("code", code)
+                    put("message", message)
+                }
+            },
+        )
+
+    /** A server-sent event with an event line, and the type in its data too. */
+    fun event(type: String, fields: JsonObject) =
+        "event: $type\ndata: ${JsonObject(fields + ("event_type" to JsonPrimitive(type)))}\n\n"
+
+    private fun texts(pieces: List<String>) = pieces.joinToString("") { textEvent(it) }
+
+    private fun codeOf(status: Int) =
+        when (status) {
+            400 -> "invalid_request"
+            401 -> "authentication"
+            403 -> "permission_denied"
+            404 -> "model_not_found"
+            429 -> "rate_limit_exceeded"
+            503 -> "service_unavailable"
+            504 -> "deadline_exceeded"
+            else -> "api_error"
+        }
+
+    private const val DONE = "event: done\ndata: [DONE]\n\n"
+}

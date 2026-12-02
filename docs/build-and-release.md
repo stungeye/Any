@@ -157,3 +157,4 @@ Grows with the app. Run on a device before each release.
 2. Tap the gear: Settings opens. Back returns to the main screen.
 3. Add a Claude provider with a made-up key (never a real one), then a model on it, for example `claude-haiku-5-5` at Low. Open the model and tap Test: it says "The provider did not accept the key." This checks that R8 kept what the call needs. Delete the provider afterwards.
 4. Do the same with an OpenAI provider (the form fills in `https://api.openai.com/v1`) and `gpt-5-mini` at Low: Test says "The provider did not accept the key." Delete the provider afterwards.
+5. Do the same with a Gemini provider (the form fills in `https://generativelanguage.googleapis.com/v1`) and `gemini-3.8-flash` at Low: Test says "The provider did not accept the key." Gemini answers a bad key with status 400, so this checks that it is read as one. Delete the provider afterwards.

@@ -110,6 +110,15 @@ class ProviderScreenTest {
     }
 
     @Test
+    fun providerScreen_tapGemini_picksIt() {
+        show(newForm)
+
+        composeTestRule.onNodeWithText("Gemini").performClick()
+
+        assertEquals(listOf<Any>(ProviderType.GEMINI), events)
+    }
+
+    @Test
     fun providerScreen_savedProvider_showsItsTypeOnly() {
         show(savedForm.copy(type = ProviderType.CLAUDE))
 

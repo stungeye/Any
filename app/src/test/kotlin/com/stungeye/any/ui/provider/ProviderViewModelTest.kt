@@ -127,6 +127,15 @@ class ProviderViewModelTest {
     }
 
     @Test
+    fun pickingGemini_fillsInItsUrl() = runTest {
+        val viewModel = adding()
+
+        viewModel.changeType(ProviderType.GEMINI)
+
+        assertEquals("https://generativelanguage.googleapis.com/v1", viewModel.form.baseUrl)
+    }
+
+    @Test
     fun pickingAnotherType_replacesAFilledInUrl() = runTest {
         val viewModel = adding()
 

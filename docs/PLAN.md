@@ -1,6 +1,6 @@
 # Plan: LLM library
 
-Status: ACCEPTED 2026-12-01. Phase 9 is next.
+Status: Phase 9 awaiting review. Accepted 2026-12-01.
 
 ## Goal
 
@@ -234,9 +234,10 @@ Goal: a Gemini provider type on Gemini's Interactions API.
 Needs from the human: run Test on the phone with a real Gemini key on the new type, at two efforts, and with a small token limit.
 Core rules: the Phase 5 key tests, run against this format too.
 
-- [ ] Read the Interactions docs again: which end status a reply cut off by the token limit or by safety gets, whether `v1` serves `interactions`, and anything that changed since the notes below. Put the answers in Findings.
-- [ ] `ProviderType.GEMINI`, with its effort choices (model default, then minimal to xhigh), and its base URL filled in on the form: `v1` if it serves Interactions, else `v1beta`. Test first.
-- [ ] Gemini Interactions format, always sending `store: false`. Test first: the shared class, plus tests that the request body has `store: false`, `generation_config.max_output_tokens`, and `thinking_level`, and tests for this format's own events and string error codes.
+- [x] Read the Interactions docs again: which end status a reply cut off by the token limit or by safety gets, whether `v1` serves `interactions`, and anything that changed since the notes below. Put the answers in Findings.
+- [x] `ProviderType.GEMINI`, with its effort choices (model default, then minimal to xhigh), and its base URL filled in on the form: `v1` if it serves Interactions, else `v1beta`. Test first.
+- [x] Gemini Interactions format, always sending `store: false`. Test first: the shared class, plus tests that the request body has `store: false`, `generation_config.max_output_tokens`, and `thinking_level`, and tests for this format's own events and string error codes.
+- [x] The device redirect test runs for this format too. The release build check and the smoke test cover the new type.
 
 Notes from the docs, 2026-12-02 (`aistudio.google.com/docs/interactions-overview`, `streaming`, `api-errors`, and the create-interaction reference, read through a fetch tool, long pages partly as a summary):
 
@@ -246,7 +247,29 @@ Notes from the docs, 2026-12-02 (`aistudio.google.com/docs/interactions-overview
 - Stream: SSE. `interaction.created`, then `step.start`, `step.delta`, `step.stop` per step, then `interaction.completed` with `interaction.status` and `interaction.usage` (`total_input_tokens`, `total_output_tokens`), then `event: done` and `data: [DONE]`. Text is a `step.delta` with `delta.type` `text`. Thought steps and `thought_summary` deltas must not show as text.
 - Status values (summary, not verbatim): `in_progress`, `requires_action`, `completed`, `failed`, `cancelled`, `incomplete`, `requires_continuation`.
 - Errors: `{"error": {"code", "message"}}`, with string codes: `authentication` 401, `permission_denied` 403, `rate_limit_exceeded`, `quota_exceeded`, and `too_many_requests` 429, `invalid_request` 400, `model_not_found` 404, `payment_required` 402, `api_error` 500, `service_unavailable` 503, `deadline_exceeded` 504. Mid-stream: `event: error` with the same object, for example code `gateway_timeout`.
-- [ ] The device redirect test runs for this format too. The release build check and the smoke test cover the new type.
+
+Findings from the docs, 2026-12-02 (`aistudio.google.com/docs/interactions-overview`, `streaming`, `api-errors`, `thinking`, `safety-settings`, `troubleshooting`, and the create-interaction reference for `v1beta` and `v1`, read through a fetch tool, long pages in part):
+
+- The human OK'd one call with a made-up key to `generativelanguage.googleapis.com` from the emulator's release build ("Yes, one call").
+- `v1` serves it: the stable reference shows `POST https://generativelanguage.googleapis.com/v1/interactions`, with the same request fields Any sends. So the form fills in `https://generativelanguage.googleapis.com/v1`. `v1` lists fewer models: no preview or `-latest` IDs. A user who wants those can type the `v1beta` URL.
+- Input: steps `{"type": "user_input" | "model_output", "content": [{"type": "text", "text"}]}`. A step's content is a list, never a string. No `role` field.
+- Effort: `generation_config.thinking_level`, one of minimal, low, medium, high, xhigh. No none or max. Levels differ by model (Gemini 4 models lack minimal), so a level a model lacks is the provider's 400.
+- Stream: each event has an `event:` line and `event_type` in its JSON. Text is `step.delta` with `delta.type` `text` and `delta.text`. Thinking comes in `thought` steps, as `thought_signature` and `thought_summary` deltas, never shown. `interaction.status_update` may come between steps. The stream ends `event: done`, `data: [DONE]`.
+- End: `interaction.completed` holds `interaction.status` and `interaction.usage`. `incomplete` means "contains incomplete results (e.g. hitting max_tokens)". No reason field was found, so `incomplete` is "ran out of tokens". Usage: `total_input_tokens`, `total_output_tokens`, and `total_thought_tokens`, which output leaves out. The human chose: "Tokens out" is output plus thinking, as Claude and OpenAI count it.
+- Safety: a block is an HTTP 400 with code `safety` (and `jailbreak`, `prohibited_content`, `blocklist` for input) and no content. "When streaming, the error arrives as an `error` event." The errors page also lists `recitation`, `spii`, `content_blocked`, and others as "generation blocked" codes.
+- Errors: `{"error": {"code", "message"}}` in a body, and the same in an `error` event, which may carry `event_type` and no `event:` line. Codes and statuses as in the notes above, plus `failed_precondition` and `parameter_unknown` 400, `not_found` 404, `already_exists` and `aborted` 409, `out_of_range` 416, `cancelled` 499, `unimplemented` 501. Unknown codes are "the snake_case version of the HTTP status".
+- So: a blocked code in the stream ends like a content filter, as Claude's refusal does. Any other stream error maps as its status would. A `failed` status fails with the first of `interaction.errors`. A stream that ends before `interaction.completed` fails.
+- Not sent: the `Api-Revision: 2026-05-20` header seen in some examples, since no page explains it, and temperature, which Gemini 4 ignores.
+
+Findings while building, 2026-12-02:
+
+- No tidy first: the change-cost check found no signal. The format reuses `errorOfStatus`, `wireName`, and the JSON helpers.
+- `ProviderType.GEMINI` is added last, so the form lists it last. On the model form it offers model default, then Minimal to Extra high.
+- The reader takes an event's kind from `event_type` in its JSON, or from the `event:` line. As for OpenAI, an `event:` line naming a type it does not read is skipped before parsing. The `done` event is not read: it comes after the end.
+- The device redirect test ran for all four formats on the emulator and passed. The full device run passed, 48 of 48.
+- Release build: on the emulator, the release APK with a Gemini provider, a made-up key, and `gemini-3.8-flash` at Low said "The provider rejected the request. The provider says: API key not valid. Please pass a valid API key." That was the one live call. So Gemini answers a bad key with status 400, not the 401 `authentication` its docs list.
+- Changed how: `WireFormat` gained `errorOf(status, body)`, which maps a status alone unless a format overrides it. Gemini's reads a 400 whose message starts "API key not valid", or whose details give `API_KEY_INVALID`, as a bad key. Fixed test-first. Not run again in the release build, since the human OK'd one call; the JVM test sends the words Gemini sent. The human's real-key run, or the next smoke test, shows it on a device.
+- Code review (subagent): no key leak found. Fixed test-first besides the bad key: the snake_case codes Gemini uses for statuses not in its table (`unauthorized`, `request_timeout`, `cancelled`, and others) now map as their status would; thinking is counted when output is left out of usage; an `error` event with its fields at the top is read, as for OpenAI. Not changed: a prompt blocked as an HTTP 400 with code `safety` shows as rejected with Google's words, not as the provider's filter, since the client maps HTTP errors to errors, and the words say why. A comment in `ChatCompletions.kt` that names Gemini and OpenAI is logged as issue 13.
 
 ## Open questions
 
@@ -279,6 +302,7 @@ Notes from the docs, 2026-12-02 (`aistudio.google.com/docs/interactions-overview
 26. Decided 2026-12-02: OpenAI-compatible keeps sending `max_tokens`, which local servers take. Issue 12 is fixed by the OpenAI type.
 27. Decided 2026-12-02: picking OpenAI or Gemini fills in its base URL, as Claude and OpenRouter do.
 28. Decided 2026-12-02: Gemini uses the Interactions API, always with `store: false`, as with OpenAI. Google recommends it for new projects and calls `generateContent` legacy. It also keeps the model out of the path, so `WireFormat.path` stays fixed.
+29. Decided 2026-12-02: for Gemini, "Tokens out" is output plus thinking, as Claude and OpenAI count it. Gemini sends the two apart.
 
 ## Progress log
 
@@ -311,28 +335,27 @@ Notes from the docs, 2026-12-02 (`aistudio.google.com/docs/interactions-overview
 - 2026-12-02: Phase 8 built. The human OK'd one made-up key sent to OpenAI from the emulator. Issue 12 fixed and archived.
 - 2026-12-02: the human ran Test on the phone with a real OpenAI key on the new type. `gpt-4.1-mini` and `gpt-5-mini` both replied.
 - 2026-12-02: Phase 8 approved.
+- 2026-12-02: Phase 9 built. The human OK'd one made-up key sent to Gemini from the emulator, and decided question 29. The call showed Gemini answers a bad key with status 400; fixed. Issue 13 logged.
 
 ## Handoff
 
-Phases 1 to 8 are built and approved. Phase 9 (Gemini type on Interactions) is accepted, with questions 24 to 28; its rules are in `docs/spec/llm.md`, marked *(planned)*. Next: start Phase 9 in a fresh session, as `docs/feature-forge.md` step 1 says. Its first task is reading the Interactions docs again.
-
-Gotchas:
-
-- Gemini's Interactions API, like OpenAI's Responses, stores requests unless told not to. Both formats always send `store: false`.
-- `ProviderType` is stored by name in the settings file. Adding entries is safe. Renaming one is not.
-- Effort levels for the new types come from each phase's docs reading. The Findings above were read for the OpenAI-style endpoints.
+Phases 1 to 9 are built. Phase 9 (Gemini type on Interactions) awaits the human's review. It is the last phase: once approved and the real-key runs are in, finish the plan as `docs/feature-forge.md` step 7 says.
 
 The human's real-key runs, to record under each phase's Findings:
 
 - Claude (Phase 7), at two efforts (for example Low and High): a reply streams, then "Done. Tokens in: N. Tokens out: N." This also confirms `anthropic-version: 2026-10-21`; if Claude rejects the version, Test says the request was rejected, with Claude's words.
-- Gemini (Phase 9), as its phase says. For Gemini, also what a bad key shows ("did not accept the key" means 401, "rejected" with a message means another 4xx).
+- Gemini (Phase 9), on the Gemini type with the filled-in `v1` URL, for example `gemini-3.8-flash`: at two efforts (for example Low and High), and with a small token limit (for example 20), which should say the reply ran out of tokens. Also a wrong key: it should say "The provider did not accept the key." (the release build check saw "rejected" before the fix).
+
+Gotchas:
+
+- `ProviderType` is stored by name in the settings file. Adding entries is safe. Renaming one is not.
+- Gemini answers a bad key with status 400, not 401. `GeminiInteractions.errorOf` reads it from the body.
+- `v1` lists no preview or `-latest` models. For those, type the `v1beta` URL.
 
 What is there now:
 
 - `AnyApplication` builds the one `Llm`. `MainActivity` passes `llm.settings`, `llm.keys`, and `llm.client` to `MainNavigation`, which gives them to each ViewModel's constructor.
-- `HttpLlmClient` reads the model, provider, and key in one snapshot, builds the request from the provider type's `WireFormat` (`formatOf`), and streams on the IO dispatcher. `ChatCompletions` serves OpenAI-compatible and OpenRouter. `ClaudeMessages` serves Claude. `OpenAiResponses` serves OpenAI.
-- Tests in `:llm`: `LlmClientFormatTest` and `KeyLeakTest` run once per fixture in `FormatFixture.kt` (Chat Completions, Claude Messages, OpenAI Responses). `ChatCompletionsTest`, `ClaudeMessagesTest`, and `OpenAiResponsesTest` cover each format's own rules. `HttpLlmClientTest` (device) runs the redirect test for all three.
-- Open issues from this plan: 8, 10, 11 (`docs/issues-and-fixes.md`). Issue 12 is fixed and archived.
+- `HttpLlmClient` reads the model, provider, and key in one snapshot, builds the request from the provider type's `WireFormat` (`formatOf`), and streams on the IO dispatcher. An HTTP error maps through `WireFormat.errorOf`. `ChatCompletions` serves OpenAI-compatible and OpenRouter. `ClaudeMessages` serves Claude. `OpenAiResponses` serves OpenAI. `GeminiInteractions` serves Gemini.
+- Tests in `:llm`: `LlmClientFormatTest` and `KeyLeakTest` run once per fixture in `FormatFixture.kt` (all four formats). `ChatCompletionsTest`, `ClaudeMessagesTest`, `OpenAiResponsesTest`, and `GeminiInteractionsTest` cover each format's own rules. `HttpLlmClientTest` (device) runs the redirect test for all four.
+- Open issues from this plan: 8, 10, 11, 13 (`docs/issues-and-fixes.md`).
 - The agent never handles a real key. Tests use made-up ones.
-
-When the human accepts the whole plan, finish it as `docs/feature-forge.md` step 7 says.

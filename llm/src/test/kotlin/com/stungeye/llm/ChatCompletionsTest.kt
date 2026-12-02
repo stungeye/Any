@@ -80,6 +80,7 @@ class ChatCompletionsTest {
                 ChatCompletions(EffortField.REASONING_OBJECT),
                 ClaudeMessages,
                 OpenAiResponses,
+                GeminiInteractions,
             ),
             ProviderType.entries.map(::formatOf),
         )
