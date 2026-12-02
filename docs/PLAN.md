@@ -1,6 +1,6 @@
 # Plan: LLM library
 
-Status: Phase 4 awaiting review
+Status: ACCEPTED 2026-12-01. Phase 5 is next.
 
 ## Goal
 
@@ -188,10 +188,11 @@ Core rules: the Phase 5 key tests, run against this format too.
 - 2026-12-01: issue 9 decided: no fix. Autofill stays on for the key field.
 - 2026-12-01: Phase 4 started. Questions 18 to 20 decided at the start.
 - 2026-12-01: Phase 4 built. Issue 10 logged.
+- 2026-12-01: Phase 4 approved.
 
 ## Handoff
 
-Phases 1 to 3 are approved. Phase 4 is built and awaits review.
+Phases 1 to 4 are built and approved.
 
 What is there now:
 
