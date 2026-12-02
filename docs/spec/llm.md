@@ -11,8 +11,9 @@
 Providers and models:
 
 - A provider has a name, a type (OpenAI-compatible, OpenRouter, Claude, OpenAI, or Gemini), a base URL, and a key. There can be any number, and more than one of a type. OpenAI-compatible is for other providers.
-- A base URL is HTTPS and includes its version path. One with a user name, query, or fragment is rejected, because it could hold a secret and the settings file is plain text.
+- A base URL is HTTPS and includes its version path. One with a user name, query, or fragment is rejected, because it could hold a secret and the settings file is plain text. One a call could not use, such as one with port 0, is rejected too. *(planned)*
 - A saved model has a provider, the provider's model ID (typed by hand), a name, an effort, and a token limit (16,000 unless changed, always sent). Its provider cannot change once saved.
+- A provider's type cannot change once saved. The library rejects a change to a provider's type or a model's provider, not only the screens. *(planned)*
 - Effort choices follow the provider's type: Claude offers model default, then low to max. OpenAI-compatible, OpenRouter, and OpenAI also offer none and minimal. A model with an effort its provider's type lacks is not saved.
 - Gemini offers model default, then minimal to xhigh.
 - The same model can be saved more than once, for example with different efforts.
@@ -20,7 +21,8 @@ Providers and models:
 - Renaming a saved model breaks nothing that uses it.
 - Deleting a provider asks first, then deletes its key and its models.
 - Effort "model default" sends no effort setting. Any never swaps one level for another. If the provider rejects a level, the error says so. (OpenRouter itself swaps a level the model lacks for the nearest one.)
-- A settings file that cannot be read is set aside, not deleted. Settings start empty and say so.
+- A settings file that is damaged, or from another version, is set aside, not deleted. Settings start empty and say so.
+- If the phone cannot read the settings file, nothing is set aside. The screen says the settings could not be loaded, and the next visit tries again. *(planned)*
 
 Calls:
 
@@ -89,3 +91,4 @@ interface LlmClient { fun stream(request: LlmRequest): Flow<LlmEvent> }
 - 2026-12-01: a provider's type is fixed once saved, because effort levels differ by type and its models could be left with one the type lacks. To change it, delete the provider and add it again.
 - 2026-12-01: nothing typed on the provider form survives Android killing the app, so a URL with a secret pasted into it never reaches saved state.
 - 2026-12-01: a saved model's provider is fixed, like a provider's type, because effort levels differ by type.
+- 2026-12-02: a key is tied to the host as OkHttp, which makes the calls, reads it. Hosts with an underscore are allowed. A saved provider whose base URL is an IPv6 address loses its key once, and asks for it again. *(planned)*

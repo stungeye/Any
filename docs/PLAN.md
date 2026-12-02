@@ -1,6 +1,6 @@
 # Plan: LLM library tidy and fixes
 
-Status: DRAFT 2026-12-02.
+Status: ACCEPTED 2026-12-02. Phase 1 is next.
 
 ## Goal
 
@@ -99,7 +99,17 @@ Core rules: none.
 - 2026-12-02: whole-plan review of the LLM library logged issues 14 and 15 and widened 13.
 - 2026-12-02: planning rounds 1 to 3 done. Found that a reopened new form could ask for a type change, so Phase 2 covers the screens too.
 - 2026-12-02: issue 8 added as Phase 4, at the human's request.
+- 2026-12-02: plan accepted.
 
 ## Handoff
 
-The plan is written and waits for the human's review. On acceptance: set the status to `ACCEPTED YYYY-MM-DD. Phase 1 is next.`, write the spec changes into `docs/spec/llm.md` marked *(planned)*, and commit the plan, spec, and issue statuses as `[docs] Plan LLM library tidy and fixes`. Then start Phase 1 in a fresh session.
+The plan is accepted and its spec changes are in `docs/spec/llm.md`, marked *(planned)*. No phase has started.
+
+Phase 1 first step: set the status to `Phase 1 in progress`. Then rewrite the four Gemini comments in `llm/src/main/kotlin/com/stungeye/llm/ChatCompletions.kt` and close issue 13 (move it to `docs/archive/issues/`) in one `[tidy]` commit. Next, add the empty-text test to `LlmClientFormatTest`, see it pass, then remove the four formats' empty-text checks.
+
+Gotchas:
+
+- No test pinned the formats' empty-text check before this plan. The client drops empty text after scrubbing (`HttpLlmClient.readStream`), which is why the formats' checks can go.
+- Phase 2's reopened-form case: a new provider or model form that Android restores after killing the app has `saved = null`, even when the item is stored. Without Phase 2's ViewModel change, the new library rule would make its Save throw and crash the app.
+- Phase 3: OkHttp alone reads `https:///v1` as host `v1` and accepts spaces and backslashes. Keep `URI` for the text check. `FakeLlm` in `:app` keeps `URI` for the host, since `:app` has no OkHttp.
+- Phase 4: the old test made the file unreadable by putting a folder in its place. Remove the folder to make it readable again.
