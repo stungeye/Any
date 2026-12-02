@@ -100,7 +100,7 @@ Findings, 2026-12-01:
 
 - Backup: done on the emulator with the local transport, in cloud mode (`is_encrypted=true`) and device transfer mode (`is_device_transfer=true`). Both times `settings.json` came back, no key file did, and Settings said "Key needed" for each provider. The steps are in `docs/build-and-release.md`.
 - Compose 1.13 deprecates masked fields that take a `String`. The key field is now `OutlinedSecureTextField`. A device rotation test found that its edits reach the ViewModel a moment late, so a key typed just before rotation was lost. It now reports each edit at once, and again through `snapshotFlow` for undo. Each half has a device test that fails without it.
-- The phone's autofill services see the key field, as with any password field. Logged as issue 9, for the human to decide.
+- The phone's autofill services see the key field, as with any password field. Logged as issue 9. Decided 2026-12-01: no fix, so keys can be filled from a password manager (see `docs/no-fix-issues.md`).
 - Tidy first: no signal. Nothing was tidied.
 - Code review (subagent): no path leaks a typed or saved key, and the save order matches the `:llm` contracts. Fixed test-first: reopening a form during its fade-out reused the closed form's ViewModel; Back in the same frame as Save could cancel the key save; Settings showed its old list for a moment on return; two quick taps could open two forms; after Android killed the app, a retry could add a second copy of a provider; the test fake lost a key on a path-only change. Not reproduced: the reviewer's concern that fast typing drops characters in Name or Base URL. A Robolectric test with a paused clock and fast `adb` typing on the emulator both kept every character. The test stays.
 
@@ -175,6 +175,7 @@ Core rules: the Phase 5 key tests, run against this format too.
 - 2026-12-01: Phase 2 approved.
 - 2026-12-01: Phase 3 built. Questions 14 to 17 decided at the start. Issue 9 logged. Code review findings fixed.
 - 2026-12-01: Phase 3 approved.
+- 2026-12-01: issue 9 decided: no fix. Autofill stays on for the key field.
 
 ## Handoff
 

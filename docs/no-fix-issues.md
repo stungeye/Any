@@ -16,4 +16,10 @@ Status: NO FIX PLANNED. Identified: YYYY-MM-DD. Decided: YYYY-MM-DD.
 
 ---
 
-None yet.
+## Issue 9: The phone's autofill services see a typed key
+
+Status: NO FIX PLANNED. Identified: 2026-12-01. Decided: 2026-12-01.
+
+- Files: `MainActivity.kt`, `ui/provider/ProviderScreen.kt`
+- The key field is a password field. As with any password field on Android, the phone's autofill service (Google's, or the user's password manager) gets the typed text, marked as sensitive, and may offer to save it. Accessibility does not see the key.
+- Decision: keep it. The human trusts their autofill service and wants to fill keys from a password manager such as 1Password. Blocking autofill would leave only pasting. Reopen if Any is meant for users who should not trust their autofill service. The fix then: set `importantForAutofill` to `noExcludeDescendants` on the activity's window, with a device test that `dumpsys autofill` shows no session for the key field.
