@@ -240,17 +240,21 @@ class ModelViewModelTest {
 
     // A new model can be saved before Android kills the app, and its form reopens as new.
     @Test
-    fun save_newModelAlreadyStored_replacesIt() = runTest {
+    fun newModel_alreadyStored_opensAsSaved_withItsProviderFixed() = runTest {
         llm.add(gemini)
-        llm.addModel(fast)
+        llm.add(claude)
+        val onClaude = fast.copy(providerId = claude.id)
+        llm.addModel(onClaude)
         val viewModel = ModelViewModel(fast.id, isNew = true, llm.settings, llm.client)
         runCurrent()
-        viewModel.changeName("Again")
-        viewModel.changeProviderModelId("gemini-flash")
+        assertEquals(onClaude, viewModel.form.saved)
 
+        viewModel.changeProvider(gemini.id)
+        viewModel.changeName("Again")
         save(viewModel)
 
-        assertEquals(listOf("Again"), llm.snapshot.value.models.map { it.name })
+        assertEquals(listOf(onClaude.copy(name = "Again")), llm.snapshot.value.models)
+        assertEquals(ModelUiState.Done, viewModel.state.value)
     }
 
     // Invalid input

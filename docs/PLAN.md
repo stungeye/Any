@@ -1,6 +1,6 @@
 # Plan: LLM library tidy and fixes
 
-Status: ACCEPTED 2026-12-02. Phase 2 is next.
+Status: Phase 2 awaiting review.
 
 ## Goal
 
@@ -51,13 +51,18 @@ Goal: the library rejects a changed provider type or model provider, and no scre
 Needs from the human: nothing.
 Core rules: none.
 
-- [ ] `FileLlmSettingsTest`: saving a stored provider with another type throws `IllegalArgumentException`, and the settings and its key are unchanged. Then make it pass in `FileLlmSettings.saveProvider`. The check must run before the key is deleted for a new host.
-- [ ] `FileLlmSettingsTest`: saving a stored model with another provider throws `IllegalArgumentException`, and the settings are unchanged. Then make it pass in `saveModel`.
-- [ ] Say both in the KDoc of `LlmSettings.saveProvider` and `saveModel`.
-- [ ] `FakeLlm` checks both rules, like the real settings.
-- [ ] `ProviderViewModel`: a new form whose provider is already stored opens it as saved, with its type fixed. Replace `save_newProviderAlreadyStored_replacesIt` with a test of that. Acceptance: no path through the form can change a stored provider's type.
-- [ ] `ModelViewModel`: the same for a new model form whose model is already stored. Replace `save_newModelAlreadyStored_replacesIt`.
-- [ ] Spec change above; close issue 14.
+- [x] `FileLlmSettingsTest`: saving a stored provider with another type throws `IllegalArgumentException`, and the settings and its key are unchanged. Then make it pass in `FileLlmSettings.saveProvider`. The check must run before the key is deleted for a new host.
+- [x] `FileLlmSettingsTest`: saving a stored model with another provider throws `IllegalArgumentException`, and the settings are unchanged. Then make it pass in `saveModel`.
+- [x] Say both in the KDoc of `LlmSettings.saveProvider` and `saveModel`.
+- [x] `FakeLlm` checks both rules, like the real settings.
+- [x] `ProviderViewModel`: a new form whose provider is already stored opens it as saved, with its type fixed. Replace `save_newProviderAlreadyStored_replacesIt` with a test of that. Acceptance: no path through the form can change a stored provider's type.
+- [x] `ModelViewModel`: the same for a new model form whose model is already stored. Replace `save_newModelAlreadyStored_replacesIt`.
+- [x] Spec change above; close issue 14.
+
+Findings:
+
+- A new provider form now reads the settings before it shows, as the model form already did. It starts at Loading, and says "could not load" if the settings cannot be read; it used to show an empty form at once. This was needed to open a stored provider as saved.
+- `SettingsNavigationTest.addProvider_againWhileTheLastFormIsClosing_staysOpen` now waits for the new form, because it checked the form right after a fixed clock advance.
 
 ### Phase 3: Issue 15, a base URL is checked as a call reads it
 
@@ -102,15 +107,16 @@ Core rules: none.
 - 2026-12-02: plan accepted.
 - 2026-12-02: Phase 1 built as two `[tidy]` commits. Issue 13 closed. Tidy-after check found nothing.
 - 2026-12-02: Phase 1 approved.
+- 2026-12-02: Phase 2 built as one `[fix]` commit. Issue 14 closed. A new provider form now loads first, like the model form. Tidy-after check found nothing.
 
 ## Handoff
 
-Phase 1 is done and approved. The spec changes for Phases 2 to 4 are in `docs/spec/llm.md`, marked *(planned)*.
+Phase 2 is done and awaiting the human's review. Phase 3 waits for their OK. The spec changes for Phases 3 and 4 are in `docs/spec/llm.md`, marked *(planned)*.
 
-Phase 2 first step: set the status to `Phase 2 in progress`. Then write a failing test in `FileLlmSettingsTest` that saving a stored provider with another type throws `IllegalArgumentException` and leaves the settings and key unchanged. Then make it pass in `FileLlmSettings.saveProvider`, with the check before the key is deleted for a new host.
+Phase 3 first step: set the status to `Phase 3 in progress`. Then run the change-cost check on `Provider.kt` and `HttpLlmClient.kt`. The expected tidy is to build the call URL in one place, on `Provider`, so `HttpLlmClient` no longer parses the base URL itself. Commit it as `[tidy]` before the first test.
 
 Gotchas:
 
-- Phase 2's reopened-form case: a new provider or model form that Android restores after killing the app has `saved = null`, even when the item is stored. Without Phase 2's ViewModel change, the new library rule would make its Save throw and crash the app.
 - Phase 3: OkHttp alone reads `https:///v1` as host `v1` and accepts spaces and backslashes. Keep `URI` for the text check. `FakeLlm` in `:app` keeps `URI` for the host, since `:app` has no OkHttp.
+- Phase 3 touches a core rule (a key is tied to its host), so the `:llm` device tests must run and a subagent reviews the diff (`docs/feature-forge.md` step 3).
 - Phase 4: the old test made the file unreadable by putting a folder in its place. Remove the folder to make it readable again.

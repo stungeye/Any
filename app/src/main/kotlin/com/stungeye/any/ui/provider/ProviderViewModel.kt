@@ -20,22 +20,23 @@ import kotlinx.coroutines.withContext
 
 /**
  * [isNew] is true for a provider the user is adding. It may be stored already, if its key failed
- * before Android killed the app. Nothing typed is kept outside this ViewModel.
+ * before Android killed the app. Then the form opens it as saved, so its type stays fixed. Nothing
+ * typed is kept outside this ViewModel.
  */
 class ProviderViewModel(
     private val id: ProviderId,
-    isNew: Boolean,
+    private val isNew: Boolean,
     private val settings: LlmSettings,
     private val keys: ApiKeys,
 ) : ViewModel() {
 
     private var baseUrlIsTyped = !isNew
-    private val mutableState = MutableStateFlow(if (isNew) Form() else ProviderUiState.Loading)
+    private val mutableState = MutableStateFlow<ProviderUiState>(ProviderUiState.Loading)
 
     val state: StateFlow<ProviderUiState> = mutableState.asStateFlow()
 
     init {
-        if (!isNew) viewModelScope.launch { mutableState.value = load() }
+        viewModelScope.launch { mutableState.value = load() }
     }
 
     fun changeName(name: String) = edit { form ->
@@ -114,8 +115,12 @@ class ProviderViewModel(
 
     private suspend fun load(): ProviderUiState =
         try {
-            settings.snapshots.first().providers.find { it.id == id }?.toForm()
-                ?: ProviderUiState.Done
+            val saved = settings.snapshots.first().providers.find { it.id == id }
+            when {
+                saved != null -> saved.toForm()
+                isNew -> Form()
+                else -> ProviderUiState.Done
+            }
         } catch (_: IOException) {
             ProviderUiState.LoadFailed
         }

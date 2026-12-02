@@ -109,6 +109,21 @@ class FileLlmSettingsTest {
     }
 
     @Test
+    fun `a provider's type cannot change`() = runTest {
+        val settings = openWithKey()
+
+        assertRejected {
+            settings.saveProvider(
+                testProvider(type = ProviderType.CLAUDE, baseUrl = "https://other.example.com/v1")
+            )
+        }
+
+        assertEquals(listOf(testProvider()), settings.now().providers)
+        assertEquals(listOf(testProvider()), open().now().providers)
+        assertTrue(vault.holdsKeyOf(p1))
+    }
+
+    @Test
     fun `deleting a provider deletes only its models`() = runTest {
         val settings = openWithProviderAndModel()
         settings.saveProvider(testProvider(id = "p2"))
@@ -294,6 +309,18 @@ class FileLlmSettingsTest {
         assertRejected { settings.saveModel(testModel(effort = Effort.MINIMAL)) }
 
         assertEquals(emptyList<SavedModel>(), settings.now().models)
+    }
+
+    @Test
+    fun `a model's provider cannot change`() = runTest {
+        val settings = openWithProviderAndModel()
+        settings.saveProvider(testProvider(id = "p2"))
+        val before = settings.now()
+
+        assertRejected { settings.saveModel(testModel(providerId = "p2")) }
+
+        assertEquals(before, settings.now())
+        assertEquals(before, open().now())
     }
 
     // The default model

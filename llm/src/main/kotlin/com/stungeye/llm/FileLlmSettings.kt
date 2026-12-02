@@ -31,8 +31,12 @@ internal class FileLlmSettings(
         val problems = provider.problems()
         require(problems.isEmpty()) { "The provider cannot be saved: $problems" }
         change { old ->
+            val saved = old.provider(provider.id)
+            require(saved == null || saved.type == provider.type) {
+                "A saved provider's type cannot change."
+            }
             // Also true for a new provider, so it never starts with a key left under its ID.
-            if (old.provider(provider.id)?.host != provider.host) vault.delete(provider.id)
+            if (saved?.host != provider.host) vault.delete(provider.id)
             old.copy(providers = old.providers.saving(provider) { it.id })
         }
     }
@@ -47,6 +51,10 @@ internal class FileLlmSettings(
         val problems = model.problems()
         require(problems.isEmpty()) { "The model cannot be saved: $problems" }
         change { old ->
+            val saved = old.models.find { it.id == model.id }
+            require(saved == null || saved.providerId == model.providerId) {
+                "A saved model's provider cannot change."
+            }
             val provider =
                 requireNotNull(old.provider(model.providerId)) {
                     "The model's provider is not saved."

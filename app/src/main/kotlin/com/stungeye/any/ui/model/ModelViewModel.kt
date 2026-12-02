@@ -26,7 +26,8 @@ import kotlinx.coroutines.withContext
 
 /**
  * [isNew] is true for a model the user is adding. It may be stored already, if Android killed the
- * app just after a save. Nothing typed is kept outside this ViewModel.
+ * app just after a save. Then the form opens it as saved, so its provider stays fixed. Nothing
+ * typed is kept outside this ViewModel.
  */
 class ModelViewModel(
     private val id: SavedModelId,
@@ -137,11 +138,12 @@ class ModelViewModel(
 
     /** Null if there is nothing to edit: no provider for a new model, or no saved model. */
     private fun SettingsSnapshot.toForm(): Form? {
-        if (isNew) {
-            val first = providers.firstOrNull() ?: return null
-            return Form(providers = providers, provider = first)
+        val model = models.find { it.id == id }
+        if (model == null) {
+            val first = providers.firstOrNull()
+            return if (isNew && first != null) Form(providers = providers, provider = first)
+            else null
         }
-        val model = models.find { it.id == id } ?: return null
         val provider = providers.find { it.id == model.providerId } ?: return null
         return Form(
             providers = listOf(provider),

@@ -100,6 +100,7 @@ class SettingsNavigationTest {
             .performSemanticsAction(SemanticsActions.OnClick)
         composeTestRule.mainClock.autoAdvance = true
         composeTestRule.mainClock.advanceTimeBy(2_000)
+        waitFor("Save")
 
         field("Name").assertIsDisplayed()
         composeTestRule.onNodeWithText("Save").assertExists()

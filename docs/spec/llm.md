@@ -13,7 +13,7 @@ Providers and models:
 - A provider has a name, a type (OpenAI-compatible, OpenRouter, Claude, OpenAI, or Gemini), a base URL, and a key. There can be any number, and more than one of a type. OpenAI-compatible is for other providers.
 - A base URL is HTTPS and includes its version path. One with a user name, query, or fragment is rejected, because it could hold a secret and the settings file is plain text. One a call could not use, such as one with port 0, is rejected too. *(planned)*
 - A saved model has a provider, the provider's model ID (typed by hand), a name, an effort, and a token limit (16,000 unless changed, always sent). Its provider cannot change once saved.
-- A provider's type cannot change once saved. The library rejects a change to a provider's type or a model's provider, not only the screens. *(planned)*
+- A provider's type cannot change once saved. The library rejects a change to a provider's type or a model's provider, not only the screens.
 - Effort choices follow the provider's type: Claude offers model default, then low to max. OpenAI-compatible, OpenRouter, and OpenAI also offer none and minimal. A model with an effort its provider's type lacks is not saved.
 - Gemini offers model default, then minimal to xhigh.
 - The same model can be saved more than once, for example with different efforts.

@@ -12,7 +12,8 @@ public interface LlmSettings {
 
     /**
      * A new host deletes the provider's key first. If the save then fails, the key is gone. Throws
-     * [IllegalArgumentException] if the provider has any [Provider.problems].
+     * [IllegalArgumentException] if the provider has any [Provider.problems], or is saved with
+     * another type.
      */
     public suspend fun saveProvider(provider: Provider)
 
@@ -21,8 +22,8 @@ public interface LlmSettings {
 
     /**
      * The first saved model becomes the default. Throws [IllegalArgumentException] if the model has
-     * any [SavedModel.problems], its provider is not saved, or its effort is not one of the
-     * provider's [ProviderType.effortChoices].
+     * any [SavedModel.problems], is saved with another provider, its provider is not saved, or its
+     * effort is not one of the provider's [ProviderType.effortChoices].
      */
     public suspend fun saveModel(model: SavedModel)
 

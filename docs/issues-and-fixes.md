@@ -41,16 +41,6 @@ Status: PLANNED (Phase 3). Identified: 2026-12-02. Effort: Small.
 - Possible direction: check the URL with `toHttpUrlOrNull` too, or reject what OkHttp rejects. Decide whether underscore hosts are worth allowing; `Provider.host` would then need the same parser, or keys could be tied to a host the call does not use.
 - Acceptance: a JVM test that a base URL with port 0 has a problem, and a recorded decision on underscore hosts.
 
-## Issue 14: The library lets a provider's type or a model's provider change (Medium)
-
-Status: PLANNED (Phase 2). Identified: 2026-12-02. Effort: Small.
-
-- Files: `llm/src/main/kotlin/com/stungeye/llm/FileLlmSettings.kt`, `llm/src/main/kotlin/com/stungeye/llm/LlmSettings.kt`, `docs/spec/llm.md`
-- The spec says a saved provider's type and a saved model's provider are fixed, so a model never has an effort its type lacks. Only the screens enforce this. `saveProvider` checks `problems()` and the host, not the type. `saveModel` checks the effort against the new provider, not that the provider is the same.
-- To see it, in a JVM test: save provider `p1` as Claude, save model `m1` on it with effort Max, then save `p1` again as Gemini. All three succeed. `m1` is now a Gemini model with Max, which Gemini lacks, and each call sends `thinking_level: "max"`. Another app using `:llm` has no guard.
-- Possible direction: `saveProvider` throws `IllegalArgumentException` if the saved provider has another type; `saveModel` does the same if the saved model has another provider. Say so in the `LlmSettings` docs.
-- Acceptance: JVM tests in `FileLlmSettingsTest` that both changes are rejected and the settings stay as they were.
-
 ## Issue 11: A UI dump shows the typed key in plain text (Medium)
 
 Status: OPEN. Identified: 2026-12-02. Effort: Small.

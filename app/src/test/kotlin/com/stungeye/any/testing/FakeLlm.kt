@@ -22,8 +22,9 @@ import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 
 /**
- * Settings and keys that fail or wait on demand. Like the real ones, a new host loses the key. A
- * client that streams what the test sends.
+ * Settings and keys that fail or wait on demand. Like the real ones, a new host loses the key, and
+ * a saved provider's type and a saved model's provider cannot change. A client that streams what
+ * the test sends.
  */
 class FakeLlm {
     val snapshot = MutableStateFlow(SettingsSnapshot())
@@ -57,6 +58,7 @@ class FakeLlm {
                 require(provider.problems().isEmpty())
                 val providers = snapshot.value.providers
                 val old = providers.find { it.id == provider.id }
+                require(old == null || old.type == provider.type)
                 if (old?.host != provider.host) savedKeys.remove(provider.id)
                 failIf(saveProviderFails)
                 val saved =
@@ -78,6 +80,8 @@ class FakeLlm {
             override suspend fun saveModel(model: SavedModel) {
                 startChange()
                 require(model.problems().isEmpty())
+                val old = snapshot.value.models.find { it.id == model.id }
+                require(old == null || old.providerId == model.providerId)
                 val provider = snapshot.value.providers.single { it.id == model.providerId }
                 require(model.effort in provider.type.effortChoices)
                 failIf(saveModelFails)

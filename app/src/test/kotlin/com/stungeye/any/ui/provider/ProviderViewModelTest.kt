@@ -36,6 +36,13 @@ class ProviderViewModelTest {
     }
 
     @Test
+    fun newProvider_whenSettingsCannotBeRead_isLoadFailed() = runTest {
+        llm.readFails = true
+
+        assertEquals(ProviderUiState.LoadFailed, adding().state.value)
+    }
+
+    @Test
     fun savedProvider_beforeItIsRead_isLoading() = runTest {
         llm.add(gemini)
 
@@ -238,15 +245,20 @@ class ProviderViewModelTest {
     // A new provider whose key failed is saved, but its form reopens as new after the app is
     // killed.
     @Test
-    fun save_newProviderAlreadyStored_replacesIt() = runTest {
-        llm.add(gemini)
-        val viewModel = ProviderViewModel(gemini.id, isNew = true, llm.settings, llm.keys)
-        viewModel.changeName("Gemini again")
-        viewModel.changeBaseUrl(gemini.baseUrl)
+    fun newProvider_alreadyStored_opensAsSaved_withItsTypeFixed() = runTest {
+        val claude =
+            testProvider(type = ProviderType.CLAUDE, baseUrl = "https://api.anthropic.com/v1")
+        llm.add(claude)
+        val viewModel =
+            ProviderViewModel(claude.id, isNew = true, llm.settings, llm.keys).also { runCurrent() }
+        assertEquals(claude, viewModel.form.saved)
 
+        viewModel.changeType(ProviderType.GEMINI)
+        viewModel.changeName("Claude again")
         save(viewModel)
 
-        assertEquals(listOf("Gemini again"), llm.snapshot.value.providers.map { it.name })
+        assertEquals(listOf(claude.copy(name = "Claude again")), llm.snapshot.value.providers)
+        assertEquals(ProviderUiState.Done, viewModel.state.value)
     }
 
     @Test
@@ -675,10 +687,12 @@ class ProviderViewModelTest {
         assertFalse(TEST_KEY in viewModel.state.value.toString())
     }
 
-    private fun adding() =
-        ProviderViewModel(ProviderId.random(), isNew = true, llm.settings, llm.keys)
+    private fun TestScope.adding() =
+        ProviderViewModel(ProviderId.random(), isNew = true, llm.settings, llm.keys).also {
+            runCurrent()
+        }
 
-    private fun addingValid() =
+    private fun TestScope.addingValid() =
         adding().apply {
             changeName("Gemini")
             changeBaseUrl("https://example.com/v1")
