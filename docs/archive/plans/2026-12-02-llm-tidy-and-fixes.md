@@ -1,6 +1,6 @@
 # Plan: LLM library tidy and fixes
 
-Status: Phase 4 awaiting review.
+Status: COMPLETE 2026-12-02.
 
 ## Goal
 
@@ -122,14 +122,11 @@ Findings:
 - 2026-12-02: Phase 3 built as a `[tidy]` commit, then a `[fix]` commit. Issue 15 closed. The code review found no bugs; a test that a call goes to its key's host was added, and issue 16 logged. Tidy-after check found nothing.
 - 2026-12-02: Phase 3 approved.
 - 2026-12-02: Phase 4 built as one `[fix]` commit. Issue 8 closed. No tidy first; tidy-after check found nothing.
+- 2026-12-02: Phase 4 approved. Plan complete.
 
 ## Handoff
 
-Phases 1 to 4 are done. Phase 4 awaits the human's review.
-
-After the OK, finish the plan (`docs/feature-forge.md` step 7): set the status to `COMPLETE YYYY-MM-DD`, move this file to `docs/archive/plans/2026-12-02-llm-tidy-and-fixes.md`, commit as `[docs] Archive the LLM library tidy and fixes plan`, then look back with the human.
-
-Left open after this plan: issues 10 and 11 become mend briefs. Issue 16 (a misleading port-0 message) is logged.
+All four phases are done and approved. Issues 13, 14, 15, and 8 are closed. Left open: issues 10 and 11 become mend briefs, and issue 16 is logged.
 
 Gotchas:
 
