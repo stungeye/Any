@@ -226,7 +226,7 @@ Findings while building, 2026-12-02:
 - The device redirect test ran for all three formats on the emulator and passed. In the full device run, `provider_canBeAddedWithAKey_givenNoKey_andDeleted` timed out once after Save; the class then passed alone, 11 of 11. Noted under issue 10.
 - Release build: on the emulator, the release APK with an OpenAI provider, a made-up key, and `gpt-5-mini` at Low said "The provider did not accept the key." That was the one live call. The model form offered every effort. The smoke test has a step for this, and `README.md` names OpenAI.
 - Code review (subagent): no key leak found; refusal text and every provider message go through the scrubber. Fixed test-first: an `error` event with its fields inside an `error` object, a shape the docs read do not show, lost its code and words; an end event with no `type` in its JSON was dropped. Not changed: `insufficient_quota` in a stream maps to "other", while a 429 status is a rate limit. The docs name it only as an HTTP error.
-- Not checked yet: a real reply. That is the human's run with a real key (below).
+- The human's real-key run, 2026-12-02, release build on the phone, OpenAI type: `gpt-4.1-mini` replied "Hello!", tokens in 14, out 3. `gpt-5-mini` replied "Hello!", tokens in 13, out 96. Its output count includes thinking, which OpenAI counts there. Issue 12's last check is met.
 
 ### Phase 9: Gemini type
 
@@ -308,11 +308,12 @@ Notes from the docs, 2026-12-02 (`aistudio.google.com/docs/interactions-overview
 - 2026-12-02: instead of the issue 12 brief, the human chose own types for OpenAI and Gemini. Phases 8 and 9 drafted. Questions 24 to 27 decided. Gemini's OpenAI-style docs, read today, name neither `max_tokens` nor `max_completion_tokens`.
 - 2026-12-02: the human pointed to Gemini's Interactions API. Docs read, Phase 9 rewritten on it, question 28 added.
 - 2026-12-02: Phases 8 and 9 accepted, with question 28. Spec written.
-- 2026-12-02: Phase 8 built. The human OK'd one made-up key sent to OpenAI from the emulator. Issue 12 fixed and archived; its last check is the real-key run.
+- 2026-12-02: Phase 8 built. The human OK'd one made-up key sent to OpenAI from the emulator. Issue 12 fixed and archived.
+- 2026-12-02: the human ran Test on the phone with a real OpenAI key on the new type. `gpt-4.1-mini` and `gpt-5-mini` both replied.
 
 ## Handoff
 
-Phases 1 to 7 are built and approved. Phase 8 (OpenAI type on Responses) is built and awaits the human's review and real-key run. Phase 9 (Gemini type on Interactions) is accepted, with questions 24 to 28; its rules are in `docs/spec/llm.md`, marked *(planned)*. Next: after Phase 8 is approved, start Phase 9 in a fresh session, as `docs/feature-forge.md` step 1 says. Its first task is reading the Interactions docs again.
+Phases 1 to 7 are built and approved. Phase 8 (OpenAI type on Responses) is built, and the human's real-key run passed. It awaits the human's OK. Phase 9 (Gemini type on Interactions) is accepted, with questions 24 to 28; its rules are in `docs/spec/llm.md`, marked *(planned)*. Next: after Phase 8 is approved, start Phase 9 in a fresh session, as `docs/feature-forge.md` step 1 says. Its first task is reading the Interactions docs again.
 
 Gotchas:
 
@@ -323,7 +324,6 @@ Gotchas:
 The human's real-key runs, to record under each phase's Findings:
 
 - Claude (Phase 7), at two efforts (for example Low and High): a reply streams, then "Done. Tokens in: N. Tokens out: N." This also confirms `anthropic-version: 2026-10-21`; if Claude rejects the version, Test says the request was rejected, with Claude's words.
-- OpenAI (Phase 8): Test with `gpt-5-mini` and `gpt-4.1-mini` on the new type. Each should stream a reply, then the done line with token counts.
 - Gemini (Phase 9), as its phase says. For Gemini, also what a bad key shows ("did not accept the key" means 401, "rejected" with a message means another 4xx).
 
 What is there now:
