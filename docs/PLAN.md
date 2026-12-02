@@ -1,6 +1,6 @@
 # Plan: LLM library
 
-Status: ACCEPTED 2026-12-01. Phase 3 is next.
+Status: Phase 3 awaiting review.
 
 ## Goal
 
@@ -92,9 +92,17 @@ Goal: add, edit, and delete providers and their keys.
 Needs from the human: a look at the screens on the phone.
 Core rules: *Keys are stored encrypted*: a Robolectric test with `StateRestorationTester` that a typed key is not in saved state.
 
-- [ ] Build `Llm` in one place in `:app` and pass it in. Add the gear and the Settings and Provider destinations. Test first: ViewModel tests with fakes, Robolectric for each screen state, and a device test that the gear opens Settings and Back returns.
-- [ ] Provider form. Claude and OpenRouter fill in the base URL. Invalid input says why. Delete asks first. Test first: ViewModel tests, then Robolectric.
-- [ ] Manual check on the emulator, because it needs a real backup: back up and restore the debug build with `bmgr`, cloud and device transfer. Providers come back and say "Key needed". If the emulator cannot do device transfer, say so.
+- [x] Build `Llm` in one place in `:app` and pass it in. Add the gear and the Settings and Provider destinations. Test first: ViewModel tests with fakes, Robolectric for each screen state, and a device test that the gear opens Settings and Back returns.
+- [x] Provider form. Claude and OpenRouter fill in the base URL. Invalid input says why. Delete asks first. Test first: ViewModel tests, then Robolectric.
+- [x] Manual check on the emulator, because it needs a real backup: back up and restore the debug build with `bmgr`, cloud and device transfer. Providers come back and say "Key needed". If the emulator cannot do device transfer, say so.
+
+Findings, 2026-12-01:
+
+- Backup: done on the emulator with the local transport, in cloud mode (`is_encrypted=true`) and device transfer mode (`is_device_transfer=true`). Both times `settings.json` came back, no key file did, and Settings said "Key needed" for each provider. The steps are in `docs/build-and-release.md`.
+- Compose 1.13 deprecates masked fields that take a `String`. The key field is now `OutlinedSecureTextField`. A device rotation test found that its edits reach the ViewModel a moment late, so a key typed just before rotation was lost. It now reports each edit at once, and again through `snapshotFlow` for undo. Each half has a device test that fails without it.
+- The phone's autofill services see the key field, as with any password field. Logged as issue 9, for the human to decide.
+- Tidy first: no signal. Nothing was tidied.
+- Code review (subagent): no path leaks a typed or saved key, and the save order matches the `:llm` contracts. Fixed test-first: reopening a form during its fade-out reused the closed form's ViewModel; Back in the same frame as Save could cancel the key save; Settings showed its old list for a moment on return; two quick taps could open two forms; after Android killed the app, a retry could add a second copy of a provider; the test fake lost a key on a path-only change. Not reproduced: the reviewer's concern that fast typing drops characters in Name or Base URL. A Robolectric test with a paused clock and fast `adb` typing on the emulator both kept every character. The test stays.
 
 ### Phase 4: Model screens
 
@@ -149,6 +157,11 @@ Core rules: the Phase 5 key tests, run against this format too.
 12. Decided 2026-12-01: a base URL with a user name, query, or fragment is rejected. It could hold a secret, and the settings file is plain text and backed up.
 13. Decided 2026-12-01: each provider has its own AES key, made fresh on every save, so a Keystore failure cannot lose another provider's key or block saving it. The cost: if replacing a key fails partway, that provider's old key may be lost.
 
+14. Decided 2026-12-01: a provider's type is fixed once saved. To change it, delete the provider and add it again.
+15. Decided 2026-12-01: Back leaves the provider form without asking. Unsaved changes are lost.
+16. Decided 2026-12-01: nothing typed on the form survives Android killing the app, not only the key.
+17. Decided 2026-12-01: one Save saves the provider and its key, then closes the form. An empty key field keeps the saved key. Ends of the name, URL, and key are trimmed. The key shows as dots with no show button. Delete key asks first. Picking Claude or OpenRouter fills in the base URL, but never over a typed one. The screen says "Key saved. Changing the host deletes it."
+
 ## Progress log
 
 - 2026-11-30: round 1 answered. Draft written.
@@ -160,27 +173,32 @@ Core rules: the Phase 5 key tests, run against this format too.
 - 2026-12-01: Phase 2 built. A key is saved by provider ID, and the host comes from the saved provider, so a caller cannot tie a key to another host.
 - 2026-12-01: second code review, of the fixes to the first. Question 13 decided and built: one AES key per provider. The retry and the Keystore error flags are gone.
 - 2026-12-01: Phase 2 approved.
+- 2026-12-01: Phase 3 built. Questions 14 to 17 decided at the start. Issue 9 logged. Code review findings fixed.
 
 ## Handoff
 
-Phases 1 and 2 are built and approved: `:llm` stores providers and models (`Llm(context).settings`) and keys (`Llm(context).keys`). `:app` does not use it yet. No provider has been called.
+Phases 1 to 3 are built. Phases 1 and 2 are approved. Phase 3 waits for the human's review, and a look at the screens on the phone.
 
-For Phase 3:
+What is there now:
 
-- Save the provider first, then its key. `keys.save` rejects a provider that is not saved, and saving a new provider or a new host deletes any key under its ID.
-- If `keys.save` fails, the provider's old key may be gone. Check `keys.has` again then, too.
-- If saving a new host fails, its key is already gone. The form should check `keys.has` again after a failed save.
-- `keys.has` is false for a Keystore failure that passes, too. The key is not deleted, and is back on the next check.
-- `keys.has` is a one-time check, not a `Flow`. Check again after saving a key or changing a provider.
-- `keys.save` and `keys.delete` throw `IOException` if they fail, as settings changes do. Keystore failures in `keys.save` are included. `keys.has` throws it only if a bad settings file cannot be set aside.
-- `SettingsSnapshot.startedOver` is for Settings to say that the file could not be read. It stays true across restarts until something is saved. Keys of the providers in that file stay on disk, encrypted and unused.
-- Two models may have the same name. The spec does not forbid it.
-- IDs are made by the caller, with `ProviderId.random()` and `SavedModelId.random()`.
+- `AnyApplication` builds the one `Llm`. `MainActivity` passes `llm.settings` and `llm.keys` to `MainNavigation`, which gives them to each ViewModel's constructor. Each nav entry has its own ViewModel store, cleared when the entry is popped.
+- Destinations: `Main`, `Settings`, `EditProvider(id, isNew, visit)`. A new provider gets its ID when the form opens, so the form keeps it if Android kills the app. `visit` makes each opening its own entry: an entry that is still fading out keeps its ViewModel, and reusing it closed the new form at once (TalkBack can tap during the fade). Screens leave with `backStack.remove(key)`, and open with `open(from, to)`, which only adds while `from` is on top, so double taps are safe.
+- `SettingsViewModel` stops when Settings is hidden, forgets what it showed, and starts again at Loading when it shows. That is what checks the keys again after the form saves one.
+- `ProviderViewModel` makes the new provider's ID once, so a retry after a failed key save updates the same provider. While it saves or deletes, the form ignores edits and Back is caught. A save also runs to the end if the user leaves anyway.
+- Test fakes: `app/src/test/.../testing/FakeLlm.kt` (settings and keys that fail or wait on demand) and `MainDispatcherRule.kt`. `FakeLlm.saveModel` and the other model methods throw "not faked". Phase 4 fills them in.
+- Device tests in `SettingsNavigationTest` add and delete a provider named "Made-up provider for device tests" in the debug build's real settings. They delete only that one afterwards.
 
-For Phase 5: no test yet checks that nothing is logged. The shared HTTP code reads a key with `KeyVault.read(id, host)`. Read it and the provider together, inside `FileLlmSettings.withProvider`. A key is saved as typed, so it may hold spaces or a line break at its ends. Check what OkHttp does with a bad header value: its error must not quote the key.
+For Phase 4:
 
-- Emulator and `:llm:connectedDebugAndroidTest` work. The `:llm` device tests run in their own test app, so they do not touch Any's data or its Keystore key.
+- Settings lists providers only. Models go under them, with their own add/edit screen and destination.
+- Effort choices follow the provider's type, which cannot change once saved (question 14).
+- The model form should follow the provider form: a `UiState.Form` with `isBusy`, Save that closes it, a `Done` state, and Back caught while busy. Phase 6 adds Test to it, which is off while there are unsaved changes, so Save may need to keep the form open then.
+- `SavedModel.problems()` gives the reasons a model may not be saved, as `Provider.problems()` does. `saveModel` also rejects a model whose provider is not saved.
+- Make a new model's ID once, with `SavedModelId.random()`, as the provider form does. Two models may have the same name.
+
+For Phase 5: no test yet checks that nothing is logged. The shared HTTP code reads a key with `KeyVault.read(id, host)`. Read it and the provider together, inside `FileLlmSettings.withProvider`. The form trims a key's ends, but a key saved another way may hold spaces or a line break there. Check what OkHttp does with a bad header value: its error must not quote the key.
+
 - The agent never handles a real key. Tests use made-up ones. The human types real keys on the phone.
 - Doc facts in Findings were read through a fetch tool, some only in part. Phases 5 and 7 start by reading them again.
 
-First step of Phase 3: build `Llm` in one place in `:app` and pass it in.
+First step of Phase 4: the model list in Settings, test first.

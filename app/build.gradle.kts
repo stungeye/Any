@@ -137,6 +137,8 @@ tasks.matching { it.name == "preReleaseBuild" }.configureEach { dependsOn(checkR
 
 dependencies {
     val composeBom = platform(libs.androidx.compose.bom)
+    implementation(project(":llm"))
+
     implementation(composeBom)
     androidTestImplementation(composeBom)
 
@@ -159,6 +161,7 @@ dependencies {
     testImplementation(libs.androidx.compose.ui.test.junit4)
     testImplementation(libs.androidx.test.ext.junit)
     testImplementation(libs.robolectric)
+    testImplementation(libs.kotlinx.coroutines.test)
 
     // Instrumented tests: jUnit rules and runners
     androidTestImplementation(libs.androidx.test.runner)
@@ -167,4 +170,9 @@ dependencies {
     // Navigation
     implementation(libs.androidx.navigation3.ui)
     implementation(libs.androidx.navigation3.runtime)
+
+    // ViewModels
+    implementation(libs.androidx.lifecycle.runtime.compose)
+    implementation(libs.androidx.lifecycle.viewmodel.compose)
+    implementation(libs.androidx.lifecycle.viewmodel.navigation3)
 }

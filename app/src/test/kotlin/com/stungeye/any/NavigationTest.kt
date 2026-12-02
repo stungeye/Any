@@ -1,0 +1,50 @@
+package com.stungeye.any
+
+import androidx.navigation3.runtime.NavKey
+import com.stungeye.llm.ProviderId
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Test
+
+class NavigationTest {
+
+    @Test
+    fun open_fromTheScreenOnTop_addsTheNewOne() {
+        val backStack = mutableListOf<NavKey>(Main, Settings)
+
+        backStack.open(from = Settings, to = EDIT)
+
+        assertEquals(listOf(Main, Settings, EDIT), backStack)
+    }
+
+    // Two quick taps, on the same row or on two, before the first screen is shown.
+    @Test
+    fun open_fromAScreenNoLongerOnTop_doesNothing() {
+        val backStack = mutableListOf<NavKey>(Main, Settings, EDIT)
+
+        backStack.open(from = Settings, to = EditProvider.editing(ProviderId("p2")))
+
+        assertEquals(listOf(Main, Settings, EDIT), backStack)
+    }
+
+    // A form that is still closing must never be reused.
+    @Test
+    fun eachOpening_ofTheSameProvider_isItsOwnScreen() {
+        assertNotEquals(EditProvider.editing(ID), EditProvider.editing(ID))
+    }
+
+    @Test
+    fun eachNewProvider_getsItsOwnId() {
+        assertNotEquals(EditProvider.adding().id, EditProvider.adding().id)
+    }
+
+    @Test
+    fun editing_keepsTheProvidersId() {
+        assertEquals(ID, EditProvider.editing(ID).id)
+    }
+
+    private companion object {
+        val ID = ProviderId("p1")
+        val EDIT = EditProvider.editing(ID)
+    }
+}

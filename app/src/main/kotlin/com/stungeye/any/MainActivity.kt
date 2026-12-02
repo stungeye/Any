@@ -15,13 +15,14 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
 
         enableEdgeToEdge()
+        val llm = (application as AnyApplication).llm
         setContent {
             AnyTheme {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background,
                 ) {
-                    MainNavigation()
+                    MainNavigation(llm.settings, llm.keys)
                 }
             }
         }

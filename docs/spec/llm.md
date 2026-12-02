@@ -16,9 +16,9 @@ Providers and models:
 - The same model can be saved more than once, for example with different efforts.
 - The first saved model becomes the default. Deleting the default leaves none until the user picks one.
 - Renaming a saved model breaks nothing that uses it.
-- Deleting a provider asks first, then deletes its key and its models. *(planned)*
+- Deleting a provider asks first, then deletes its key and its models.
 - Effort "model default" sends no effort setting. Any never swaps one level for another. If the provider rejects a level, the error says so. (OpenRouter itself swaps a level the model lacks for the nearest one.) *(planned)*
-- A settings file that cannot be read is set aside, not deleted. Settings start empty and say so. *(planned)*
+- A settings file that cannot be read is set aside, not deleted. Settings start empty and say so.
 
 Calls:
 
@@ -33,23 +33,27 @@ Keys:
 
 - Each key is encrypted with an AES key of its own, held in Android Keystore, and is tied to its provider's host. The AES key is made when the key is saved, and deleted with it if Keystore allows. Apps that use the library do not share AES keys.
 - A failure with one provider's key cannot lose another's. If replacing a key fails partway, that provider's old key may be lost.
-- A saved key is never shown again. The screen says "Key saved". No fingerprint prompt. *(planned)*
-- A key being typed is not kept in the screen's saved state, so it is lost if Android kills the app. *(planned)*
+- A saved key is never shown again. The screen says "Key saved". No fingerprint prompt.
+- A key being typed is not kept in the screen's saved state, so it is lost if Android kills the app. Nothing else typed on the form is kept either. Rotation keeps it all.
 - Changing a provider's host deletes its key. Changing only the path, the port, or upper and lower case does not.
 - A key never appears in errors, logs, or `toString()`. Text from a provider is scrubbed of it, and a bad-key error shows none of the provider's text. *(planned)*
-- A key that cannot be decrypted counts as no key. The app asks for it again and does not crash. *(the asking is planned)*
+- A key that cannot be decrypted counts as no key. The app asks for it again ("Key needed") and does not crash.
 - A key cannot be blank, and its provider must be saved first.
 
 Screens:
 
-- A gear in the main top bar opens Settings, which lists providers and models. Each has an add/edit screen. *(planned)*
-- With no providers, Settings says "Add a provider to start". A provider with no key says "Key needed". *(planned)*
+- A gear in the main top bar opens Settings, which lists providers. Each has an add/edit screen.
+- Settings also lists saved models, each with an add/edit screen. *(planned)*
+- With no providers, Settings says "Add a provider to start". A provider with no key says "Key needed".
+- On the provider form, one Save saves the provider, then any typed key, and closes the form. An empty key field keeps the saved key. Spaces and line breaks at the ends of the name, URL, and key are trimmed.
+- Picking Claude or OpenRouter fills in its base URL (`https://api.anthropic.com/v1`, `https://openrouter.ai/api/v1`), unless the user typed one. A saved provider's type cannot change.
+- The key shows as dots, with no way to show it. Deleting a key asks first. Back leaves the form without asking, and unsaved changes are lost.
 - Test, on the model's screen, sends a fixed short prompt and streams the reply, with a Stop button. It is off while there are unsaved changes. *(planned)*
 - Test survives rotation and stops when the user leaves the screen. *(planned)*
 
 Backup:
 
-- Providers and saved models are backed up and move to a new phone. Keys are not, in cloud backup or device transfer. *(planned)*
+- Providers and saved models are backed up and move to a new phone. Keys are not, in cloud backup or device transfer.
 - This holds in any app that uses the library, whatever its backup rules say. *(planned)*
 
 ## Contracts
@@ -72,3 +76,5 @@ interface LlmClient { fun stream(request: LlmRequest): Flow<LlmEvent> }
 - 2026-11-30: no temperature, because newer Claude models reject values below 1.
 - 2026-11-30: keys are encrypted to protect copied or leaked files. Encryption does not protect them on a rooted phone or from hostile code inside the app's process.
 - 2026-12-01: each provider has its own AES key, made fresh on every save. With one for all, a Keystore failure could lose every key, or block saving.
+- 2026-12-01: a provider's type is fixed once saved, because effort levels differ by type and its models could be left with one the type lacks. To change it, delete the provider and add it again.
+- 2026-12-01: nothing typed on the provider form survives Android killing the app, so a URL with a secret pasted into it never reaches saved state.

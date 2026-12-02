@@ -60,6 +60,18 @@ One focused test class, for the red/green loop (use your test class name):
 - Phone: Pixel 8 Pro, serial `38231FDJG00136`.
 - `connectedDebugAndroidTest` runs on every attached device. With both attached, set `$env:ANDROID_SERIAL` to the target serial (from `adb devices`) in the same command as Gradle. With the `android` CLI, pass `--device=<serial>`.
 
+## Backup check
+
+To back up and restore the debug build on the emulator, without a Google account. It changes emulator settings, so put them back after.
+
+1. Use the app, then go Home. Do not force-stop it: `bmgr` does not back up a stopped app ("Backup is not allowed").
+2. `adb shell bmgr enable true`, then `adb shell bmgr transport com.android.localtransport/.LocalTransport`.
+3. Cloud mode: `adb shell settings put secure backup_local_transport_parameters "is_encrypted=true"`. Device transfer: use `"is_device_transfer=true"` instead.
+4. `adb shell bmgr backupnow com.stungeye.any.debug`, then `adb shell pm clear com.stungeye.any.debug`, then `adb shell bmgr restore 1 com.stungeye.any.debug`. The `1` is the set from `adb shell bmgr list sets`.
+5. Put it back: `adb shell settings delete secure backup_local_transport_parameters`, `adb shell bmgr transport com.google.android.gms/.backup.BackupTransportService`, and `adb shell bmgr enable false`.
+
+When typing with `adb shell input`, the emulator's keyboard may show a stylus tutorial the first time a field is tapped. It swallows the typed text. Tap Cancel.
+
 ## Toolchain
 
 - AGP 9.5.3, Gradle 9.9.3, Kotlin 2.4.21. The template shipped AGP 9.0.1, which does not support compileSdk 37.
@@ -142,3 +154,4 @@ An agent never uploads or publishes.
 Grows with the app. Run on a device before each release.
 
 1. Launch the app: the main screen shows with "Any" in the top bar and "No apps yet".
+2. Tap the gear: Settings opens. Back returns to the main screen.

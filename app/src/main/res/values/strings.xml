@@ -1,5 +1,49 @@
 <resources>
     <string name="app_name">Any</string>
     <string name="launcher_label">Any</string>
+    <string name="back">Back</string>
+    <string name="save">Save</string>
+    <string name="cancel">Cancel</string>
+    <string name="delete">Delete</string>
+    <string name="key_saved">Key saved</string>
+    <string name="key_needed">Key needed</string>
+
     <string name="main_no_apps">No apps yet</string>
+    <string name="main_open_settings">Settings</string>
+
+    <string name="settings_title">Settings</string>
+    <string name="settings_providers">Providers</string>
+    <string name="settings_no_providers">Add a provider to start</string>
+    <string name="settings_add_provider">Add provider</string>
+    <string name="settings_started_over">The settings file could not be read, so it was set aside. Settings now start empty.</string>
+    <string name="settings_load_failed">Settings could not be read.</string>
+
+    <string name="provider_title">Provider</string>
+    <string name="provider_add">Add provider</string>
+    <string name="provider_edit">Edit provider</string>
+    <string name="provider_name">Name</string>
+    <string name="provider_name_empty">Enter a name</string>
+    <string name="provider_type">Type</string>
+    <string name="provider_type_openai_compatible">OpenAI-compatible</string>
+    <string name="provider_type_openrouter">OpenRouter</string>
+    <string name="provider_type_claude">Claude</string>
+    <string name="provider_base_url">Base URL</string>
+    <string name="provider_base_url_hint">With its version, such as /v1</string>
+    <string name="provider_base_url_empty">Enter a base URL</string>
+    <string name="provider_base_url_not_https">Enter a full address that starts with https://</string>
+    <string name="provider_base_url_has_extras">Leave out any user name, ? or #</string>
+    <string name="provider_key">Key</string>
+    <string name="provider_new_key">New key</string>
+    <string name="provider_key_saved">Key saved. Changing the host deletes it.</string>
+    <string name="provider_key_blank">The key is only spaces</string>
+    <string name="provider_delete_key">Delete key</string>
+    <string name="provider_delete">Delete provider</string>
+    <string name="provider_delete_question">Delete %1$s?</string>
+    <string name="provider_delete_explanation">Its key and its models are deleted too.</string>
+    <string name="provider_delete_key_question">Delete the key for %1$s?</string>
+    <string name="provider_delete_key_explanation">Any cannot get it back.</string>
+    <string name="provider_not_saved">The provider could not be saved.</string>
+    <string name="provider_key_not_saved">The provider was saved, but its key was not.</string>
+    <string name="provider_not_deleted">The provider could not be deleted.</string>
+    <string name="provider_key_not_deleted">The key could not be deleted.</string>
 </resources>

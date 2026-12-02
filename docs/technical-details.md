@@ -11,17 +11,21 @@ Hard constraints, architecture, and conventions: how the code is built. What the
 
 ## Architecture
 
-One screen so far, with no data behind it. It follows the conventions below; the route and repository patterns come in when there is data to show.
+The main screen has no data yet. The Settings and Provider screens follow the route, screen, and ViewModel pattern below, on top of `:llm`.
 
 | Piece              | File                    | Job                                              |
 | ------------------ | ----------------------- | ------------------------------------------------ |
-| `MainActivity`     | `MainActivity.kt`       | Edge-to-edge, `AnyTheme`, hosts `MainNavigation` |
-| `MainNavigation`   | `Navigation.kt`         | Navigation 3 back stack and `NavDisplay` entries |
+| `AnyApplication`   | `AnyApplication.kt`     | Builds the one `Llm` in the process              |
+| `MainActivity`     | `MainActivity.kt`       | Edge-to-edge, `AnyTheme`, hosts `MainNavigation` with the `Llm` settings and keys |
+| `MainNavigation`   | `Navigation.kt`         | Navigation 3 back stack, `NavDisplay` entries, a ViewModel store for each entry |
 | Navigation keys    | `NavigationKeys.kt`     | One `@Serializable` `NavKey` per destination     |
-| `MainScreen`       | `ui/main/MainScreen.kt` | Stateless: top bar and the empty message         |
+| `MainScreen`       | `ui/main/MainScreen.kt` | Stateless: top bar with the gear, and the empty message |
+| Settings           | `ui/settings/`          | Lists providers, and whether each has a key      |
+| Provider form      | `ui/provider/`          | Adds, edits, and deletes a provider and its key  |
+| `BackTopBar`       | `ui/common/BackTopBar.kt` | Top bar with a title and a back arrow          |
 | Theme              | `ui/theme/`             | `AnyTheme`: the phone's wallpaper colours (dynamic color), and typography |
 
-In `:llm` (not yet used by `:app`):
+In `:llm`:
 
 | Piece                       | File                 | Job                                                      |
 | --------------------------- | -------------------- | -------------------------------------------------------- |
@@ -39,7 +43,7 @@ In `:llm` (not yet used by `:app`):
 
 `:llm` uses explicit API mode, so public declarations are marked `public`. Make the rest `internal` or `private`.
 
-There is no dependency injection framework.
+There is no dependency injection framework. `AnyApplication` builds `Llm`, and `MainNavigation` passes its interfaces into each ViewModel's constructor.
 
 ## Conventions
 
@@ -59,6 +63,7 @@ These are the target shape for all new code, and the one place they are written 
 - **No logic in composables** beyond layout decisions. Formatting and branching on data go in the ViewModel or a plain function, where a unit test can reach them.
 - **Text:** all user-facing text and accessibility labels live in `app/src/main/res/values/strings.xml`.
 - **Previews** for each stateless screen, covering its main states.
+- **Typed secrets:** a key field is an `OutlinedSecureTextField` with its `TextFieldState` in plain `remember`. `rememberTextFieldState` and `rememberSaveable` would put the text in saved state. It reports each edit through an `InputTransformation`, so none is lost if the screen goes away, and through `snapshotFlow`, which also sees undo. A typed key is held in `TypedKey`, whose `toString` leaves it out.
 - **Navigation:** screens take navigation lambdas such as `onItemClick: (NavKey) -> Unit`. Only `Navigation.kt` touches the back stack. Pass IDs in keys, not whole objects.
 
 ### ViewModels and data

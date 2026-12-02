@@ -1,23 +1,63 @@
 package com.stungeye.any
 
 import androidx.compose.runtime.Composable
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
+import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
+import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import com.stungeye.any.ui.main.MainScreen
+import com.stungeye.any.ui.provider.ProviderRoute
+import com.stungeye.any.ui.provider.ProviderViewModel
+import com.stungeye.any.ui.settings.SettingsRoute
+import com.stungeye.any.ui.settings.SettingsViewModel
+import com.stungeye.llm.ApiKeys
+import com.stungeye.llm.LlmSettings
 
 @Composable
-fun MainNavigation() {
+fun MainNavigation(llmSettings: LlmSettings, apiKeys: ApiKeys) {
     val backStack = rememberNavBackStack(Main)
 
     NavDisplay(
         backStack = backStack,
         onBack = { backStack.removeLastOrNull() },
+        entryDecorators =
+            listOf(
+                rememberSaveableStateHolderNavEntryDecorator(),
+                // Gives each destination its own ViewModels, cleared when it is left.
+                rememberViewModelStoreNavEntryDecorator(),
+            ),
         entryProvider =
             entryProvider {
                 entry<Main> {
-                    MainScreen()
+                    MainScreen(onOpenSettings = { backStack.open(from = Main, to = Settings) })
+                }
+                entry<Settings> { key ->
+                    SettingsRoute(
+                        viewModel = viewModel { SettingsViewModel(llmSettings, apiKeys) },
+                        onBack = { backStack.remove(key) },
+                        onAddProvider = { backStack.open(from = key, to = EditProvider.adding()) },
+                        onOpenProvider = {
+                            backStack.open(from = key, to = EditProvider.editing(it))
+                        },
+                    )
+                }
+                entry<EditProvider> { key ->
+                    ProviderRoute(
+                        viewModel =
+                            viewModel {
+                                ProviderViewModel(key.id, key.isNew, llmSettings, apiKeys)
+                            },
+                        onClose = { backStack.remove(key) },
+                    )
                 }
             },
     )
+}
+
+/** Only while [from] is on top, so a second tap while a screen opens changes nothing. */
+internal fun MutableList<NavKey>.open(from: NavKey, to: NavKey) {
+    if (lastOrNull() == from) add(to)
 }

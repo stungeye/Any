@@ -2,7 +2,7 @@
 
 Open issues only. Each entry gives just enough context to fix it without repeating the investigation. Fix one with a mend brief from `docs/mind-meld.md`, or schedule it in a plan.
 
-Next issue number: 9. Numbers are never reused.
+Next issue number: 10. Numbers are never reused.
 
 Statuses:
 
@@ -28,6 +28,15 @@ Status: OPEN. Identified: YYYY-MM-DD. Effort: Small | Medium | Large.
 Kotlin paths below are relative to `app/src/main/kotlin/com/stungeye/any/` unless they start with `app/`.
 
 ---
+
+## Issue 9: The phone's autofill services see a typed key (Low)
+
+Status: NEEDS DECISION. Identified: 2026-12-01. Effort: Small.
+
+- Files: `MainActivity.kt`, `ui/provider/ProviderScreen.kt`
+- The key field is a password field. As with any password field on Android, the phone's autofill service (Google's on the emulator, or the user's password manager) gets the typed text, marked as sensitive, and may offer to save it. `dumpsys autofill` on the emulator showed a session for the key field. Accessibility does not see the key.
+- Possible direction: set `importantForAutofill` to `noExcludeDescendants` on the activity's window, so no autofill service sees any field in Any. The cost: a key can no longer be filled in from a password manager, only pasted.
+- Acceptance: a device test that the key field is not important for autofill, and `dumpsys autofill` shows no session for it.
 
 ## Issue 8: One failed disk read sets aside good settings (Low)
 
