@@ -2,7 +2,7 @@
 
 Open issues only. Each entry gives just enough context to fix it without repeating the investigation. Fix one with a mend brief from `docs/mind-meld.md`, or schedule it in a plan.
 
-Next issue number: 10. Numbers are never reused.
+Next issue number: 11. Numbers are never reused.
 
 Statuses:
 
@@ -28,6 +28,15 @@ Status: OPEN. Identified: YYYY-MM-DD. Effort: Small | Medium | Large.
 Kotlin paths below are relative to `app/src/main/kotlin/com/stungeye/any/` unless they start with `app/`.
 
 ---
+
+## Issue 10: A device test failed once on return to Settings (Low)
+
+Status: OPEN. Identified: 2026-12-01. Effort: Small.
+
+- Files: `app/src/androidTest/kotlin/com/stungeye/any/SettingsNavigationTest.kt`
+- `addProvider_backArrow_returnsToSettings_andForgetsWhatWasTyped` failed once in a full `connectedDebugAndroidTest` run: "Providers" was found but "not displayed" right after the back arrow. It then passed 3 times alone and in the next full run. Settings starts over at Loading on each visit and reads on the IO dispatcher, which `waitForIdle` does not wait for.
+- Possible direction: wait for the heading (`waitFor("Providers")`) before asserting, as the other tests do.
+- Acceptance: the test passes in 10 full runs in a row.
 
 ## Issue 8: One failed disk read sets aside good settings (Low)
 

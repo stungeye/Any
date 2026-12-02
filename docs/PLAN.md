@@ -1,6 +1,6 @@
 # Plan: LLM library
 
-Status: ACCEPTED 2026-12-01. Phase 4 is next.
+Status: Phase 4 awaiting review
 
 ## Goal
 
@@ -110,7 +110,14 @@ Goal: add, edit, and delete models, and choose the default.
 Needs from the human: a look at the screens on the phone.
 Core rules: none.
 
-- [ ] Model list and form. Effort choices follow the provider's type: Claude offers low to max, the others also none and minimal. Test first: JVM tests for the choices, ViewModel tests, then Robolectric.
+- [x] Model list and form. Effort choices follow the provider's type: Claude offers low to max, the others also none and minimal. Test first: JVM tests for the choices, ViewModel tests, then Robolectric.
+
+Findings, 2026-12-01:
+
+- Tidy first: the model form needed the provider form's text field, radio list, and delete dialog, which were private to it (cohesion signal). Moved to `ui/common/FormParts.kt` in its own commit.
+- Changed how: `saveModel` now also rejects an effort the provider's type lacks, with `ProviderType.effortChoices` in `:llm`. The form only offers those, so this keeps the library's data true to decision 14's reason without relying on the screen.
+- `FakeLlm.saveProvider` replaced the whole snapshot, so it dropped models. Fixed along with its new model methods.
+- A device test from Phase 3 (`addProvider_backArrow_…`) failed once in a full run, then passed 3 times alone and in the next full run. Logged as issue 10.
 
 ### Phase 5: Chat Completions client
 
@@ -161,6 +168,9 @@ Core rules: the Phase 5 key tests, run against this format too.
 15. Decided 2026-12-01: Back leaves the provider form without asking. Unsaved changes are lost.
 16. Decided 2026-12-01: nothing typed on the form survives Android killing the app, not only the key.
 17. Decided 2026-12-01: one Save saves the provider and its key, then closes the form. An empty key field keeps the saved key. Ends of the name, URL, and key are trimmed. The key shows as dots with no show button. Delete key asks first. Picking Claude or OpenRouter fills in the base URL, but never over a typed one. The screen says "Key saved. Changing the host deletes it."
+18. Decided 2026-12-01: Settings has a Models section below Providers, shown once there is a provider. Each row shows the model's name, its provider, and its effort. One "Add model" button. The form picks the provider from the saved ones.
+19. Decided 2026-12-01: each model row in Settings has a radio button. Tapping it makes that model the default at once. Tapping the rest of the row opens the form.
+20. Decided 2026-12-01: a saved model's provider is fixed, like a provider's type. To move it, add it again.
 
 ## Progress log
 
@@ -176,31 +186,28 @@ Core rules: the Phase 5 key tests, run against this format too.
 - 2026-12-01: Phase 3 built. Questions 14 to 17 decided at the start. Issue 9 logged. Code review findings fixed.
 - 2026-12-01: Phase 3 approved.
 - 2026-12-01: issue 9 decided: no fix. Autofill stays on for the key field.
+- 2026-12-01: Phase 4 started. Questions 18 to 20 decided at the start.
+- 2026-12-01: Phase 4 built. Issue 10 logged.
 
 ## Handoff
 
-Phases 1 to 3 are built and approved.
+Phases 1 to 3 are approved. Phase 4 is built and awaits review.
 
 What is there now:
 
 - `AnyApplication` builds the one `Llm`. `MainActivity` passes `llm.settings` and `llm.keys` to `MainNavigation`, which gives them to each ViewModel's constructor. Each nav entry has its own ViewModel store, cleared when the entry is popped.
-- Destinations: `Main`, `Settings`, `EditProvider(id, isNew, visit)`. A new provider gets its ID when the form opens, so the form keeps it if Android kills the app. `visit` makes each opening its own entry: an entry that is still fading out keeps its ViewModel, and reusing it closed the new form at once (TalkBack can tap during the fade). Screens leave with `backStack.remove(key)`, and open with `open(from, to)`, which only adds while `from` is on top, so double taps are safe.
-- `SettingsViewModel` stops when Settings is hidden, forgets what it showed, and starts again at Loading when it shows. That is what checks the keys again after the form saves one.
-- `ProviderViewModel` makes the new provider's ID once, so a retry after a failed key save updates the same provider. While it saves or deletes, the form ignores edits and Back is caught. A save also runs to the end if the user leaves anyway.
-- Test fakes: `app/src/test/.../testing/FakeLlm.kt` (settings and keys that fail or wait on demand) and `MainDispatcherRule.kt`. `FakeLlm.saveModel` and the other model methods throw "not faked". Phase 4 fills them in.
-- Device tests in `SettingsNavigationTest` add and delete a provider named "Made-up provider for device tests" in the debug build's real settings. They delete only that one afterwards.
+- Destinations: `Main`, `Settings`, `EditProvider(id, isNew, visit)`, `EditModel(id, isNew, visit)`. A new provider or model gets its ID when the form opens, so the form keeps it if Android kills the app. `visit` makes each opening its own entry: an entry that is still fading out keeps its ViewModel, and reusing it closed the new form at once (TalkBack can tap during the fade). Screens leave with `backStack.remove(key)`, and open with `open(from, to)`, which only adds while `from` is on top, so double taps are safe.
+- `SettingsViewModel` stops when Settings is hidden, forgets what it showed, and starts again at Loading when it shows. That is what checks the keys again after the form saves one. It lists models with their provider's name, and `chooseDefault` stores the default at once. A failed choice shows an error until the next try or visit.
+- `ProviderViewModel` and `ModelViewModel` share a shape: a `Form` state with `isBusy`, Save that ends in `Done`, edits ignored and Back caught while busy, and a change that runs to the end if the user leaves. A new model's form offers every saved provider and picks the first. Picking a provider whose type lacks the effort resets it to model default. The token limit is kept as typed text, and anything that is not a whole number above 0 is a problem.
+- Effort labels live in `ui/model/EffortLabel.kt`, used by Settings and the model form. `ProviderType.effortChoices` in `:llm` says which efforts each type offers.
+- Test fakes: `app/src/test/.../testing/FakeLlm.kt` (settings and keys that fail or wait on demand, with `testProvider()` and `testModel()`) and `MainDispatcherRule.kt`.
+- Device tests in `SettingsNavigationTest` add and delete a provider named "Made-up provider for device tests", and a model under it, in the debug build's real settings. They delete only that provider afterwards, which deletes its models.
 
-For Phase 4:
+For Phase 5: no test yet checks that nothing is logged. The shared HTTP code reads a key with `KeyVault.read(id, host)`. Read it and the provider together, inside `FileLlmSettings.withProvider`. The form trims a key's ends, but a key saved another way may hold spaces or a line break there. Check what OkHttp does with a bad header value: its error must not quote the key. Effort `MODEL_DEFAULT` sends no effort field.
 
-- Settings lists providers only. Models go under them, with their own add/edit screen and destination.
-- Effort choices follow the provider's type, which cannot change once saved (question 14).
-- The model form should follow the provider form: a `UiState.Form` with `isBusy`, Save that closes it, a `Done` state, and Back caught while busy. Phase 6 adds Test to it, which is off while there are unsaved changes, so Save may need to keep the form open then.
-- `SavedModel.problems()` gives the reasons a model may not be saved, as `Provider.problems()` does. `saveModel` also rejects a model whose provider is not saved.
-- Make a new model's ID once, with `SavedModelId.random()`, as the provider form does. Two models may have the same name.
-
-For Phase 5: no test yet checks that nothing is logged. The shared HTTP code reads a key with `KeyVault.read(id, host)`. Read it and the provider together, inside `FileLlmSettings.withProvider`. The form trims a key's ends, but a key saved another way may hold spaces or a line break there. Check what OkHttp does with a bad header value: its error must not quote the key.
+For Phase 6: Test goes on the model form, off while there are unsaved changes. Save now closes the form, so it may need to stay open then.
 
 - The agent never handles a real key. Tests use made-up ones. The human types real keys on the phone.
 - Doc facts in Findings were read through a fetch tool, some only in part. Phases 5 and 7 start by reading them again.
 
-First step of Phase 4: the model list in Settings, test first.
+First step of Phase 5: read the Gemini and OpenRouter docs for the token limit field, token counts, and error bodies.

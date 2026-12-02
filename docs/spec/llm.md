@@ -12,7 +12,8 @@ Providers and models:
 
 - A provider has a name, a type (OpenAI-compatible, OpenRouter, or Claude), a base URL, and a key. There can be any number, and more than one of a type.
 - A base URL is HTTPS and includes its version path. One with a user name, query, or fragment is rejected, because it could hold a secret and the settings file is plain text.
-- A saved model has a provider, the provider's model ID (typed by hand), a name, an effort, and a token limit (16,000 unless changed, always sent). *(planned)*
+- A saved model has a provider, the provider's model ID (typed by hand), a name, an effort, and a token limit (16,000 unless changed, always sent). Its provider cannot change once saved.
+- Effort choices follow the provider's type: Claude offers model default, then low to max. OpenAI-compatible and OpenRouter also offer none and minimal. A model with an effort its provider's type lacks is not saved.
 - The same model can be saved more than once, for example with different efforts.
 - The first saved model becomes the default. Deleting the default leaves none until the user picks one.
 - Renaming a saved model breaks nothing that uses it.
@@ -43,7 +44,8 @@ Keys:
 Screens:
 
 - A gear in the main top bar opens Settings, which lists providers. Each has an add/edit screen.
-- Settings also lists saved models, each with an add/edit screen. *(planned)*
+- Settings also lists saved models, below providers, once there is a provider. Each row shows the model's name, its provider, and its effort, and has an add/edit screen. A radio button on each row makes that model the default at once.
+- On the model form, Save saves the model and closes the form. The ends of the name and model ID are trimmed. Deleting a model asks first. Back leaves without asking.
 - With no providers, Settings says "Add a provider to start". A provider with no key says "Key needed".
 - On the provider form, one Save saves the provider, then any typed key, and closes the form. An empty key field keeps the saved key. Spaces and line breaks at the ends of the name, URL, and key are trimmed.
 - Picking Claude or OpenRouter fills in its base URL (`https://api.anthropic.com/v1`, `https://openrouter.ai/api/v1`), unless the user typed one. A saved provider's type cannot change.
@@ -78,3 +80,4 @@ interface LlmClient { fun stream(request: LlmRequest): Flow<LlmEvent> }
 - 2026-12-01: each provider has its own AES key, made fresh on every save. With one for all, a Keystore failure could lose every key, or block saving.
 - 2026-12-01: a provider's type is fixed once saved, because effort levels differ by type and its models could be left with one the type lacks. To change it, delete the provider and add it again.
 - 2026-12-01: nothing typed on the provider form survives Android killing the app, so a URL with a secret pasted into it never reaches saved state.
+- 2026-12-01: a saved model's provider is fixed, like a provider's type, because effort levels differ by type.

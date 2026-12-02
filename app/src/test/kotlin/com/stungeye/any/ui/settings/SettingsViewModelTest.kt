@@ -3,8 +3,12 @@ package com.stungeye.any.ui.settings
 import com.stungeye.any.testing.FakeLlm
 import com.stungeye.any.testing.MainDispatcherRule
 import com.stungeye.any.testing.TEST_KEY
+import com.stungeye.any.testing.testModel
 import com.stungeye.any.testing.testProvider
+import com.stungeye.llm.Effort
 import com.stungeye.llm.ProviderId
+import com.stungeye.llm.ProviderType
+import com.stungeye.llm.SavedModelId
 import com.stungeye.llm.SettingsSnapshot
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
@@ -12,6 +16,8 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -123,14 +129,102 @@ class SettingsViewModelTest {
         assertEquals(EMPTY, viewModel.state.value)
     }
 
+    // Models
+
+    @Test
+    fun state_listsModelsInOrder_withTheirProviderAndEffort_andTheDefault() = runTest {
+        llm.add(testProvider(id = "p1", name = "Gemini"))
+        llm.add(testProvider(id = "p2", name = "Claude", type = ProviderType.CLAUDE))
+        llm.addModel(testModel(id = "m1", providerId = "p1", name = "Fast"))
+        llm.addModel(testModel(id = "m2", providerId = "p2", name = "Deep", effort = Effort.MAX))
+        val viewModel = viewModel()
+
+        watch(viewModel)
+
+        assertEquals(
+            listOf(
+                ModelItem(SavedModelId("m1"), "Fast", "Gemini", Effort.MODEL_DEFAULT, true),
+                ModelItem(SavedModelId("m2"), "Deep", "Claude", Effort.MAX, false),
+            ),
+            contentOf(viewModel).models,
+        )
+    }
+
+    @Test
+    fun chooseDefault_makesThatModelTheDefault() = runTest {
+        llm.add(testProvider())
+        llm.addModel(testModel(id = "m1"))
+        llm.addModel(testModel(id = "m2"))
+        val viewModel = viewModel()
+        watch(viewModel)
+
+        viewModel.chooseDefault(SavedModelId("m2"))
+        runCurrent()
+
+        assertEquals(SavedModelId("m2"), llm.snapshot.value.defaultModelId)
+        assertEquals(listOf(false, true), contentOf(viewModel).models.map { it.isDefault })
+    }
+
+    @Test
+    fun chooseDefault_whenItCannotBeStored_saysSo() = runTest {
+        llm.add(testProvider())
+        llm.addModel(testModel(id = "m1"))
+        llm.addModel(testModel(id = "m2"))
+        llm.chooseDefaultFails = true
+        val viewModel = viewModel()
+        watch(viewModel)
+
+        viewModel.chooseDefault(SavedModelId("m2"))
+        runCurrent()
+
+        assertTrue(contentOf(viewModel).defaultNotChosen)
+        assertEquals(listOf(true, false), contentOf(viewModel).models.map { it.isDefault })
+    }
+
+    @Test
+    fun chooseDefault_afterAFailure_clearsItWhenTheScreenComesBack() = runTest {
+        llm.add(testProvider())
+        llm.addModel(testModel(id = "m1"))
+        llm.chooseDefaultFails = true
+        val viewModel = viewModel()
+        val watching = watch(viewModel)
+        viewModel.chooseDefault(SavedModelId("m1"))
+        runCurrent()
+        watching.cancel()
+        runCurrent()
+
+        watch(viewModel)
+
+        assertFalse(contentOf(viewModel).defaultNotChosen)
+    }
+
+    @Test
+    fun chooseDefault_again_clearsTheOldFailure() = runTest {
+        llm.add(testProvider())
+        llm.addModel(testModel(id = "m1"))
+        llm.chooseDefaultFails = true
+        val viewModel = viewModel()
+        watch(viewModel)
+        viewModel.chooseDefault(SavedModelId("m1"))
+        runCurrent()
+
+        llm.chooseDefaultFails = false
+        viewModel.chooseDefault(SavedModelId("m1"))
+        runCurrent()
+
+        assertFalse(contentOf(viewModel).defaultNotChosen)
+    }
+
     private fun viewModel() = SettingsViewModel(llm.settings, llm.keys)
 
     /** Collects the state, as the screen does while it is showing. */
     private fun TestScope.watch(viewModel: SettingsViewModel) =
         backgroundScope.launch { viewModel.state.collect {} }.also { runCurrent() }
 
-    private fun providersIn(viewModel: SettingsViewModel) =
-        (viewModel.state.value as SettingsUiState.Content).providers
+    private fun contentOf(viewModel: SettingsViewModel) =
+        viewModel.state.value as SettingsUiState.Content
+
+    private fun providersIn(viewModel: SettingsViewModel) = contentOf(viewModel).providers
 
     private companion object {
         val EMPTY = SettingsUiState.Content(emptyList(), startedOver = false)

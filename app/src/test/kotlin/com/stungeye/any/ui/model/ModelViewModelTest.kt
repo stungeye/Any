@@ -1,0 +1,445 @@
+package com.stungeye.any.ui.model
+
+import com.stungeye.any.testing.FakeLlm
+import com.stungeye.any.testing.MainDispatcherRule
+import com.stungeye.any.testing.testModel
+import com.stungeye.any.testing.testProvider
+import com.stungeye.llm.Effort
+import com.stungeye.llm.ProviderType
+import com.stungeye.llm.SavedModel
+import com.stungeye.llm.SavedModelId
+import com.stungeye.llm.SavedModelProblem
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class ModelViewModelTest {
+
+    @get:Rule val mainDispatcherRule = MainDispatcherRule()
+
+    private val llm = FakeLlm()
+    private val gemini = testProvider(id = "p1", name = "Gemini")
+    private val claude = testProvider(id = "p2", name = "Claude", type = ProviderType.CLAUDE)
+    private val fast = testModel(id = "m1", providerId = "p1", name = "Fast")
+
+    // Opening
+
+    @Test
+    fun newModel_beforeProvidersAreRead_isLoading() = runTest {
+        llm.add(gemini)
+
+        val viewModel = ModelViewModel(NEW_ID, isNew = true, llm.settings)
+
+        assertEquals(ModelUiState.Loading, viewModel.state.value)
+    }
+
+    @Test
+    fun newModel_offersEverySavedProvider_andPicksTheFirst() = runTest {
+        llm.add(gemini)
+        llm.add(claude)
+
+        val form = adding().form
+
+        assertEquals(listOf(gemini, claude), form.providers)
+        assertEquals(gemini, form.provider)
+    }
+
+    @Test
+    fun newModel_startsEmpty_withModelDefaultEffort_andTheUsualTokenLimit() = runTest {
+        llm.add(gemini)
+
+        val form = adding().form
+
+        assertEquals("", form.name)
+        assertEquals("", form.providerModelId)
+        assertEquals(Effort.MODEL_DEFAULT, form.effort)
+        assertEquals("16000", form.tokenLimit)
+        assertNull(form.saved)
+    }
+
+    @Test
+    fun newModel_withNoProviders_isDone() = runTest {
+        assertEquals(ModelUiState.Done, adding().state.value)
+    }
+
+    @Test
+    fun newModel_whenSettingsCannotBeRead_isLoadFailed() = runTest {
+        llm.readFails = true
+
+        assertEquals(ModelUiState.LoadFailed, adding().state.value)
+    }
+
+    @Test
+    fun savedModel_fillsInTheForm() = runTest {
+        llm.add(gemini)
+        val model = fast.copy(effort = Effort.HIGH, tokenLimit = 2000)
+        llm.addModel(model)
+
+        val form = editing().form
+
+        assertEquals(
+            ModelUiState.Form(
+                providers = listOf(gemini),
+                provider = gemini,
+                saved = model,
+                name = model.name,
+                providerModelId = model.providerModelId,
+                effort = Effort.HIGH,
+                tokenLimit = "2000",
+            ),
+            form,
+        )
+    }
+
+    @Test
+    fun savedModel_offersOnlyItsOwnProvider() = runTest {
+        llm.add(gemini)
+        llm.add(claude)
+        llm.addModel(fast)
+
+        assertEquals(listOf(gemini), editing().form.providers)
+    }
+
+    @Test
+    fun savedModel_noLongerThere_isDone() = runTest {
+        llm.add(gemini)
+
+        assertEquals(ModelUiState.Done, editing().state.value)
+    }
+
+    // Typing
+
+    @Test
+    fun typing_changesTheForm() = runTest {
+        llm.add(gemini)
+        val viewModel = adding()
+
+        viewModel.changeName("Fast")
+        viewModel.changeProviderModelId("gemini-flash")
+        viewModel.changeEffort(Effort.LOW)
+        viewModel.changeTokenLimit("2000")
+
+        assertEquals("Fast", viewModel.form.name)
+        assertEquals("gemini-flash", viewModel.form.providerModelId)
+        assertEquals(Effort.LOW, viewModel.form.effort)
+        assertEquals("2000", viewModel.form.tokenLimit)
+    }
+
+    @Test
+    fun effortChoices_followTheProvidersType() = runTest {
+        llm.add(gemini)
+        llm.add(claude)
+        val viewModel = adding()
+        assertEquals(Effort.entries, viewModel.form.effortChoices)
+
+        viewModel.changeProvider(claude.id)
+
+        assertEquals(ProviderType.CLAUDE.effortChoices, viewModel.form.effortChoices)
+    }
+
+    @Test
+    fun pickingAProvider_thatLacksTheEffort_goesBackToModelDefault() = runTest {
+        llm.add(gemini)
+        llm.add(claude)
+        val viewModel = adding()
+        viewModel.changeEffort(Effort.MINIMAL)
+
+        viewModel.changeProvider(claude.id)
+
+        assertEquals(claude, viewModel.form.provider)
+        assertEquals(Effort.MODEL_DEFAULT, viewModel.form.effort)
+    }
+
+    @Test
+    fun pickingAProvider_thatHasTheEffort_keepsIt() = runTest {
+        llm.add(gemini)
+        llm.add(claude)
+        val viewModel = adding()
+        viewModel.changeEffort(Effort.HIGH)
+
+        viewModel.changeProvider(claude.id)
+
+        assertEquals(Effort.HIGH, viewModel.form.effort)
+    }
+
+    @Test
+    fun pickingAnEffort_theProviderLacks_doesNothing() = runTest {
+        llm.add(claude)
+        val viewModel = adding()
+
+        viewModel.changeEffort(Effort.NONE)
+
+        assertEquals(Effort.MODEL_DEFAULT, viewModel.form.effort)
+    }
+
+    @Test
+    fun savedModel_keepsItsProvider() = runTest {
+        llm.add(gemini)
+        llm.add(claude)
+        llm.addModel(fast)
+        val viewModel = editing()
+
+        viewModel.changeProvider(claude.id)
+
+        assertEquals(gemini, viewModel.form.provider)
+    }
+
+    // Saving
+
+    @Test
+    fun save_newModel_storesIt_trimmed_andIsDone() = runTest {
+        llm.add(gemini)
+        llm.add(claude)
+        val viewModel = adding()
+        viewModel.changeProvider(claude.id)
+        viewModel.changeName(" Deep ")
+        viewModel.changeProviderModelId(" claude-opus\n")
+        viewModel.changeEffort(Effort.MAX)
+        viewModel.changeTokenLimit(" 32000 ")
+
+        save(viewModel)
+
+        assertEquals(
+            listOf(SavedModel(NEW_ID, claude.id, "claude-opus", "Deep", Effort.MAX, 32_000)),
+            llm.snapshot.value.models,
+        )
+        assertEquals(ModelUiState.Done, viewModel.state.value)
+    }
+
+    @Test
+    fun save_savedModel_replacesIt_inItsPlace() = runTest {
+        llm.add(gemini)
+        llm.addModel(fast)
+        llm.addModel(testModel(id = "m2", name = "Other"))
+        val viewModel = editing()
+        viewModel.changeName("Faster")
+
+        save(viewModel)
+
+        assertEquals(listOf("Faster", "Other"), llm.snapshot.value.models.map { it.name })
+    }
+
+    // A new model can be saved before Android kills the app, and its form reopens as new.
+    @Test
+    fun save_newModelAlreadyStored_replacesIt() = runTest {
+        llm.add(gemini)
+        llm.addModel(fast)
+        val viewModel = ModelViewModel(fast.id, isNew = true, llm.settings)
+        runCurrent()
+        viewModel.changeName("Again")
+        viewModel.changeProviderModelId("gemini-flash")
+
+        save(viewModel)
+
+        assertEquals(listOf("Again"), llm.snapshot.value.models.map { it.name })
+    }
+
+    // Invalid input
+
+    @Test
+    fun save_withEmptyFields_saysWhy_andStoresNothing() = runTest {
+        llm.add(gemini)
+        val viewModel = adding()
+        viewModel.changeTokenLimit("0")
+
+        save(viewModel)
+
+        assertEquals(SavedModelProblem.entries.toSet(), viewModel.form.problems)
+        assertEquals(0, llm.changes)
+    }
+
+    @Test
+    fun save_withATokenLimitThatIsNotANumber_saysWhy() = runTest {
+        llm.add(gemini)
+        val viewModel = addingValid()
+        viewModel.changeTokenLimit("16,000")
+
+        save(viewModel)
+
+        assertEquals(setOf(SavedModelProblem.TOKEN_LIMIT_NOT_POSITIVE), viewModel.form.problems)
+        assertEquals(0, llm.changes)
+    }
+
+    @Test
+    fun changingAField_clearsOnlyItsProblem() = runTest {
+        llm.add(gemini)
+        val viewModel = adding()
+        viewModel.changeTokenLimit("")
+        save(viewModel)
+
+        viewModel.changeName("Fast")
+        assertEquals(
+            setOf(
+                SavedModelProblem.PROVIDER_MODEL_ID_EMPTY,
+                SavedModelProblem.TOKEN_LIMIT_NOT_POSITIVE,
+            ),
+            viewModel.form.problems,
+        )
+        viewModel.changeProviderModelId("gemini-flash")
+        assertEquals(setOf(SavedModelProblem.TOKEN_LIMIT_NOT_POSITIVE), viewModel.form.problems)
+        viewModel.changeTokenLimit("1")
+        assertEquals(emptySet<SavedModelProblem>(), viewModel.form.problems)
+    }
+
+    @Test
+    fun save_whenItCannotBeStored_saysSo_andKeepsWhatWasTyped() = runTest {
+        llm.add(gemini)
+        llm.saveModelFails = true
+        val viewModel = addingValid()
+
+        save(viewModel)
+
+        assertEquals(ModelFailure.NOT_SAVED, viewModel.form.failure)
+        assertEquals("Fast", viewModel.form.name)
+        assertFalse(viewModel.form.isBusy)
+    }
+
+    @Test
+    fun save_again_clearsTheOldFailure() = runTest {
+        llm.add(gemini)
+        llm.saveModelFails = true
+        val viewModel = addingValid()
+        save(viewModel)
+
+        viewModel.changeName("")
+        save(viewModel)
+
+        assertNull(viewModel.form.failure)
+    }
+
+    // While busy
+
+    @Test
+    fun whileSaving_isBusy_andASecondSaveDoesNothing() = runTest {
+        llm.add(gemini)
+        llm.gate = CompletableDeferred()
+        val viewModel = addingValid()
+        save(viewModel)
+        assertTrue(viewModel.form.isBusy)
+
+        save(viewModel)
+
+        assertEquals(1, llm.changes)
+    }
+
+    @Test
+    fun whileSaving_typingDoesNothing() = runTest {
+        llm.add(gemini)
+        llm.gate = CompletableDeferred()
+        val viewModel = addingValid()
+        save(viewModel)
+        val before = viewModel.form
+
+        viewModel.changeName("Other")
+        viewModel.changeProviderModelId("other")
+        viewModel.changeEffort(Effort.HIGH)
+        viewModel.changeTokenLimit("1")
+
+        assertEquals(before, viewModel.form)
+    }
+
+    // Deleting
+
+    @Test
+    fun delete_asksFirst() = runTest {
+        llm.add(gemini)
+        llm.addModel(fast)
+        val viewModel = editing()
+
+        viewModel.askToDelete()
+        runCurrent()
+
+        assertTrue(viewModel.form.askingToDelete)
+        assertEquals(listOf(fast), llm.snapshot.value.models)
+    }
+
+    @Test
+    fun delete_answerNo_deletesNothing() = runTest {
+        llm.add(gemini)
+        llm.addModel(fast)
+        val viewModel = editing()
+
+        viewModel.askToDelete()
+        viewModel.answerNo()
+        runCurrent()
+
+        assertFalse(viewModel.form.askingToDelete)
+        assertEquals(0, llm.changes)
+    }
+
+    @Test
+    fun delete_answerYes_deletesIt_andIsDone() = runTest {
+        llm.add(gemini)
+        llm.addModel(fast)
+        llm.addModel(testModel(id = "m2"))
+        val viewModel = editing()
+
+        viewModel.askToDelete()
+        viewModel.answerYes()
+        runCurrent()
+
+        assertEquals(listOf("m2"), llm.snapshot.value.models.map { it.id.value })
+        assertEquals(ModelUiState.Done, viewModel.state.value)
+    }
+
+    @Test
+    fun delete_whenItFails_saysSo() = runTest {
+        llm.add(gemini)
+        llm.addModel(fast)
+        llm.deleteModelFails = true
+        val viewModel = editing()
+
+        viewModel.askToDelete()
+        viewModel.answerYes()
+        runCurrent()
+
+        assertEquals(ModelFailure.NOT_DELETED, viewModel.form.failure)
+        assertFalse(viewModel.form.isBusy)
+        assertFalse(viewModel.form.askingToDelete)
+    }
+
+    @Test
+    fun answerYes_withoutAsking_deletesNothing() = runTest {
+        llm.add(gemini)
+        llm.addModel(fast)
+        val viewModel = editing()
+
+        viewModel.answerYes()
+        runCurrent()
+
+        assertEquals(0, llm.changes)
+    }
+
+    private fun TestScope.adding() =
+        ModelViewModel(NEW_ID, isNew = true, llm.settings).also { runCurrent() }
+
+    private fun TestScope.addingValid() =
+        adding().apply {
+            changeName("Fast")
+            changeProviderModelId("gemini-flash")
+        }
+
+    private fun TestScope.editing() =
+        ModelViewModel(fast.id, isNew = false, llm.settings).also { runCurrent() }
+
+    private fun TestScope.save(viewModel: ModelViewModel) {
+        viewModel.save()
+        runCurrent()
+    }
+
+    private val ModelViewModel.form
+        get() = state.value as ModelUiState.Form
+
+    private companion object {
+        val NEW_ID = SavedModelId("new")
+    }
+}

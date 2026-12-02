@@ -9,6 +9,8 @@ import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import com.stungeye.any.ui.main.MainScreen
+import com.stungeye.any.ui.model.ModelRoute
+import com.stungeye.any.ui.model.ModelViewModel
 import com.stungeye.any.ui.provider.ProviderRoute
 import com.stungeye.any.ui.provider.ProviderViewModel
 import com.stungeye.any.ui.settings.SettingsRoute
@@ -42,6 +44,8 @@ fun MainNavigation(llmSettings: LlmSettings, apiKeys: ApiKeys) {
                         onOpenProvider = {
                             backStack.open(from = key, to = EditProvider.editing(it))
                         },
+                        onAddModel = { backStack.open(from = key, to = EditModel.adding()) },
+                        onOpenModel = { backStack.open(from = key, to = EditModel.editing(it)) },
                     )
                 }
                 entry<EditProvider> { key ->
@@ -50,6 +54,12 @@ fun MainNavigation(llmSettings: LlmSettings, apiKeys: ApiKeys) {
                             viewModel {
                                 ProviderViewModel(key.id, key.isNew, llmSettings, apiKeys)
                             },
+                        onClose = { backStack.remove(key) },
+                    )
+                }
+                entry<EditModel> { key ->
+                    ModelRoute(
+                        viewModel = viewModel { ModelViewModel(key.id, key.isNew, llmSettings) },
                         onClose = { backStack.remove(key) },
                     )
                 }

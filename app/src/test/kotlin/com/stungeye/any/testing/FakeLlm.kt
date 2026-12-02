@@ -1,6 +1,7 @@
 package com.stungeye.any.testing
 
 import com.stungeye.llm.ApiKeys
+import com.stungeye.llm.Effort
 import com.stungeye.llm.LlmSettings
 import com.stungeye.llm.Provider
 import com.stungeye.llm.ProviderId
@@ -26,6 +27,9 @@ class FakeLlm {
     var deleteProviderFails = false
     var saveKeyFails = false
     var deleteKeyFails = false
+    var saveModelFails = false
+    var deleteModelFails = false
+    var chooseDefaultFails = false
 
     /** If set, every change waits for it. */
     var gate: CompletableDeferred<Unit>? = null
@@ -51,21 +55,41 @@ class FakeLlm {
                 val saved =
                     if (old == null) providers + provider
                     else providers.map { if (it.id == provider.id) provider else it }
-                snapshot.value = SettingsSnapshot(saved)
+                snapshot.value = snapshot.value.copy(providers = saved)
             }
 
             override suspend fun deleteProvider(id: ProviderId) {
                 startChange()
                 savedKeys.remove(id)
                 failIf(deleteProviderFails)
-                snapshot.value = SettingsSnapshot(snapshot.value.providers.filter { it.id != id })
+                val old = snapshot.value
+                snapshot.value =
+                    old.copy(providers = old.providers.filter { it.id != id })
+                        .withModels(old.models.filter { it.providerId != id })
             }
 
-            override suspend fun saveModel(model: SavedModel) = error("not faked")
+            override suspend fun saveModel(model: SavedModel) {
+                startChange()
+                require(model.problems().isEmpty())
+                val provider = snapshot.value.providers.single { it.id == model.providerId }
+                require(model.effort in provider.type.effortChoices)
+                failIf(saveModelFails)
+                addModel(model)
+            }
 
-            override suspend fun deleteModel(id: SavedModelId) = error("not faked")
+            override suspend fun deleteModel(id: SavedModelId) {
+                startChange()
+                failIf(deleteModelFails)
+                snapshot.value =
+                    snapshot.value.withModels(snapshot.value.models.filter { it.id != id })
+            }
 
-            override suspend fun chooseDefaultModel(id: SavedModelId) = error("not faked")
+            override suspend fun chooseDefaultModel(id: SavedModelId) {
+                startChange()
+                require(snapshot.value.models.any { it.id == id })
+                failIf(chooseDefaultFails)
+                snapshot.value = snapshot.value.copy(defaultModelId = id)
+            }
         }
 
     val keys: ApiKeys =
@@ -96,6 +120,18 @@ class FakeLlm {
         if (key != null) savedKeys[provider.id] = key
     }
 
+    /** Saves or replaces [model]. Like the real one, the first model becomes the default. */
+    fun addModel(model: SavedModel) {
+        val old = snapshot.value
+        val models =
+            if (old.models.any { it.id == model.id }) {
+                old.models.map { if (it.id == model.id) model else it }
+            } else {
+                old.models + model
+            }
+        snapshot.value = old.copy(models = models, defaultModelId = old.defaultModelId ?: model.id)
+    }
+
     private suspend fun startChange() {
         changes++
         gate?.await()
@@ -106,6 +142,12 @@ class FakeLlm {
     }
 }
 
+private fun SettingsSnapshot.withModels(models: List<SavedModel>) =
+    copy(
+        models = models,
+        defaultModelId = defaultModelId?.takeIf { id -> models.any { it.id == id } },
+    )
+
 private val Provider.host: String?
     get() = runCatching { URI(baseUrl).host?.lowercase() }.getOrNull()
 
@@ -115,5 +157,15 @@ fun testProvider(
     type: ProviderType = ProviderType.OPENAI_COMPATIBLE,
     baseUrl: String = "https://example.com/v1",
 ): Provider = Provider(ProviderId(id), name, type, baseUrl)
+
+fun testModel(
+    id: String = "m1",
+    providerId: String = "p1",
+    name: String = "Fast",
+    providerModelId: String = "gemini-flash",
+    effort: Effort = Effort.MODEL_DEFAULT,
+    tokenLimit: Int = SavedModel.DEFAULT_TOKEN_LIMIT,
+): SavedModel =
+    SavedModel(SavedModelId(id), ProviderId(providerId), providerModelId, name, effort, tokenLimit)
 
 const val TEST_KEY = "made-up-key-1234567890"

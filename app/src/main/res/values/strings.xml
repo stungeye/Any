@@ -17,6 +17,20 @@
     <string name="settings_add_provider">Add provider</string>
     <string name="settings_started_over">The settings file could not be read, so it was set aside. Settings now start empty.</string>
     <string name="settings_load_failed">Settings could not be read.</string>
+    <string name="settings_models">Models</string>
+    <string name="settings_add_model">Add model</string>
+    <string name="settings_model_details">%1$s · Effort: %2$s</string>
+    <string name="settings_default_model">Default model: %1$s</string>
+    <string name="settings_default_not_chosen">The default model could not be changed.</string>
+
+    <string name="effort_model_default">Model default</string>
+    <string name="effort_none">None</string>
+    <string name="effort_minimal">Minimal</string>
+    <string name="effort_low">Low</string>
+    <string name="effort_medium">Medium</string>
+    <string name="effort_high">High</string>
+    <string name="effort_xhigh">Extra high</string>
+    <string name="effort_max">Max</string>
 
     <string name="provider_title">Provider</string>
     <string name="provider_add">Add provider</string>
@@ -46,4 +60,23 @@
     <string name="provider_key_not_saved">The provider was saved, but its key was not.</string>
     <string name="provider_not_deleted">The provider could not be deleted.</string>
     <string name="provider_key_not_deleted">The key could not be deleted.</string>
+
+    <string name="model_title">Model</string>
+    <string name="model_add">Add model</string>
+    <string name="model_edit">Edit model</string>
+    <string name="model_name">Name</string>
+    <string name="model_name_empty">Enter a name</string>
+    <string name="model_provider">Provider</string>
+    <string name="model_provider_model_id">Model ID</string>
+    <string name="model_provider_model_id_hint">As the provider names it</string>
+    <string name="model_provider_model_id_empty">Enter the provider\'s model ID</string>
+    <string name="model_effort">Effort</string>
+    <string name="model_token_limit">Token limit</string>
+    <string name="model_token_limit_hint">The most a reply may use, thinking included</string>
+    <string name="model_token_limit_not_positive">Enter a whole number above 0</string>
+    <string name="model_delete">Delete model</string>
+    <string name="model_delete_question">Delete %1$s?</string>
+    <string name="model_delete_explanation">If it is the default, no model is the default until you pick one.</string>
+    <string name="model_not_saved">The model could not be saved.</string>
+    <string name="model_not_deleted">The model could not be deleted.</string>
 </resources>

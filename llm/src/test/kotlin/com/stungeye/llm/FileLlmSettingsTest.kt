@@ -286,6 +286,16 @@ class FileLlmSettingsTest {
         assertEquals(emptyList<SavedModel>(), settings.now().models)
     }
 
+    @Test
+    fun `a model with an effort its provider's type lacks is not saved`() = runTest {
+        val settings = open()
+        settings.saveProvider(testProvider(type = ProviderType.CLAUDE))
+
+        assertRejected { settings.saveModel(testModel(effort = Effort.MINIMAL)) }
+
+        assertEquals(emptyList<SavedModel>(), settings.now().models)
+    }
+
     // The default model
 
     @Test

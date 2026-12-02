@@ -1,12 +1,13 @@
 # Any
 
-Any is a Kotlin Android app that makes small personal apps from a text description. What it does and why is in `docs/spec/overview.md`. Today it has an empty main screen and the LLM provider settings.
+Any is a Kotlin Android app that makes small personal apps from a text description. What it does and why is in `docs/spec/overview.md`. Today it has an empty main screen and the LLM provider and model settings.
 
 ## Screens
 
 - **Main:** shows "No apps yet". The gear opens Settings.
-- **Settings:** lists LLM providers, and whether each has a key.
+- **Settings:** lists LLM providers and whether each has a key, then saved models. A radio button picks the default model.
 - **Provider:** adds, edits, or deletes a provider and its key.
+- **Model:** adds, edits, or deletes a saved model: its provider, model ID, effort, and token limit.
 
 ## Tech stack
 

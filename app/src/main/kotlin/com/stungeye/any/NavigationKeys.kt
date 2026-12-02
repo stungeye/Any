@@ -2,6 +2,7 @@ package com.stungeye.any
 
 import androidx.navigation3.runtime.NavKey
 import com.stungeye.llm.ProviderId
+import com.stungeye.llm.SavedModelId
 import java.util.UUID
 import kotlinx.serialization.Serializable
 
@@ -19,7 +20,17 @@ data class EditProvider(val id: ProviderId, val isNew: Boolean, val visit: Strin
         fun adding() = EditProvider(ProviderId.random(), isNew = true, newVisit())
 
         fun editing(id: ProviderId) = EditProvider(id, isNew = false, newVisit())
-
-        private fun newVisit() = UUID.randomUUID().toString()
     }
 }
+
+/** Like [EditProvider]: a new model gets its ID here, and each opening is its own screen. */
+@Serializable
+data class EditModel(val id: SavedModelId, val isNew: Boolean, val visit: String) : NavKey {
+    companion object {
+        fun adding() = EditModel(SavedModelId.random(), isNew = true, newVisit())
+
+        fun editing(id: SavedModelId) = EditModel(id, isNew = false, newVisit())
+    }
+}
+
+private fun newVisit() = UUID.randomUUID().toString()

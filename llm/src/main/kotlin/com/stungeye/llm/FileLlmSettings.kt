@@ -47,8 +47,12 @@ internal class FileLlmSettings(
         val problems = model.problems()
         require(problems.isEmpty()) { "The model cannot be saved: $problems" }
         change { old ->
-            require(old.providers.any { it.id == model.providerId }) {
-                "The model's provider is not saved."
+            val provider =
+                requireNotNull(old.provider(model.providerId)) {
+                    "The model's provider is not saved."
+                }
+            require(model.effort in provider.type.effortChoices) {
+                "The provider's type does not offer that effort."
             }
             val first = model.id.takeIf { old.models.isEmpty() }
             old.copy(

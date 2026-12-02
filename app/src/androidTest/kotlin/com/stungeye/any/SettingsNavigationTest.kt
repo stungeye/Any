@@ -131,6 +131,32 @@ class SettingsNavigationTest {
     }
 
     @Test
+    fun model_canBeAdded_andDeleted() {
+        openSettings()
+        openAddProvider()
+        fillIn()
+        tap("Save")
+        waitForRow("Key needed")
+
+        tap("Add model")
+        waitFor("Model ID")
+        field("Name").performTextInput(MODEL)
+        tap(NAME) // Picks the provider, if the phone has others.
+        field("Model ID").performScrollTo().performTextInput("made-up-model")
+        tap("High")
+        tap("Save")
+        waitFor(MODEL)
+
+        composeTestRule.onNode(hasText(MODEL) and hasText("$NAME · Effort: High")).assertExists()
+        composeTestRule.onNodeWithText(MODEL).performClick()
+        waitFor("Edit model")
+        tap("Delete model")
+        composeTestRule.onNodeWithText("Delete").performClick()
+        waitFor("Models")
+        composeTestRule.onNodeWithText(MODEL).assertDoesNotExist()
+    }
+
+    @Test
     fun rotation_keepsWhatWasTyped() {
         openSettings()
         openAddProvider()
@@ -255,6 +281,7 @@ class SettingsNavigationTest {
 
     private companion object {
         const val NAME = "Made-up provider for device tests"
+        const val MODEL = "Made-up model for device tests"
         const val URL = "https://made-up.example.com/v1"
         const val KEY = "made-up-key-1234567890"
         const val WAIT_MILLIS = 5_000L

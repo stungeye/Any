@@ -21,7 +21,8 @@ public interface LlmSettings {
 
     /**
      * The first saved model becomes the default. Throws [IllegalArgumentException] if the model has
-     * any [SavedModel.problems], or its provider is not saved.
+     * any [SavedModel.problems], its provider is not saved, or its effort is not one of the
+     * provider's [ProviderType.effortChoices].
      */
     public suspend fun saveModel(model: SavedModel)
 
