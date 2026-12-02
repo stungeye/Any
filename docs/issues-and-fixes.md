@@ -31,7 +31,7 @@ Kotlin paths below are relative to `app/src/main/kotlin/com/stungeye/any/` unles
 
 ## Issue 15: A base URL that every call rejects can be saved (Low)
 
-Status: OPEN. Identified: 2026-12-02. Effort: Small.
+Status: PLANNED (Phase 3). Identified: 2026-12-02. Effort: Small.
 
 - Files: `llm/src/main/kotlin/com/stungeye/llm/Provider.kt`, `llm/src/main/kotlin/com/stungeye/llm/HttpLlmClient.kt`
 - `problems()` checks the base URL with `java.net.URI`. A call builds it with OkHttp's `toHttpUrlOrNull`. The two disagree:
@@ -43,7 +43,7 @@ Status: OPEN. Identified: 2026-12-02. Effort: Small.
 
 ## Issue 14: The library lets a provider's type or a model's provider change (Medium)
 
-Status: OPEN. Identified: 2026-12-02. Effort: Small.
+Status: PLANNED (Phase 2). Identified: 2026-12-02. Effort: Small.
 
 - Files: `llm/src/main/kotlin/com/stungeye/llm/FileLlmSettings.kt`, `llm/src/main/kotlin/com/stungeye/llm/LlmSettings.kt`, `docs/spec/llm.md`
 - The spec says a saved provider's type and a saved model's provider are fixed, so a model never has an effort its type lacks. Only the screens enforce this. `saveProvider` checks `problems()` and the host, not the type. `saveModel` checks the effort against the new provider, not that the provider is the same.
@@ -53,7 +53,7 @@ Status: OPEN. Identified: 2026-12-02. Effort: Small.
 
 ## Issue 13: Comments say Gemini and OpenAI use Chat Completions (Low)
 
-Status: OPEN. Identified: 2026-12-02. Effort: Small.
+Status: PLANNED (Phase 1). Identified: 2026-12-02. Effort: Small.
 
 - Files: `llm/src/main/kotlin/com/stungeye/llm/ChatCompletions.kt`
 - The comment on the top-level effort field says `reasoning_effort` is "as Gemini and OpenAI take it". Both now have their own types and formats, so the comment points readers the wrong way.

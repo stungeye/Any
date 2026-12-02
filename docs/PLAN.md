@@ -4,21 +4,21 @@ Status: DRAFT 2026-12-02.
 
 ## Goal
 
-Tidy the `:llm` code the review found, then fix the two issues it logged: the library lets a saved provider's type or a saved model's provider change (issue 14), and a base URL that every call rejects can be saved (issue 15).
+Tidy the `:llm` code the review found, then fix the two issues it logged. Issue 14: the library lets a saved provider's type or a saved model's provider change. Issue 15: a base URL that every call rejects can be saved.
 
 ## Constraints
 
-- The tidy phase changes structure only. Every test stays green, with no test changed except where an internal function it calls changes shape.
+- Phase 1 changes structure only. Every existing test stays green and unchanged.
 - Issues 14 and 15 are behaviour changes, each in its own phase, test first.
-- Out of scope: issues 8, 10, and 11; the save-and-busy code shared by `ProviderViewModel` and `ModelViewModel`, and the `MainNavigation` parameters. Those two wait for the runtime plan's change-cost check.
-- No device tests are needed unless a phase touches key storage. The agent never handles a real key and makes no live calls.
+- Out of scope: issues 8, 10, and 11. Also out: the save-and-busy code that `ProviderViewModel` and `ModelViewModel` each have, and the `MainNavigation` parameters. Those wait for the runtime plan's change-cost check.
+- The agent never handles a real key and makes no live calls.
 
 ## Spec changes
 
-`docs/spec/llm.md`:
+`docs/spec/llm.md`, Behaviour, Providers and models:
 
-- Behaviour, Providers and models: add "A provider's type cannot change once saved." (today it is only under Screens). The library rejects both changes, not only the screens.
-- Behaviour, Providers and models: a base URL that cannot be called is rejected when saved. Exact wording waits on open question 1.
+- Phase 2: "A provider's type cannot change once saved." joins "Its provider cannot change once saved." in this section. Both are library rules now, not only screen rules. The Screens line stays.
+- Phase 3: after the base URL rule, add "One a call could not use, such as one with port 0, is rejected too." Decision: "2026-12-02: a key is tied to the host as OkHttp, which makes the calls, reads it. Hosts with an underscore are allowed. A saved provider whose base URL is an IPv6 address loses its key once, and asks for it again."
 
 ## Starting point
 
@@ -27,33 +27,63 @@ Tidy the `:llm` code the review found, then fix the two issues it logged: the li
 | Where | Tidying | Reason | Risk |
 | --- | --- | --- | --- |
 | `ChatCompletions.kt`, four comments | Comments (issue 13) | They say Gemini uses this format, so they point readers the wrong way | None |
-| `ChatCompletions.kt`, `ClaudeMessages.kt`, `OpenAiResponses.kt`, `GeminiInteractions.kt` (`takeIf { it.isNotEmpty() }` on text) | Dead code: keep only `HttpLlmClient`'s check | The same rule sits in five places; the client already drops empty text after scrubbing, so the formats' checks do nothing | Low. No test pins it today, so first add one to `LlmClientFormatTest`: an empty text event gives no `Text`, for all four formats |
+| The four formats' `takeIf { it.isNotEmpty() }` on text | Dead code: keep only `HttpLlmClient`'s check | The client already drops empty text after scrubbing, so the formats' checks do nothing | Low. No test pins it, so one is added first |
 
-- Issue 14: `FileLlmSettings.saveProvider` checks only `problems()` and the host. `saveModel` checks the effort against the new provider. `LlmSettings` documents what each throws.
-- Issue 15: `baseUrlProblem` and `Provider.host` in `Provider.kt` use `java.net.URI`. `HttpLlmClient.prepare` builds the call URL with OkHttp's `toHttpUrlOrNull`. The URL rule therefore lives in two places with two parsers.
+- Issue 14: `FileLlmSettings.saveProvider` checks only `problems()` and the host. `saveModel` checks the effort against the new provider. In `:app`, a new provider or model form that reopens after Android kills the app has `saved = null` even when the item is already stored. Its Save then replaces the item, and could change its type or provider (`save_newProviderAlreadyStored_replacesIt`, `save_newModelAlreadyStored_replacesIt`). `FakeLlm` does not check either rule.
+- Issue 15: `baseUrlProblem` and `Provider.host` in `Provider.kt` use `java.net.URI`. `HttpLlmClient.prepare` builds the call URL itself with OkHttp's `toHttpUrlOrNull`, so the URL rule lives in two places with two parsers. Used alone, OkHttp is lenient: it reads `https:///v1` as host `v1`, and accepts spaces, backslashes, and spaces at the ends. `URI` rejects all of these, and `ProviderTest` pins two of them. `FakeLlm` in `:app` also reads the host with `URI`. `:app` has no OkHttp, and the test URLs give the same host either way.
 
 ## Phases
 
-To be written once the open questions are settled. Expected shape:
+### Phase 1: Tidy
 
-1. Tidy: issue 13's comments, then the empty-text check, as two commits.
-2. Issue 14: the library rejects a changed provider type or model provider.
-3. Issue 15: a base URL is checked the way a call will use it.
+Goal: the two tidyings, as two `[tidy]` commits.
+Needs from the human: nothing.
+Core rules: none. Scrubbing is untouched; `KeyLeakTest` stays green.
+
+- [ ] Rewrite the four comments in `llm/src/main/kotlin/com/stungeye/llm/ChatCompletions.kt` (the class, `TOP_LEVEL`, `stream_options`, `max_tokens`) to name OpenAI-compatible providers and OpenRouter. Acceptance: no "Gemini" in the file, and no code line changed. Close issue 13 in the same commit.
+- [ ] In `LlmClientFormatTest`, add a test that an empty text event, between two pieces, gives no `Text` event, for all four formats. It passes before the change. Then remove the empty-text checks from the four formats' text readers. Acceptance: the new test and the full `:llm` suite stay green.
+
+### Phase 2: Issue 14, provider type and model provider are fixed
+
+Goal: the library rejects a changed provider type or model provider, and no screen can ask for one.
+Needs from the human: nothing.
+Core rules: none.
+
+- [ ] `FileLlmSettingsTest`: saving a stored provider with another type throws `IllegalArgumentException`, and the settings and its key are unchanged. Then make it pass in `FileLlmSettings.saveProvider`. The check must run before the key is deleted for a new host.
+- [ ] `FileLlmSettingsTest`: saving a stored model with another provider throws `IllegalArgumentException`, and the settings are unchanged. Then make it pass in `saveModel`.
+- [ ] Say both in the KDoc of `LlmSettings.saveProvider` and `saveModel`.
+- [ ] `FakeLlm` checks both rules, like the real settings.
+- [ ] `ProviderViewModel`: a new form whose provider is already stored opens it as saved, with its type fixed. Replace `save_newProviderAlreadyStored_replacesIt` with a test of that. Acceptance: no path through the form can change a stored provider's type.
+- [ ] `ModelViewModel`: the same for a new model form whose model is already stored. Replace `save_newModelAlreadyStored_replacesIt`.
+- [ ] Spec change above; close issue 14.
+
+### Phase 3: Issue 15, a base URL is checked as a call reads it
+
+Goal: OkHttp decides a base URL's host and whether it can be called. `URI` still has to parse the text.
+Needs from the human: nothing.
+Core rules: a key is tied to its provider's host, and only `HttpLlmClient` puts it in a request. The host now comes from OkHttp. Prove it with JVM tests on `Provider.host`, keep `KeyLeakTest` and `LlmClientFormatTest` green, and run the `:llm` device tests (`LlmTest`, `EncryptedKeyFilesTest`, `HttpLlmClientTest`). A subagent reviews the diff, as `docs/feature-forge.md` step 3 says.
+
+- [ ] Tidy first, expected from the change-cost check: build the call URL in one place, on `Provider`, so `HttpLlmClient` no longer parses the base URL itself.
+- [ ] `ProviderTest`: `https://example.com:0/v1` says not HTTPS. Then make it pass.
+- [ ] `ProviderTest`: `https://my_host.example.com/v1` has no problems, and its host is `my_host.example.com`. Then make it pass.
+- [ ] `ProviderTest`: an IPv6 base URL's host is as OkHttp reads it (`::1`). The existing tests for a missing host, a space, a user name, a query, and a fragment stay unchanged and green.
+- [ ] `docs/technical-details.md`, Persistence and backup: the host a key is tied to is OkHttp's.
+- [ ] Spec change above; close issue 15.
 
 ## Open questions
 
-1. Open: for issue 15, what should change? Suggested: reject any base URL that `toHttpUrlOrNull` cannot parse (port 0, for example), on top of today's checks. Keep `URI` for `Provider.host`, so no saved key's host changes. Underscore hosts stay rejected, with today's message.
-2. Open: issue 14, what does the library throw? Suggested: `IllegalArgumentException`, like its other save rules, and nothing is saved.
-3. Open: should a call also refuse a model whose effort its type lacks, in case the settings file was edited by hand? Suggested: no. The provider rejects the effort, and the error says so.
-4. Open: one phase per issue, or 14 and 15 together? Suggested: one each, so each review is short.
-5. Decided 2026-12-02: the pass serves the issues about to be fixed, not the next roadmap step.
-6. Decided 2026-12-02: issues 14 and 15 are phases in this plan, not mend briefs.
-7. Decided 2026-12-02: tidy only candidates A (issue 13) and B (empty text). Not C (one stream-error style) or D (an interface for settings).
+1. Decided 2026-12-02: the pass serves the issues about to be fixed, not the next roadmap step.
+2. Decided 2026-12-02: issues 14 and 15 are phases in this plan, one each, not mend briefs.
+3. Decided 2026-12-02: tidy only issue 13's comments and the empty-text check. A single style for stream errors and an interface for settings were left out, because no known work needs them.
+4. Decided 2026-12-02: issue 14 throws `IllegalArgumentException` and saves nothing, like the library's other save rules.
+5. Decided 2026-12-02: a call does not re-check a model's effort against its type. Only a hand-edited file can break it, and the provider's error says so.
+6. Decided 2026-12-02: issue 15 uses OkHttp for the host and for whether a URL can be called, and `URI` for the text. OkHttp alone would accept `https:///v1` as host `v1`.
 
 ## Progress log
 
-- 2026-12-02: whole-plan review of the LLM library logged issues 14 and 15 and widened 13. First planning round done.
+- 2026-12-02: whole-plan review of the LLM library logged issues 14 and 15 and widened 13.
+- 2026-12-02: planning rounds 1 to 3 done. Found that a reopened new form could ask for a type change, so Phase 2 covers the screens too.
 
 ## Handoff
 
-Planning, round 2. The human answered round 1 (open questions 5 to 7). Next: settle open questions 1 to 4 with the human, then write the phases with falsifiable tasks, mark issues 13, 14, and 15 `PLANNED (Phase N)`, and ask for review.
+The plan is written and waits for the human's review. On acceptance: set the status to `ACCEPTED YYYY-MM-DD. Phase 1 is next.`, write the spec changes into `docs/spec/llm.md` marked *(planned)*, and commit the plan, spec, and issue statuses as `[docs] Plan LLM library tidy and fixes`. Then start Phase 1 in a fresh session.
