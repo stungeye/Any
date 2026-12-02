@@ -1,6 +1,6 @@
 # Plan: LLM library
 
-Status: Phase 3 awaiting review.
+Status: ACCEPTED 2026-12-01. Phase 4 is next.
 
 ## Goal
 
@@ -174,10 +174,11 @@ Core rules: the Phase 5 key tests, run against this format too.
 - 2026-12-01: second code review, of the fixes to the first. Question 13 decided and built: one AES key per provider. The retry and the Keystore error flags are gone.
 - 2026-12-01: Phase 2 approved.
 - 2026-12-01: Phase 3 built. Questions 14 to 17 decided at the start. Issue 9 logged. Code review findings fixed.
+- 2026-12-01: Phase 3 approved.
 
 ## Handoff
 
-Phases 1 to 3 are built. Phases 1 and 2 are approved. Phase 3 waits for the human's review, and a look at the screens on the phone.
+Phases 1 to 3 are built and approved.
 
 What is there now:
 
