@@ -1,6 +1,6 @@
 # Plan: LLM library
 
-Status: DRAFT 2026-12-02. Phases 1 to 7 approved. Phases 8 and 9 are being planned.
+Status: ACCEPTED 2026-12-01. Phase 8 is next.
 
 ## Goal
 
@@ -255,7 +255,7 @@ Notes from the docs, 2026-12-02 (`aistudio.google.com/docs/interactions-overview
 25. Decided 2026-12-02: no migration. Providers saved as OpenAI-compatible keep working. The human deletes them and adds them again on the new types.
 26. Decided 2026-12-02: OpenAI-compatible keeps sending `max_tokens`, which local servers take. Issue 12 is fixed by the OpenAI type.
 27. Decided 2026-12-02: picking OpenAI or Gemini fills in its base URL, as Claude and OpenRouter do.
-28. Open: which Gemini API? Suggested: Interactions, always with `store: false`, as with OpenAI. Google recommends it for new projects and calls `generateContent` legacy. It also keeps the model out of the path, so `WireFormat.path` stays fixed.
+28. Decided 2026-12-02: Gemini uses the Interactions API, always with `store: false`, as with OpenAI. Google recommends it for new projects and calls `generateContent` legacy. It also keeps the model out of the path, so `WireFormat.path` stays fixed.
 
 ## Progress log
 
@@ -284,10 +284,11 @@ Notes from the docs, 2026-12-02 (`aistudio.google.com/docs/interactions-overview
 - 2026-12-02: Phase 7 approved. The human chose to fix issue 12 next, with a mend brief in a fresh session, before the plan is finished.
 - 2026-12-02: instead of the issue 12 brief, the human chose own types for OpenAI and Gemini. Phases 8 and 9 drafted. Questions 24 to 27 decided. Gemini's OpenAI-style docs, read today, name neither `max_tokens` nor `max_completion_tokens`.
 - 2026-12-02: the human pointed to Gemini's Interactions API. Docs read, Phase 9 rewritten on it, question 28 added.
+- 2026-12-02: Phases 8 and 9 accepted, with question 28. Spec written.
 
 ## Handoff
 
-Phases 1 to 7 are built and approved. Phases 8 (OpenAI type, fixes issue 12) and 9 (Gemini type) are drafted, and questions 24 to 27 are decided. Question 28 (Gemini on Interactions) is suggested. Next: the human reviews the two phases and question 28. On their OK, set the status to `ACCEPTED 2026-12-01. Phase 8 is next.`, write the spec changes into `docs/spec/llm.md` marked *(planned)*, and commit as `[docs] Plan Phases 8 and 9`. Then start Phase 8 in a fresh session, with its docs reading.
+Phases 1 to 7 are built and approved. Phases 8 (OpenAI type on Responses, fixes issue 12) and 9 (Gemini type on Interactions) are accepted, with questions 24 to 28. Their rules are in `docs/spec/llm.md`, marked *(planned)*. Next: start Phase 8 in a fresh session, as `docs/feature-forge.md` step 1 says. Its first task is reading OpenAI's Responses docs; it needs nothing from the human until the real-key Test at the end.
 
 Gotchas:
 

@@ -11,9 +11,11 @@
 Providers and models:
 
 - A provider has a name, a type (OpenAI-compatible, OpenRouter, or Claude), a base URL, and a key. There can be any number, and more than one of a type.
+- OpenAI and Gemini are types too. OpenAI-compatible is for other providers. *(planned)*
 - A base URL is HTTPS and includes its version path. One with a user name, query, or fragment is rejected, because it could hold a secret and the settings file is plain text.
 - A saved model has a provider, the provider's model ID (typed by hand), a name, an effort, and a token limit (16,000 unless changed, always sent). Its provider cannot change once saved.
 - Effort choices follow the provider's type: Claude offers model default, then low to max. OpenAI-compatible and OpenRouter also offer none and minimal. A model with an effort its provider's type lacks is not saved.
+- Gemini offers model default, then minimal to xhigh. OpenAI's choices come from its docs. *(planned)*
 - The same model can be saved more than once, for example with different efforts.
 - The first saved model becomes the default. Deleting the default leaves none until the user picks one.
 - Renaming a saved model breaks nothing that uses it.
@@ -30,6 +32,7 @@ Calls:
 - A call times out after 15 seconds without a connection, or 2 minutes with no data. There are no automatic retries and no fallback to another model.
 - If a call fails partway, the text already streamed stays.
 - Redirects are never followed.
+- Calls to OpenAI and Gemini ask the provider not to store the request (`store: false`). *(planned)*
 
 Keys:
 
@@ -50,6 +53,7 @@ Screens:
 - With no providers, Settings says "Add a provider to start". A provider with no key says "Key needed".
 - On the provider form, one Save saves the provider, then any typed key, and closes the form. An empty key field keeps the saved key. Spaces and line breaks at the ends of the name, URL, and key are trimmed.
 - Picking Claude or OpenRouter fills in its base URL (`https://api.anthropic.com/v1`, `https://openrouter.ai/api/v1`), unless the user typed one. A saved provider's type cannot change.
+- Picking OpenAI fills in `https://api.openai.com/v1`, and picking Gemini fills in Gemini's base URL, by the same rule. *(planned)*
 - The key shows as dots, with no way to show it. Deleting a key asks first. Back leaves the form without asking, and unsaved changes are lost.
 - Test, on a saved model's screen, sends a fixed short prompt and streams the reply, with a Stop button. It is off while there are unsaved changes, and says so. To test a new model, save it and open it again.
 - When the reply ends, Test says how: done, with the token counts if the provider sent them, stopped, the provider's filter, or the error in plain words. A failed Test also shows the provider's message, if it sent one.
@@ -77,7 +81,7 @@ interface LlmClient { fun stream(request: LlmRequest): Flow<LlmEvent> }
 
 - 2026-11-30: the user picks one saved model by name, which carries its effort, because effort levels differ by model.
 - 2026-11-30: Claude uses its own API, because its OpenAI-style one ignores effort.
-- 2026-11-30: no OpenAI type until it is needed. It would use the Responses API and always send `store: false`.
+- 2026-12-02: OpenAI and Gemini get their own types, on OpenAI's Responses API and Gemini's Interactions API, both with `store: false`. One OpenAI-style type for them already differed by effort field, token field, and stored state. Providers saved as OpenAI-compatible are not moved; delete and add them again.
 - 2026-11-30: no temperature, because newer Claude models reject values below 1.
 - 2026-11-30: keys are encrypted to protect copied or leaked files. Encryption does not protect them on a rooted phone or from hostile code inside the app's process.
 - 2026-12-01: each provider has its own AES key, made fresh on every save. With one for all, a Keystore failure could lose every key, or block saving.
