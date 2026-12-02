@@ -1,6 +1,6 @@
 # Plan: LLM library
 
-Status: Phase 6 awaiting review.
+Status: ACCEPTED 2026-12-01. Phase 7 is next.
 
 ## Goal
 
@@ -219,12 +219,11 @@ Core rules: the Phase 5 key tests, run against this format too.
 - 2026-12-01: Phase 5 approved.
 - 2026-12-01: Phase 6 started. Questions 21 to 23 decided at the start.
 - 2026-12-01: Phase 6 built.
+- 2026-12-01: Phase 6 approved.
 
 ## Handoff
 
-Phases 1 to 5 are built and approved. Phase 6 is built and awaits the human's review, including a run of Test with a real Gemini or OpenRouter key on the phone. The agent never handles a real key.
-
-For that run, note in Findings: whether Gemini accepts `max_tokens` (a reply that stops at a small token limit says "used up the token limit"), and what a bad Gemini key shows ("did not accept the key" means 401, "rejected" with a provider message means another 4xx).
+Phases 1 to 6 are built and approved. No results from a real-key run are recorded yet. When the human runs Test with a real Gemini key, note in Phase 6's Findings: whether Gemini accepts `max_tokens` (a reply that stops at a small token limit says "used up the token limit"), and what a bad Gemini key shows ("did not accept the key" means 401, "rejected" with a provider message means another 4xx).
 
 What is there now:
 
