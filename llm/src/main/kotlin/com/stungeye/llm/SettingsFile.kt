@@ -13,7 +13,10 @@ internal class SettingsFile(private val folder: File) {
 
     private val file = File(folder, "settings.json")
 
-    /** A file that cannot be read is set aside, and the result is empty. */
+    /**
+     * A damaged file, or one from another version, is set aside, and the result is empty. Throws
+     * [IOException] if the disk cannot read the file, which is left in place.
+     */
     fun read(): SettingsSnapshot {
         if (!file.exists()) return SettingsSnapshot(startedOver = setAsideFile(1).exists())
         return decode() ?: startOver()
@@ -26,12 +29,11 @@ internal class SettingsFile(private val folder: File) {
     }
 
     private fun decode(): SettingsSnapshot? {
+        val text = file.readText()
         val content =
             try {
-                Json.decodeFromString<SettingsContent>(file.readText())
+                Json.decodeFromString<SettingsContent>(text)
             } catch (_: SerializationException) {
-                return null
-            } catch (_: IOException) {
                 return null
             }
         if (content.version != VERSION) return null

@@ -120,7 +120,7 @@ These are the target shape for all new code, and the one place they are written 
 ## Persistence and backup
 
 - Providers and saved models are one JSON file, `filesDir/llm/settings.json`, with a version number. A save writes a temporary file, then moves it into place, so a crash cannot leave half a file. Changing a saved property or enum name changes the format.
-- A file that cannot be read, or has another version, is renamed to `settings-unreadable-N.json` in the same folder.
+- A file with bad content, or another version, is renamed to `settings-unreadable-N.json` in the same folder. If the disk cannot read the file, it stays in place, the read throws `IOException`, and the next read tries again.
 - Each provider's key is one file in `noBackupFilesDir/llm/`, named by a hash of the provider's ID. It holds the IV, then the encrypted key. The provider's host and ID are authenticated with it, so it decrypts only for that pair. The host is as OkHttp, which makes the calls, reads it: lower case, and an IPv6 address without brackets. Its AES key is in Keystore, under `com.stungeye.llm.api-key.` and the same hash. Changing any of these loses every saved key.
 - Every save makes a fresh AES key for that provider, so a broken one needs no special case. Deleting a key deletes the file, then the AES key. If the AES key cannot be deleted, it stays, unused.
 - Keys are saved, deleted, and checked under the same lock as settings changes, so a key is never tied to a host that is no longer saved.

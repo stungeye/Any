@@ -7,7 +7,10 @@ import kotlinx.coroutines.flow.Flow
  * that cannot be stored throws [java.io.IOException].
  */
 public interface LlmSettings {
-    /** The settings now, then again after every change. */
+    /**
+     * The settings now, then again after every change. Throws [java.io.IOException] if the settings
+     * file cannot be read. Collecting again tries again.
+     */
     public val snapshots: Flow<SettingsSnapshot>
 
     /**
@@ -35,8 +38,8 @@ public interface LlmSettings {
 }
 
 /**
- * [startedOver] is true when the settings file could not be read and was set aside, until something
- * is saved.
+ * [startedOver] is true when the settings file was damaged or from another version and was set
+ * aside, until something is saved.
  */
 public data class SettingsSnapshot(
     val providers: List<Provider> = emptyList(),

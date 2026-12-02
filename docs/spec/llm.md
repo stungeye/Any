@@ -22,7 +22,7 @@ Providers and models:
 - Deleting a provider asks first, then deletes its key and its models.
 - Effort "model default" sends no effort setting. Any never swaps one level for another. If the provider rejects a level, the error says so. (OpenRouter itself swaps a level the model lacks for the nearest one.)
 - A settings file that is damaged, or from another version, is set aside, not deleted. Settings start empty and say so.
-- If the phone cannot read the settings file, nothing is set aside. The screen says the settings could not be loaded, and the next visit tries again. *(planned)*
+- If the phone cannot read the settings file, nothing is set aside. The screen says the settings could not be loaded, and the next visit tries again.
 
 Calls:
 

@@ -1,6 +1,6 @@
 # Plan: LLM library tidy and fixes
 
-Status: ACCEPTED 2026-12-02. Phase 4 is next.
+Status: Phase 4 awaiting review.
 
 ## Goal
 
@@ -86,11 +86,17 @@ Goal: only bad content sets the settings file aside. A read the disk fails reach
 Needs from the human: nothing.
 Core rules: none.
 
-- [ ] `FileLlmSettingsTest`: replace `a file that the disk cannot read is set aside` with a test that a file the disk cannot read is not set aside, and the read throws `IOException`. Then make it pass in `SettingsFile`.
-- [ ] `FileLlmSettingsTest`: after a read that failed, the same `FileLlmSettings` reads the saved settings once the disk can. This is issue 8's acceptance.
-- [ ] KDoc: `LlmSettings.snapshots` throws `IOException` if the file cannot be read. `ApiKeys.has` drops "and cannot be set aside".
-- [ ] `docs/technical-details.md`, Persistence and backup: only a file with bad content or another version is renamed.
-- [ ] Spec change above; close issue 8.
+- [x] `FileLlmSettingsTest`: replace `a file that the disk cannot read is set aside` with a test that a file the disk cannot read is not set aside, and the read throws `IOException`. Then make it pass in `SettingsFile`.
+- [x] `FileLlmSettingsTest`: after a read that failed, the same `FileLlmSettings` reads the saved settings once the disk can. This is issue 8's acceptance.
+- [x] KDoc: `LlmSettings.snapshots` throws `IOException` if the file cannot be read. `ApiKeys.has` drops "and cannot be set aside".
+- [x] `docs/technical-details.md`, Persistence and backup: only a file with bad content or another version is renamed.
+- [x] Spec change above; close issue 8.
+
+Findings:
+
+- The second test passed as soon as the first was fixed, because `FileLlmSettings.load()` already caches only a read that worked. Both tests were run against the old `SettingsFile` first, and both failed there.
+- `LlmClientFormatTest` now pins that a call fails as other when the disk cannot read the settings. It passes before and after the fix.
+- The Settings message for a set-aside file still says "The settings file could not be read, so it was set aside." It now shows only for a damaged file or another version, and sits close to the load-failure message "Settings could not be read." No spec rule names the text, so it was not changed.
 
 ## Open questions
 
@@ -115,14 +121,16 @@ Core rules: none.
 - 2026-12-02: Phase 2 approved.
 - 2026-12-02: Phase 3 built as a `[tidy]` commit, then a `[fix]` commit. Issue 15 closed. The code review found no bugs; a test that a call goes to its key's host was added, and issue 16 logged. Tidy-after check found nothing.
 - 2026-12-02: Phase 3 approved.
+- 2026-12-02: Phase 4 built as one `[fix]` commit. Issue 8 closed. No tidy first; tidy-after check found nothing.
 
 ## Handoff
 
-Phases 1 to 3 are done and approved. The spec change for Phase 4 is in `docs/spec/llm.md`, marked *(planned)*.
+Phases 1 to 4 are done. Phase 4 awaits the human's review.
 
-Phase 4 first step: set the status to `Phase 4 in progress`, then run the change-cost check on `SettingsFile.kt` and `FileLlmSettings.kt`.
+After the OK, finish the plan (`docs/feature-forge.md` step 7): set the status to `COMPLETE YYYY-MM-DD`, move this file to `docs/archive/plans/2026-12-02-llm-tidy-and-fixes.md`, commit as `[docs] Archive the LLM library tidy and fixes plan`, then look back with the human.
+
+Left open after this plan: issues 10 and 11 become mend briefs. Issue 16 (a misleading port-0 message) is logged.
 
 Gotchas:
 
-- Phase 4: the old test made the file unreadable by putting a folder in its place. Remove the folder to make it readable again.
 - `FakeLlm` in `:app` still reads the host with `URI`, so it differs from the library for underscore and IPv6 hosts. No test uses one.

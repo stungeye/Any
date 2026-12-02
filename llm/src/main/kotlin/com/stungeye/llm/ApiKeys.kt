@@ -14,7 +14,7 @@ public interface ApiKeys {
 
     /**
      * False if there is no key, or it cannot be decrypted, even if only for now. Throws
-     * [java.io.IOException] if the settings file cannot be read and cannot be set aside.
+     * [java.io.IOException] if the settings file cannot be read.
      */
     public suspend fun has(providerId: ProviderId): Boolean
 }

@@ -4,6 +4,7 @@ import com.stungeye.llm.ClientHarness.Companion.KEY
 import com.stungeye.llm.LlmEvent.Done
 import com.stungeye.llm.LlmEvent.Failed
 import com.stungeye.llm.LlmEvent.Text
+import java.io.File
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -28,11 +29,13 @@ internal class LlmClientFormatTest(private val format: FormatFixture) {
 
     @get:Rule val temp = TemporaryFolder()
 
+    private lateinit var folder: File
     private lateinit var harness: ClientHarness
 
     @Before
     fun open() {
-        harness = ClientHarness(temp.newFolder(), format.providerType)
+        folder = temp.newFolder()
+        harness = ClientHarness(folder, format.providerType)
     }
 
     @After fun close() = harness.close()
@@ -102,6 +105,14 @@ internal class LlmClientFormatTest(private val format: FormatFixture) {
         val model = harness.saveModel().copy(id = SavedModelId("not saved"))
 
         assertEquals(listOf(Failed(LlmError.OTHER)), harness.events(model))
+    }
+
+    @Test
+    fun `a call fails when the disk cannot read the settings`() {
+        // A folder in the file's place is one thing that the disk cannot read.
+        File(folder, "settings.json").mkdirs()
+
+        assertEquals(listOf(Failed(LlmError.OTHER)), harness.events(testModel()))
     }
 
     @Test

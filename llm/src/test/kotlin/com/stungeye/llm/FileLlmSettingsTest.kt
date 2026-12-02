@@ -398,12 +398,28 @@ class FileLlmSettingsTest {
     }
 
     @Test
-    fun `a file that the disk cannot read is set aside`() = runTest {
-        // A folder in the file's place is one thing that cannot be read.
-        file.mkdirs()
+    fun `a file that the disk cannot read is not set aside`() = runTest {
+        makeFileUnreadable()
 
-        assertEquals(SettingsSnapshot(startedOver = true), open().now())
-        assertFalse(file.exists())
+        assertReadFails { open().now() }
+
+        assertTrue(file.isDirectory)
+        assertFalse(File(folder, "settings-unreadable-1.json").exists())
+    }
+
+    @Test
+    fun `after a failed read, the settings load once the disk can read them`() = runTest {
+        val saved = openWithProviderAndModel().now()
+        val goodFile = File(temp.root, "good.json")
+        assertTrue(file.renameTo(goodFile))
+        makeFileUnreadable()
+        val settings = open()
+        assertReadFails { settings.now() }
+
+        assertTrue(file.delete())
+        assertTrue(goodFile.renameTo(file))
+
+        assertEquals(saved, settings.now())
     }
 
     @Test
@@ -486,6 +502,20 @@ class FileLlmSettingsTest {
             return
         }
         fail("The save should have failed")
+    }
+
+    private suspend fun assertReadFails(action: suspend () -> Unit) {
+        try {
+            action()
+        } catch (_: IOException) {
+            return
+        }
+        fail("The read should have failed")
+    }
+
+    /** A folder in the file's place is one thing that the disk cannot read. */
+    private fun makeFileUnreadable() {
+        file.mkdirs()
     }
 
     private suspend fun LlmSettings.now() = snapshots.first()
