@@ -48,6 +48,16 @@ internal class LlmClientFormatTest(private val format: FormatFixture) {
     }
 
     @Test
+    fun `an empty text event between two pieces gives no text`() {
+        val model = harness.saveModel()
+        harness.enqueue(format.reply(listOf("Hel", "", "lo"), inputTokens = 12, outputTokens = 3))
+
+        val events = harness.events(model)
+
+        assertEquals(listOf(Text("Hel"), Text("lo"), Done(StopReason.END, 12, 3)), events)
+    }
+
+    @Test
     fun `sends the saved key`() {
         val model = harness.saveModel()
         harness.enqueue(format.reply(listOf("Hi"), 1, 1))

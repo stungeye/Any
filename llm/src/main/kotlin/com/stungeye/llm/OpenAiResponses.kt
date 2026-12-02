@@ -74,7 +74,7 @@ internal data object OpenAiResponses : WireFormat {
         override fun streamEnded(): LlmEvent = Failed(LlmError.OTHER)
 
         private fun textOf(data: JsonObject): List<LlmEvent> =
-            listOfNotNull(data.string("delta")?.takeIf { it.isNotEmpty() }?.let(::Text))
+            listOfNotNull(data.string("delta")?.let(::Text))
 
         private fun incomplete(response: JsonObject?): LlmEvent =
             when ((response?.get("incomplete_details") as? JsonObject)?.string("reason")) {

@@ -43,7 +43,11 @@ Needs from the human: nothing.
 Core rules: none. Scrubbing is untouched; `KeyLeakTest` stays green.
 
 - [x] Rewrite the four comments in `llm/src/main/kotlin/com/stungeye/llm/ChatCompletions.kt` (the class, `TOP_LEVEL`, `stream_options`, `max_tokens`) to name OpenAI-compatible providers and OpenRouter. Acceptance: no "Gemini" in the file, and no code line changed. Close issue 13 in the same commit.
-- [ ] In `LlmClientFormatTest`, add a test that an empty text event, between two pieces, gives no `Text` event, for all four formats. It passes before the change. Then remove the empty-text checks from the four formats' text readers. Acceptance: the new test and the full `:llm` suite stay green.
+- [x] In `LlmClientFormatTest`, add a test that an empty text event, between two pieces, gives no `Text` event, for all four formats. It passes before the change. Then remove the empty-text checks from the four formats' text readers. Acceptance: the new test and the full `:llm` suite stay green.
+
+Findings:
+
+- The new test passed for all four formats before the checks were removed. With `HttpLlmClient`'s check removed too, it fails for all four, so it now pins the client's check.
 
 ### Phase 2: Issue 14, provider type and model provider are fixed
 

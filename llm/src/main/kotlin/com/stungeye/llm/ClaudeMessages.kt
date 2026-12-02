@@ -55,9 +55,7 @@ internal data object ClaudeMessages : WireFormat {
                     val delta = data["delta"] as? JsonObject
                     // Thinking and other block types are not shown.
                     if (delta?.string("type") == "text_delta") {
-                        return listOfNotNull(
-                            delta.string("text")?.takeIf { it.isNotEmpty() }?.let(::Text)
-                        )
+                        return listOfNotNull(delta.string("text")?.let(::Text))
                     }
                 }
                 "message_delta" -> {

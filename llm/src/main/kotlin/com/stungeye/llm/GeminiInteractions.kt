@@ -85,7 +85,7 @@ internal data object GeminiInteractions : WireFormat {
         /** Thought summaries and signatures are deltas too, with another type. */
         private fun textOf(delta: JsonObject?): List<LlmEvent> {
             if (delta?.string("type") != "text") return emptyList()
-            return listOfNotNull(delta.string("text")?.takeIf { it.isNotEmpty() }?.let(::Text))
+            return listOfNotNull(delta.string("text")?.let(::Text))
         }
 
         private fun end(interaction: JsonObject?): LlmEvent {

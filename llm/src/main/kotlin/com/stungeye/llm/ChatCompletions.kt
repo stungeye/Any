@@ -87,7 +87,7 @@ internal data class ChatCompletions(private val effortField: EffortField) : Wire
             val choice = (chunk["choices"] as? JsonArray)?.firstOrNull() as? JsonObject
             choice?.string("finish_reason")?.let { finishReason = it }
             val text = (choice?.get("delta") as? JsonObject)?.string("content")
-            return listOfNotNull(text?.takeIf { it.isNotEmpty() }?.let(::Text))
+            return listOfNotNull(text?.let(::Text))
         }
 
         override fun streamEnded(): LlmEvent =
