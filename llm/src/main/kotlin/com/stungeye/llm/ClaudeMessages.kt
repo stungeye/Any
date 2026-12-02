@@ -38,8 +38,7 @@ internal data object ClaudeMessages : WireFormat {
 
     override fun replyReader(): ReplyReader = Reader()
 
-    override fun errorMessage(body: String): String? =
-        (parseObject(body)?.get("error") as? JsonObject)?.string("message")
+    override fun errorMessage(body: String): String? = errorObjectMessage(body)
 
     private class Reader : ReplyReader {
         private var stopReason: String? = null

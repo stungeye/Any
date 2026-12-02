@@ -19,6 +19,10 @@ internal fun parseObject(text: String): JsonObject? {
     return ((json as? JsonArray)?.firstOrNull() ?: json) as? JsonObject
 }
 
+/** The message in a body like `{"error": {"message": ...}}`, as most providers send. */
+internal fun errorObjectMessage(body: String): String? =
+    (parseObject(body)?.get("error") as? JsonObject)?.string("message")
+
 internal fun JsonObject.string(name: String): String? = (get(name) as? JsonPrimitive)?.contentOrNull
 
 internal fun JsonObject.int(name: String): Int? = (get(name) as? JsonPrimitive)?.intOrNull

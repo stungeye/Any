@@ -65,8 +65,7 @@ internal data class ChatCompletions(private val effortField: EffortField) : Wire
 
     override fun replyReader(): ReplyReader = Reader()
 
-    override fun errorMessage(body: String): String? =
-        (parseObject(body)?.get("error") as? JsonObject)?.string("message")
+    override fun errorMessage(body: String): String? = errorObjectMessage(body)
 
     private class Reader : ReplyReader {
         private var finishReason: String? = null
