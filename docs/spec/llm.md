@@ -56,7 +56,7 @@ Screens:
 - Picking Claude or OpenRouter fills in its base URL (`https://api.anthropic.com/v1`, `https://openrouter.ai/api/v1`), unless the user typed one. A saved provider's type cannot change.
 - Picking OpenAI fills in `https://api.openai.com/v1` by the same rule.
 - Picking Gemini fills in `https://generativelanguage.googleapis.com/v1` by the same rule.
-- The key shows as dots, with no way to show it. Deleting a key asks first. Back leaves the form without asking, and unsaved changes are lost.
+- The key shows as dots, on screen and to accessibility services, with no way to show it. Deleting a key asks first. Back leaves the form without asking, and unsaved changes are lost.
 - Test, on a saved model's screen, sends a fixed short prompt and streams the reply, with a Stop button. It is off while there are unsaved changes, and says so. To test a new model, save it and open it again.
 - When the reply ends, Test says how: done, with the token counts if the provider sent them, stopped, the provider's filter, or the error in plain words. A failed Test also shows the provider's message, if it sent one.
 - Test survives rotation and stops when the user leaves the screen.
@@ -92,3 +92,4 @@ interface LlmClient { fun stream(request: LlmRequest): Flow<LlmEvent> }
 - 2026-12-01: nothing typed on the provider form survives Android killing the app, so a URL with a secret pasted into it never reaches saved state.
 - 2026-12-01: a saved model's provider is fixed, like a provider's type, because effort levels differ by type.
 - 2026-12-02: a key is tied to the host as OkHttp, which makes the calls, reads it. Hosts with an underscore are allowed. A saved provider whose base URL is an IPv6 address loses its key once, and asks for it again.
+- 2026-12-02: Compose's password field gives accessibility services the typed key, where a classic Android password field gives dots. The key field overrides what they get with one dot per character.

@@ -38,15 +38,6 @@ Status: OPEN. Identified: 2026-12-02. Effort: Small.
 - Possible direction: a wider message, such as "Enter a full https:// address that can be called", or a new problem for a bad host or port.
 - Acceptance: a Robolectric test that a base URL with port 0 shows a message that does not ask for https://.
 
-## Issue 11: A UI dump shows the typed key in plain text (Medium)
-
-Status: OPEN. Identified: 2026-12-02. Effort: Small.
-
-- Files: `ui/provider/ProviderScreen.kt`, `docs/no-fix-issues.md` (issue 9)
-- In the release build on the emulator, `adb shell uiautomator dump` lists the key field as `password="true"` with the typed key as its `text`. `uiautomator` reads through the accessibility framework, so other accessibility services may see it too. Issue 9 says accessibility does not see the key; that may be wrong. Not yet checked with a normal accessibility service, or whether a classic `EditText` password field does the same.
-- Possible direction: first find out whether a normal accessibility service gets the text. If it does, check Compose's semantics for `OutlinedSecureTextField`, and correct issue 9's note.
-- Acceptance: a device test that the key field's accessibility node holds no key text, or a recorded decision that this is how Android password fields work.
-
 ## Issue 10: A device test failed once on return to Settings (Low)
 
 Status: OPEN. Identified: 2026-12-01. Effort: Small.

@@ -2,6 +2,7 @@ package com.stungeye.any
 
 import android.os.Bundle
 import android.os.Parcel
+import android.view.accessibility.AccessibilityNodeInfo
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -228,6 +229,24 @@ class SettingsNavigationTest {
     }
 
     @Test
+    fun keyField_givesAccessibilityServicesDots_notTheKey() {
+        openSettings()
+        openAddProvider()
+        val firstPart = KEY.take(5)
+        field("Key").performScrollTo().performTextInput(firstPart)
+        accessibilityNodesOnceTheKeyFieldHolds(firstPart.length)
+
+        field("Key").performTextInput(KEY.drop(firstPart.length))
+        val nodes = accessibilityNodesOnceTheKeyFieldHolds(KEY.length)
+
+        assertEquals("•".repeat(KEY.length), nodes.single { it.isPassword }.text.toString())
+        nodes.forEach { node ->
+            val read = "${node.text} ${node.contentDescription} ${node.stateDescription}"
+            assertFalse(read, KEY in read)
+        }
+    }
+
+    @Test
     fun llm_isTheSameInEveryActivity() {
         val before: Llm = app.llm
 
@@ -283,6 +302,29 @@ class SettingsNavigationTest {
                 .fetchSemanticsNodes()
                 .size == 1
         }
+    }
+
+    /**
+     * The screen as an accessibility service reads it, once the key field holds [length]
+     * characters. Waiting for the length proves the read found the field and saw the typing.
+     */
+    private fun accessibilityNodesOnceTheKeyFieldHolds(length: Int): List<AccessibilityNodeInfo> {
+        val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+        var nodes = emptyList<AccessibilityNodeInfo>()
+        composeTestRule.waitUntil(WAIT_MILLIS) {
+            nodes =
+                generateSequence(listOfNotNull(automation.rootInActiveWindow)) { level ->
+                        level
+                            .flatMap { node ->
+                                (0 until node.childCount).mapNotNull(node::getChild)
+                            }
+                            .ifEmpty { null }
+                    }
+                    .flatten()
+                    .toList()
+            nodes.any { it.isPassword && it.text?.length == length }
+        }
+        return nodes
     }
 
     /** What Android would write to disk for the open screen, as readable text. */

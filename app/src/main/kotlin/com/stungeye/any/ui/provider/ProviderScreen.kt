@@ -29,8 +29,10 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.editableText
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
@@ -218,7 +220,12 @@ private fun KeyField(
     }
     OutlinedSecureTextField(
         state = fieldState,
-        modifier = modifier.fillMaxWidth(),
+        modifier =
+            modifier.fillMaxWidth().semantics {
+                // Compose would give accessibility services the key itself. A classic
+                // password field gives them dots.
+                editableText = AnnotatedString("•".repeat(fieldState.text.length))
+            },
         enabled = enabled,
         label = { Text(stringResource(label)) },
         supportingText = error?.let { { Text(stringResource(it)) } },
