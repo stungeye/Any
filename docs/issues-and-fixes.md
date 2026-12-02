@@ -2,7 +2,7 @@
 
 Open issues only. Each entry gives just enough context to fix it without repeating the investigation. Fix one with a mend brief from `docs/mind-meld.md`, or schedule it in a plan.
 
-Next issue number: 14. Numbers are never reused.
+Next issue number: 16. Numbers are never reused.
 
 Statuses:
 
@@ -29,14 +29,37 @@ Kotlin paths below are relative to `app/src/main/kotlin/com/stungeye/any/` unles
 
 ---
 
-## Issue 13: A comment says Gemini and OpenAI use Chat Completions (Low)
+## Issue 15: A base URL that every call rejects can be saved (Low)
+
+Status: OPEN. Identified: 2026-12-02. Effort: Small.
+
+- Files: `llm/src/main/kotlin/com/stungeye/llm/Provider.kt`, `llm/src/main/kotlin/com/stungeye/llm/HttpLlmClient.kt`
+- `problems()` checks the base URL with `java.net.URI`. A call builds it with OkHttp's `toHttpUrlOrNull`. The two disagree:
+  - `https://api.openai.com:0/v1` has no problems, so it saves. OkHttp rejects port 0, so `prepare` fails and every Test says "Something went wrong." with no hint that the URL is at fault.
+  - `https://my_host.example.com/v1` is rejected with "Enter a full address that starts with https://", because `URI` finds no host when it has an underscore. OkHttp would call it.
+- Checked 2026-12-02 by parsing both URLs with `URI` and OkHttp 4.12's `HttpUrl` (5.x parses ports the same way). Not seen in the app.
+- Possible direction: check the URL with `toHttpUrlOrNull` too, or reject what OkHttp rejects. Decide whether underscore hosts are worth allowing; `Provider.host` would then need the same parser, or keys could be tied to a host the call does not use.
+- Acceptance: a JVM test that a base URL with port 0 has a problem, and a recorded decision on underscore hosts.
+
+## Issue 14: The library lets a provider's type or a model's provider change (Medium)
+
+Status: OPEN. Identified: 2026-12-02. Effort: Small.
+
+- Files: `llm/src/main/kotlin/com/stungeye/llm/FileLlmSettings.kt`, `llm/src/main/kotlin/com/stungeye/llm/LlmSettings.kt`, `docs/spec/llm.md`
+- The spec says a saved provider's type and a saved model's provider are fixed, so a model never has an effort its type lacks. Only the screens enforce this. `saveProvider` checks `problems()` and the host, not the type. `saveModel` checks the effort against the new provider, not that the provider is the same.
+- To see it, in a JVM test: save provider `p1` as Claude, save model `m1` on it with effort Max, then save `p1` again as Gemini. All three succeed. `m1` is now a Gemini model with Max, which Gemini lacks, and each call sends `thinking_level: "max"`. Another app using `:llm` has no guard.
+- Possible direction: `saveProvider` throws `IllegalArgumentException` if the saved provider has another type; `saveModel` does the same if the saved model has another provider. Say so in the `LlmSettings` docs.
+- Acceptance: JVM tests in `FileLlmSettingsTest` that both changes are rejected and the settings stay as they were.
+
+## Issue 13: Comments say Gemini and OpenAI use Chat Completions (Low)
 
 Status: OPEN. Identified: 2026-12-02. Effort: Small.
 
 - Files: `llm/src/main/kotlin/com/stungeye/llm/ChatCompletions.kt`
 - The comment on the top-level effort field says `reasoning_effort` is "as Gemini and OpenAI take it". Both now have their own types and formats, so the comment points readers the wrong way.
-- Possible direction: say it is for OpenAI-compatible providers.
-- Acceptance: the comment names no provider that has its own format.
+- 2026-12-02 review: three more comments in the same file do the same. The class comment says "as Gemini and OpenRouter take it". The one on `stream_options` says "Gemini needs this to send token counts". The one on `max_tokens` says "Both providers", meaning Gemini and OpenRouter.
+- Possible direction: say it is for OpenAI-compatible providers and OpenRouter.
+- Acceptance: no comment in the file names a provider that has its own format.
 
 ## Issue 11: A UI dump shows the typed key in plain text (Medium)
 
