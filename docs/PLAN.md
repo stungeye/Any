@@ -1,6 +1,6 @@
 # Plan: LLM library tidy and fixes
 
-Status: Phase 1 awaiting review.
+Status: ACCEPTED 2026-12-02. Phase 2 is next.
 
 ## Goal
 
@@ -44,10 +44,6 @@ Core rules: none. Scrubbing is untouched; `KeyLeakTest` stays green.
 
 - [x] Rewrite the four comments in `llm/src/main/kotlin/com/stungeye/llm/ChatCompletions.kt` (the class, `TOP_LEVEL`, `stream_options`, `max_tokens`) to name OpenAI-compatible providers and OpenRouter. Acceptance: no "Gemini" in the file, and no code line changed. Close issue 13 in the same commit.
 - [x] In `LlmClientFormatTest`, add a test that an empty text event, between two pieces, gives no `Text` event, for all four formats. It passes before the change. Then remove the empty-text checks from the four formats' text readers. Acceptance: the new test and the full `:llm` suite stay green.
-
-Findings:
-
-- The new test passed for all four formats before the checks were removed. With `HttpLlmClient`'s check removed too, it fails for all four, so it now pins the client's check.
 
 ### Phase 2: Issue 14, provider type and model provider are fixed
 
@@ -105,12 +101,13 @@ Core rules: none.
 - 2026-12-02: issue 8 added as Phase 4, at the human's request.
 - 2026-12-02: plan accepted.
 - 2026-12-02: Phase 1 built as two `[tidy]` commits. Issue 13 closed. Tidy-after check found nothing.
+- 2026-12-02: Phase 1 approved.
 
 ## Handoff
 
-Phase 1 is built and awaits the human's review. Its two `[tidy]` commits fixed the Gemini comments (issue 13, closed) and dropped the formats' empty-text checks. The spec changes for Phases 2 to 4 are in `docs/spec/llm.md`, marked *(planned)*.
+Phase 1 is done and approved. The spec changes for Phases 2 to 4 are in `docs/spec/llm.md`, marked *(planned)*.
 
-After the OK, record it (`docs/feature-forge.md` step 6.4), then start Phase 2. Phase 2 first step: in `FileLlmSettingsTest`, a failing test that saving a stored provider with another type throws `IllegalArgumentException` and leaves the settings and key unchanged. Then make it pass in `FileLlmSettings.saveProvider`, with the check before the key is deleted for a new host.
+Phase 2 first step: set the status to `Phase 2 in progress`. Then write a failing test in `FileLlmSettingsTest` that saving a stored provider with another type throws `IllegalArgumentException` and leaves the settings and key unchanged. Then make it pass in `FileLlmSettings.saveProvider`, with the check before the key is deleted for a new host.
 
 Gotchas:
 
