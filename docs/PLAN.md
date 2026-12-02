@@ -1,6 +1,6 @@
 # Plan: LLM library
 
-Status: Phase 7 awaiting review.
+Status: ACCEPTED 2026-12-01. All phases approved. Waiting on the human's real-key run, then finish the plan.
 
 ## Goal
 
@@ -243,10 +243,14 @@ Findings while building, 2026-12-02:
 - 2026-12-01: Phase 6 built.
 - 2026-12-01: Phase 6 approved.
 - 2026-12-02: Phase 7 built. The human OK'd one made-up key sent to Claude from the emulator. Issue 11 logged.
+- 2026-12-02: the human ran Test with a real OpenAI key, as OpenAI-compatible at `https://api.openai.com/v1`. `gpt-4.1-mini` replied ("Hello!", tokens in 14, out 2). `gpt-5-mini` was rejected for `max_tokens`: logged as issue 12.
+- 2026-12-02: Phase 7 approved. The human chose to fix issue 12 next, with a mend brief in a fresh session, before the plan is finished.
 
 ## Handoff
 
-All seven phases are built. Phase 7 awaits review. After that, the plan is done once the human has run Test with real keys on the phone.
+All seven phases are built and approved. Next: fix issue 12 with a mend brief (`docs/mind-meld.md`). Then the plan is done once the human has run Test with real keys on the phone.
+
+Issue 12 touches decision 10: the human now uses OpenAI directly, and decision 10 said that would mean an OpenAI type on Responses. Ask the human whether that still holds before writing the brief.
 
 The human's run, to record under Phase 7's Findings:
 
@@ -258,7 +262,7 @@ What is there now:
 - `AnyApplication` builds the one `Llm`. `MainActivity` passes `llm.settings`, `llm.keys`, and `llm.client` to `MainNavigation`, which gives them to each ViewModel's constructor.
 - `HttpLlmClient` reads the model, provider, and key in one snapshot, builds the request from the provider type's `WireFormat` (`formatOf`), and streams on the IO dispatcher. `ChatCompletions` serves OpenAI-compatible and OpenRouter. `ClaudeMessages` serves Claude.
 - Tests in `:llm`: `LlmClientFormatTest` and `KeyLeakTest` run once per fixture in `FormatFixture.kt` (Chat Completions and Claude Messages). `ChatCompletionsTest` and `ClaudeMessagesTest` cover each format's own rules. `HttpLlmClientTest` (device) runs the redirect test for both formats.
-- Open issues from this plan: 8, 10, 11 (`docs/issues-and-fixes.md`).
+- Open issues from this plan: 8, 10, 11, 12 (`docs/issues-and-fixes.md`).
 - The agent never handles a real key. Tests use made-up ones.
 
 When the human accepts the whole plan, finish it as `docs/feature-forge.md` step 7 says.
