@@ -15,14 +15,16 @@ public value class ProviderId(public val value: String) {
 public enum class ProviderType {
     OPENAI_COMPATIBLE,
     OPENROUTER,
-    CLAUDE;
+    CLAUDE,
+    OPENAI;
 
     /** The efforts a saved model of this type may have, lowest first after model default. */
     public val effortChoices: List<Effort>
         get() =
             when (this) {
                 OPENAI_COMPATIBLE,
-                OPENROUTER -> Effort.entries
+                OPENROUTER,
+                OPENAI -> Effort.entries
                 CLAUDE -> Effort.entries - setOf(Effort.NONE, Effort.MINIMAL)
             }
 }

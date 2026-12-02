@@ -29,15 +29,6 @@ Kotlin paths below are relative to `app/src/main/kotlin/com/stungeye/any/` unles
 
 ---
 
-## Issue 12: OpenAI reasoning models reject max_tokens (Medium)
-
-Status: PLANNED (Phase 8). Identified: 2026-12-02. Effort: Medium.
-
-- Files: a new OpenAI Responses format in `llm/src/main/kotlin/com/stungeye/llm/`, and its tests.
-- Chat Completions requests always send `max_tokens`. OpenAI's reasoning models refuse it. Seen 2026-12-02 with the Test button: an OpenAI compatible provider at `https://api.openai.com/v1` with `gpt-5-mini` (effort at model default) failed with "Unsupported parameter: max_tokens is not supported with this model. Use max_completion_tokens instead". The same provider with `gpt-4.1-mini` worked.
-- Direction, decided 2026-12-02 (question 24 in `docs/PLAN.md`): OpenAI gets its own type on the Responses API. OpenAI-compatible keeps `max_tokens`.
-- Acceptance: a JVM test of the request body, and a reply from `gpt-5-mini` on the OpenAI type on a device.
-
 ## Issue 11: A UI dump shows the typed key in plain text (Medium)
 
 Status: OPEN. Identified: 2026-12-02. Effort: Small.
@@ -53,7 +44,8 @@ Status: OPEN. Identified: 2026-12-01. Effort: Small.
 
 - Files: `app/src/androidTest/kotlin/com/stungeye/any/SettingsNavigationTest.kt`
 - `addProvider_backArrow_returnsToSettings_andForgetsWhatWasTyped` failed once in a full `connectedDebugAndroidTest` run: "Providers" was found but "not displayed" right after the back arrow. It then passed 3 times alone and in the next full run. Settings starts over at Loading on each visit and reads on the IO dispatcher, which `waitForIdle` does not wait for.
-- Possible direction: wait for the heading (`waitFor("Providers")`) before asserting, as the other tests do.
+- 2026-12-02: `provider_canBeAddedWithAKey_givenNoKey_andDeleted` in the same class timed out once in a full run, in `waitForRow("Key saved")` after Save (5 seconds). The class then passed alone, 11 of 11. Likely the same cause.
+- Possible direction: wait for the heading (`waitFor("Providers")`) before asserting, as the other tests do. Check whether 5 seconds is too short for a Keystore save on a busy emulator.
 - Acceptance: the test passes in 10 full runs in a row.
 
 ## Issue 8: One failed disk read sets aside good settings (Low)

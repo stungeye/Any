@@ -98,6 +98,6 @@ class HttpLlmClientTest(private val type: ProviderType) {
         @JvmStatic
         @Parameterized.Parameters(name = "{0}")
         fun types(): List<ProviderType> =
-            listOf(ProviderType.OPENAI_COMPATIBLE, ProviderType.CLAUDE)
+            listOf(ProviderType.OPENAI_COMPATIBLE, ProviderType.CLAUDE, ProviderType.OPENAI)
     }
 }

@@ -280,6 +280,7 @@ private val ProviderType.label: Int
             ProviderType.OPENAI_COMPATIBLE -> R.string.provider_type_openai_compatible
             ProviderType.OPENROUTER -> R.string.provider_type_openrouter
             ProviderType.CLAUDE -> R.string.provider_type_claude
+            ProviderType.OPENAI -> R.string.provider_type_openai
         }
 
 /** Null if the problem is not with the base URL. */

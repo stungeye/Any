@@ -118,6 +118,15 @@ class ProviderViewModelTest {
     }
 
     @Test
+    fun pickingOpenAi_fillsInItsUrl() = runTest {
+        val viewModel = adding()
+
+        viewModel.changeType(ProviderType.OPENAI)
+
+        assertEquals("https://api.openai.com/v1", viewModel.form.baseUrl)
+    }
+
+    @Test
     fun pickingAnotherType_replacesAFilledInUrl() = runTest {
         val viewModel = adding()
 

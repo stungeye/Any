@@ -1,6 +1,6 @@
 # Plan: LLM library
 
-Status: ACCEPTED 2026-12-01. Phase 8 is next.
+Status: Phase 8 awaiting review. Plan accepted 2026-12-01.
 
 ## Goal
 
@@ -200,10 +200,33 @@ Goal: an OpenAI provider type on the Responses API, so `gpt-5-mini` replies. Fix
 Needs from the human: run Test on the phone with a real OpenAI key on the new type, with `gpt-5-mini` and `gpt-4.1-mini`.
 Core rules: the Phase 5 key tests, run against this format too.
 
-- [ ] Read OpenAI's Responses docs: streaming events, the token limit field, effort, `store`, stop and incomplete reasons, usage, and error bodies. Put the answers in Findings.
-- [ ] `ProviderType.OPENAI`, with its effort choices, and `https://api.openai.com/v1` filled in on the form. Test first.
-- [ ] OpenAI Responses format, always sending `store: false`. Test first: the shared class (add a fixture to `FormatFixture.kt`), plus tests that the request body has `store: false` and the token limit, and tests for this format's own events.
-- [ ] The device redirect test runs for this format too. The release build check and the smoke test cover the new type.
+- [x] Read OpenAI's Responses docs: streaming events, the token limit field, effort, `store`, stop and incomplete reasons, usage, and error bodies. Put the answers in Findings.
+- [x] `ProviderType.OPENAI`, with its effort choices, and `https://api.openai.com/v1` filled in on the form. Test first.
+- [x] OpenAI Responses format, always sending `store: false`. Test first: the shared class (add a fixture to `FormatFixture.kt`), plus tests that the request body has `store: false` and the token limit, and tests for this format's own events.
+- [x] The device redirect test runs for this format too. The release build check and the smoke test cover the new type.
+
+Findings from the docs, 2026-12-02 (`developers.openai.com/api/reference/resources/responses/methods/create` and `streaming-events`, and the guides `reasoning`, `streaming-responses`, and `error-codes`, read through a fetch tool, long pages in chunks; `platform.openai.com` now redirects there):
+
+- The human OK'd one call with a made-up key to `api.openai.com` from the emulator's release build ("Yes, one call").
+- Request: `POST {base}/responses`, `Authorization: Bearer`. Body: `model`, `instructions` (the system text), `input` as a list of `{role, content}` with `content` a string, for `user` and `assistant`, and `stream: true`.
+- Token limit: `max_output_tokens`, at least 16. Thinking counts against it. Running out gives status `incomplete` with `incomplete_details.reason` `max_output_tokens`, maybe with no text. A saved limit below 16 is the provider's 400, shown as rejected with its words.
+- Effort: `reasoning: {"effort": ...}`, one of none, minimal, low, medium, high, xhigh, max. Levels differ by model (for example, GPT-6 Astra rejects none). So the OpenAI type offers every effort, and a level a model lacks is the provider's 400.
+- `store` defaults to true (kept at least 30 days). The format always sends `store: false`.
+- Stream: each event's JSON has `type` and `sequence_number`. Text is `response.output_text.delta` with `delta`. Thinking comes as `response.reasoning_summary_text.*` and `response.reasoning_text.*`, never shown. A refusal comes as `response.refusal.delta` with `delta`. Many other event types exist (tools, audio, `response.compaction.compacting`), and more are added over time.
+- End: one of `response.completed`, `response.incomplete`, or `response.failed`, each with the whole `response`: `status`, `incomplete_details.reason` (`max_output_tokens`, `max_messages`, `content_filter`, `steered`), `usage` (`input_tokens`, `output_tokens`, which includes `output_tokens_details.reasoning_tokens`), and `error` (`code`, `message`). Known codes include `server_error`, `rate_limit_exceeded`, and `invalid_prompt`. There is also a top-level `error` event with `code`, `message`, and `param` (read from a summary, not verbatim).
+- Not found in the docs: whether events have an `event:` line, and whether the stream ends with `data: [DONE]`. The format reads the `type` inside the JSON, and treats `[DONE]` like the end of the stream.
+- HTTP errors: the guide names `error.code`, `error.type`, and `error.param`, but shows no whole body. The format reads `{"error": {"message"}}`, as Chat Completions does. 401 is a bad key. 429 is a rate limit, and also no credits or a spend limit (`credit_balance_exhausted`, `insufficient_quota`); the provider's words say which. 403 is an unsupported country. 503 is overloaded.
+- So: text comes from `response.output_text.delta` and `response.refusal.delta`, since a refusal is the model's reply. A reply with a refusal ends like a content filter. `max_output_tokens` is "ran out of tokens". `content_filter` ends like a content filter. A failed response or an `error` event fails, with `rate_limit_exceeded` as a rate limit and `invalid_prompt` as rejected. Other event types are ignored.
+
+Findings while building, 2026-12-02:
+
+- Tidy first: the new format would have been the third copy of an effort's wire name and of reading `{"error": {"message"}}`. Each moved to one place in its own commit (`Effort.wireName`, `errorObjectMessage`). The doc line for the second came in a `[docs]` commit after the code review.
+- `ProviderType.OPENAI` is added after `CLAUDE`, so the form lists it last. It is stored by name, so nothing saved changes.
+- The reader takes an event's kind from the `type` in its JSON, or from the `event:` line if the JSON has none. An `event:` line naming a type it does not read is skipped before parsing, so a new event whose data is not JSON does no harm (the Claude review's finding).
+- The device redirect test ran for all three formats on the emulator and passed. In the full device run, `provider_canBeAddedWithAKey_givenNoKey_andDeleted` timed out once after Save; the class then passed alone, 11 of 11. Noted under issue 10.
+- Release build: on the emulator, the release APK with an OpenAI provider, a made-up key, and `gpt-5-mini` at Low said "The provider did not accept the key." That was the one live call. The model form offered every effort. The smoke test has a step for this, and `README.md` names OpenAI.
+- Code review (subagent): no key leak found; refusal text and every provider message go through the scrubber. Fixed test-first: an `error` event with its fields inside an `error` object, a shape the docs read do not show, lost its code and words; an end event with no `type` in its JSON was dropped. Not changed: `insufficient_quota` in a stream maps to "other", while a 429 status is a rate limit. The docs name it only as an HTTP error.
+- Not checked yet: a real reply. That is the human's run with a real key (below).
 
 ### Phase 9: Gemini type
 
@@ -285,10 +308,11 @@ Notes from the docs, 2026-12-02 (`aistudio.google.com/docs/interactions-overview
 - 2026-12-02: instead of the issue 12 brief, the human chose own types for OpenAI and Gemini. Phases 8 and 9 drafted. Questions 24 to 27 decided. Gemini's OpenAI-style docs, read today, name neither `max_tokens` nor `max_completion_tokens`.
 - 2026-12-02: the human pointed to Gemini's Interactions API. Docs read, Phase 9 rewritten on it, question 28 added.
 - 2026-12-02: Phases 8 and 9 accepted, with question 28. Spec written.
+- 2026-12-02: Phase 8 built. The human OK'd one made-up key sent to OpenAI from the emulator. Issue 12 fixed and archived; its last check is the real-key run.
 
 ## Handoff
 
-Phases 1 to 7 are built and approved. Phases 8 (OpenAI type on Responses, fixes issue 12) and 9 (Gemini type on Interactions) are accepted, with questions 24 to 28. Their rules are in `docs/spec/llm.md`, marked *(planned)*. Next: start Phase 8 in a fresh session, as `docs/feature-forge.md` step 1 says. Its first task is reading OpenAI's Responses docs; it needs nothing from the human until the real-key Test at the end.
+Phases 1 to 7 are built and approved. Phase 8 (OpenAI type on Responses) is built and awaits the human's review and real-key run. Phase 9 (Gemini type on Interactions) is accepted, with questions 24 to 28; its rules are in `docs/spec/llm.md`, marked *(planned)*. Next: after Phase 8 is approved, start Phase 9 in a fresh session, as `docs/feature-forge.md` step 1 says. Its first task is reading the Interactions docs again.
 
 Gotchas:
 
@@ -299,14 +323,15 @@ Gotchas:
 The human's real-key runs, to record under each phase's Findings:
 
 - Claude (Phase 7), at two efforts (for example Low and High): a reply streams, then "Done. Tokens in: N. Tokens out: N." This also confirms `anthropic-version: 2026-10-21`; if Claude rejects the version, Test says the request was rejected, with Claude's words.
-- OpenAI (Phase 8) and Gemini (Phase 9), as their phases say. For Gemini, also what a bad key shows ("did not accept the key" means 401, "rejected" with a message means another 4xx).
+- OpenAI (Phase 8): Test with `gpt-5-mini` and `gpt-4.1-mini` on the new type. Each should stream a reply, then the done line with token counts.
+- Gemini (Phase 9), as its phase says. For Gemini, also what a bad key shows ("did not accept the key" means 401, "rejected" with a message means another 4xx).
 
 What is there now:
 
 - `AnyApplication` builds the one `Llm`. `MainActivity` passes `llm.settings`, `llm.keys`, and `llm.client` to `MainNavigation`, which gives them to each ViewModel's constructor.
-- `HttpLlmClient` reads the model, provider, and key in one snapshot, builds the request from the provider type's `WireFormat` (`formatOf`), and streams on the IO dispatcher. `ChatCompletions` serves OpenAI-compatible and OpenRouter. `ClaudeMessages` serves Claude.
-- Tests in `:llm`: `LlmClientFormatTest` and `KeyLeakTest` run once per fixture in `FormatFixture.kt` (Chat Completions and Claude Messages). `ChatCompletionsTest` and `ClaudeMessagesTest` cover each format's own rules. `HttpLlmClientTest` (device) runs the redirect test for both formats.
-- Open issues from this plan: 8, 10, 11, 12 (`docs/issues-and-fixes.md`). Issue 12 is `PLANNED (Phase 8)`.
+- `HttpLlmClient` reads the model, provider, and key in one snapshot, builds the request from the provider type's `WireFormat` (`formatOf`), and streams on the IO dispatcher. `ChatCompletions` serves OpenAI-compatible and OpenRouter. `ClaudeMessages` serves Claude. `OpenAiResponses` serves OpenAI.
+- Tests in `:llm`: `LlmClientFormatTest` and `KeyLeakTest` run once per fixture in `FormatFixture.kt` (Chat Completions, Claude Messages, OpenAI Responses). `ChatCompletionsTest`, `ClaudeMessagesTest`, and `OpenAiResponsesTest` cover each format's own rules. `HttpLlmClientTest` (device) runs the redirect test for all three.
+- Open issues from this plan: 8, 10, 11 (`docs/issues-and-fixes.md`). Issue 12 is fixed and archived.
 - The agent never handles a real key. Tests use made-up ones.
 
 When the human accepts the whole plan, finish it as `docs/feature-forge.md` step 7 says.

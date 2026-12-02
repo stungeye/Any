@@ -29,4 +29,9 @@ class EffortChoicesTest {
     fun `OpenRouter offers every effort`() {
         assertEquals(Effort.entries, ProviderType.OPENROUTER.effortChoices)
     }
+
+    @Test
+    fun `OpenAI offers every effort`() {
+        assertEquals(Effort.entries, ProviderType.OPENAI.effortChoices)
+    }
 }

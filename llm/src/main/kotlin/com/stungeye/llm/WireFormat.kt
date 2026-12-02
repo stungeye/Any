@@ -55,4 +55,5 @@ internal fun formatOf(type: ProviderType): WireFormat =
         ProviderType.OPENAI_COMPATIBLE -> ChatCompletions(ChatCompletions.EffortField.TOP_LEVEL)
         ProviderType.OPENROUTER -> ChatCompletions(ChatCompletions.EffortField.REASONING_OBJECT)
         ProviderType.CLAUDE -> ClaudeMessages
+        ProviderType.OPENAI -> OpenAiResponses
     }

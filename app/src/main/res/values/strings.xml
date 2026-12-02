@@ -41,6 +41,7 @@
     <string name="provider_type_openai_compatible">OpenAI-compatible</string>
     <string name="provider_type_openrouter">OpenRouter</string>
     <string name="provider_type_claude">Claude</string>
+    <string name="provider_type_openai">OpenAI</string>
     <string name="provider_base_url">Base URL</string>
     <string name="provider_base_url_hint">With its version, such as /v1</string>
     <string name="provider_base_url_empty">Enter a base URL</string>

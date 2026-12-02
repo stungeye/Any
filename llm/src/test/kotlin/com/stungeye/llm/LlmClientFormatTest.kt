@@ -275,6 +275,7 @@ internal class LlmClientFormatTest(private val format: FormatFixture) {
     companion object {
         @JvmStatic
         @Parameterized.Parameters(name = "{0}")
-        fun formats(): List<FormatFixture> = listOf(ChatCompletionsFixture, ClaudeMessagesFixture)
+        fun formats(): List<FormatFixture> =
+            listOf(ChatCompletionsFixture, ClaudeMessagesFixture, OpenAiResponsesFixture)
     }
 }

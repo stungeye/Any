@@ -1,6 +1,7 @@
 package com.stungeye.llm
 
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
@@ -232,4 +233,113 @@ internal object ClaudeMessagesFixture : FormatFixture {
             529 -> "overloaded_error"
             else -> "api_error"
         }
+}
+
+internal object OpenAiResponsesFixture : FormatFixture {
+    override val providerType = ProviderType.OPENAI
+
+    override fun toString() = "OpenAI Responses"
+
+    override fun keyOf(request: RecordedRequest) =
+        request.headers["Authorization"]?.removePrefix("Bearer ")
+
+    override fun effortOf(body: JsonObject) =
+        (body["reasoning"] as? JsonObject)?.get("effort")?.jsonPrimitive?.contentOrNull
+
+    override fun textEvent(text: String) =
+        event(
+            "response.output_text.delta",
+            buildJsonObject {
+                put("item_id", "msg_1")
+                put("output_index", 0)
+                put("content_index", 0)
+                put("delta", text)
+            },
+        )
+
+    override fun reply(pieces: List<String>, inputTokens: Int, outputTokens: Int) =
+        created() + texts(pieces) + end("response.completed", inputTokens, outputTokens)
+
+    override fun cutOff(pieces: List<String>) =
+        created() + texts(pieces) + end("response.incomplete", 1, 1, reason = "max_output_tokens")
+
+    override fun rateLimitMidStream(pieces: List<String>, message: String) =
+        created() + texts(pieces) + failed("rate_limit_exceeded", message)
+
+    override fun errorBody(code: Int, message: String) = buildJsonObject {
+        putJsonObject("error") {
+            put("message", message)
+            put("type", if (code == 429) "rate_limit_error" else "invalid_request_error")
+            put("param", null as String?)
+            put("code", null as String?)
+        }
+    }
+        .toString()
+
+    override val brokenEvent = "event: response.output_text.delta\ndata: {not json\n\n"
+
+    fun created() =
+        event("response.created", buildJsonObject { put("response", response("in_progress")) })
+
+    /** An end event of [type], with this status reason and these token counts. */
+    fun end(type: String, inputTokens: Int, outputTokens: Int, reason: String? = null) =
+        event(
+            type,
+            buildJsonObject {
+                put(
+                    "response",
+                    response(
+                        status = type.removePrefix("response."),
+                        reason = reason,
+                        inputTokens = inputTokens,
+                        outputTokens = outputTokens,
+                    ),
+                )
+            },
+        )
+
+    fun failed(code: String?, message: String) =
+        event(
+            "response.failed",
+            buildJsonObject {
+                put(
+                    "response",
+                    buildJsonObject {
+                        put("id", "resp_1")
+                        put("status", "failed")
+                        putJsonObject("error") {
+                            put("code", code)
+                            put("message", message)
+                        }
+                    },
+                )
+            },
+        )
+
+    /** A server-sent event with an event line, and the type in its data too. */
+    fun event(type: String, fields: JsonObject) =
+        "event: $type\ndata: ${JsonObject(mapOf("type" to JsonPrimitive(type)) + fields)}\n\n"
+
+    private fun response(
+        status: String,
+        reason: String? = null,
+        inputTokens: Int? = null,
+        outputTokens: Int? = null,
+    ) = buildJsonObject {
+        put("id", "resp_1")
+        put("object", "response")
+        put("status", status)
+        put("store", false)
+        if (reason != null) putJsonObject("incomplete_details") { put("reason", reason) }
+        if (inputTokens != null && outputTokens != null) {
+            putJsonObject("usage") {
+                put("input_tokens", inputTokens)
+                put("output_tokens", outputTokens)
+                putJsonObject("output_tokens_details") { put("reasoning_tokens", 0) }
+                put("total_tokens", inputTokens + outputTokens)
+            }
+        }
+    }
+
+    private fun texts(pieces: List<String>) = pieces.joinToString("") { textEvent(it) }
 }

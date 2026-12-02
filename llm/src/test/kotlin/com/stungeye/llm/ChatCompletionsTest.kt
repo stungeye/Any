@@ -79,6 +79,7 @@ class ChatCompletionsTest {
                 ChatCompletions(EffortField.TOP_LEVEL),
                 ChatCompletions(EffortField.REASONING_OBJECT),
                 ClaudeMessages,
+                OpenAiResponses,
             ),
             ProviderType.entries.map(::formatOf),
         )

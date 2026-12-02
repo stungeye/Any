@@ -97,6 +97,7 @@ class ProviderScreenTest {
         composeTestRule.onNodeWithText("Claude").assertIsSelected()
         composeTestRule.onNodeWithText("OpenRouter").assertIsNotSelected()
         composeTestRule.onNodeWithText("OpenAI-compatible").assertIsNotSelected()
+        composeTestRule.onNodeWithText("OpenAI").assertIsNotSelected()
     }
 
     @Test
