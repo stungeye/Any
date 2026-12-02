@@ -247,17 +247,5 @@ class ClaudeMessagesTest {
         return Json.parseToJsonElement(format.requestBody(model, request)).jsonObject
     }
 
-    /** Every event in [stream], read as the client reads it, up to the one that ends it. */
-    private fun read(stream: String): List<LlmEvent> {
-        val events = ServerSentEventReader(okio.Buffer().writeUtf8(stream))
-        val reader = format.replyReader()
-        val read = mutableListOf<LlmEvent>()
-        while (true) {
-            val event = events.next() ?: return read + reader.streamEnded()
-            for (item in reader.read(event)) {
-                read += item
-                if (item !is Text) return read
-            }
-        }
-    }
+    private fun read(stream: String) = readUntilEnd(format, stream)
 }
