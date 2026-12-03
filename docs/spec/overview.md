@@ -38,8 +38,9 @@ Each step is one plan, built in this order.
 | Feature   | Spec           | Covers                                                   |
 | --------- | -------------- | -------------------------------------------------------- |
 | LLM       | `llm.md`       | Providers, saved models, keys, the client API            |
+| Settings  | `settings.md`  | Any's screens for providers, models, and Test            |
 | Runtime   | `runtime.md`   | Storing and running apps, the bridge, the network proxy  |
 | Generator | `generator.md` | Prompt to app, edit tools, the check-and-fix loop        |
 | Sync      | `sync.md`      | Installing apps from the shared repo, the manifest format |
 
-Only `llm.md` exists so far. The first plan that touches a feature writes its spec.
+Only `llm.md` and `settings.md` exist so far. The first plan that touches a feature writes its spec.

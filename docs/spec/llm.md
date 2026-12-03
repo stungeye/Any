@@ -8,6 +8,8 @@
 
 ## Behaviour
 
+Any's screens for these settings are in `settings.md`.
+
 Providers and models:
 
 - A provider has a name, a type (OpenAI-compatible, OpenRouter, Claude, OpenAI, or Gemini), a base URL, and a key. There can be any number, and more than one of a type. OpenAI-compatible is for other providers.
@@ -37,25 +39,10 @@ Keys:
 
 - Each key is encrypted with an AES key of its own, held in Android Keystore, and is tied to its provider's host. The AES key is made when the key is saved, and deleted with it if Keystore allows. Apps that use the library do not share AES keys.
 - A failure with one provider's key cannot lose another's. If replacing a key fails partway, that provider's old key may be lost.
-- A saved key is never shown again. The screen says "Key saved". No fingerprint prompt.
-- A key being typed is not kept in the screen's saved state, so it is lost if Android kills the app. Nothing else typed on the form is kept either. Rotation keeps it all.
 - Changing a provider's host deletes its key. Changing only the path, the port, or upper and lower case does not.
 - A key never appears in errors, logs, or `toString()`. Text from a provider is scrubbed of it, and a bad-key error shows none of the provider's text.
 - A key that cannot be decrypted counts as no key. The app asks for it again ("Key needed") and does not crash.
 - A key cannot be blank, and its provider must be saved first.
-
-Screens:
-
-- A gear in the main top bar opens Settings, which lists providers. Each has an add/edit screen.
-- Settings also lists saved models, below providers, once there is a provider. Each row shows the model's name, its provider, and its effort, and has an add/edit screen. A radio button on each row makes that model the default at once.
-- On the model form, Save saves the model and closes the form. The ends of the name and model ID are trimmed. Deleting a model asks first. Back leaves without asking.
-- With no providers, Settings says "Add a provider to start". A provider with no key says "Key needed".
-- On the provider form, one Save saves the provider, then any typed key, and closes the form. An empty key field keeps the saved key. Spaces and line breaks at the ends of the name, URL, and key are trimmed.
-- Picking a type fills in its base URL, unless the user typed one: Claude `https://api.anthropic.com/v1`, OpenRouter `https://openrouter.ai/api/v1`, OpenAI `https://api.openai.com/v1`, Gemini `https://generativelanguage.googleapis.com/v1`.
-- The key shows as dots, on screen and to accessibility services, with no way to show it. Deleting a key asks first. Back leaves the form without asking, and unsaved changes are lost.
-- Test, on a saved model's screen, sends a fixed short prompt and streams the reply, with a Stop button. It is off while there are unsaved changes, and says so. To test a new model, save it and open it again.
-- When the reply ends, Test says how: done, with the token counts if the provider sent them, stopped, the provider's filter, or the error in plain words. A failed Test also shows the provider's message, if it sent one.
-- Test survives rotation and stops when the user leaves the screen.
 
 Backup:
 
@@ -83,8 +70,6 @@ interface LlmClient { fun stream(request: LlmRequest): Flow<LlmEvent> }
 - 2026-11-30: keys are encrypted to protect copied or leaked files. Encryption does not protect them on a rooted phone or from hostile code inside the app's process.
 - 2026-12-01: each provider has its own AES key, made fresh on every save. With one for all, a Keystore failure could lose every key, or block saving.
 - 2026-12-01: a provider's type and a saved model's provider are fixed once saved, because effort levels differ by type and a model could be left with one its type lacks. To change one, delete it and add it again.
-- 2026-12-01: nothing typed on the provider form survives Android killing the app, so a URL with a secret pasted into it never reaches saved state.
 - 2026-12-02: OpenAI and Gemini get their own types, on OpenAI's Responses API and Gemini's Interactions API, both with `store: false`. One OpenAI-style type for them already differed by effort field, token field, and stored state. Providers saved as OpenAI-compatible are not moved; delete and add them again.
 - 2026-12-02: "Tokens out" counts thinking for every type. Gemini sends thinking apart, so it is added.
 - 2026-12-02: a key is tied to the host as OkHttp, which makes the calls, reads it. Hosts with an underscore are allowed. A saved provider whose base URL is an IPv6 address loses its key once, and asks for it again.
-- 2026-12-02: Compose's password field gives accessibility services the typed key, where a classic Android password field gives dots. The key field overrides what they get with one dot per character.

@@ -108,7 +108,7 @@ These are the target shape for all new code, and the one place they are written 
 
 ## Networking
 
-- `:llm` calls providers with OkHttp. `llmHttpClient` in `HttpLlmClient.kt` holds the HTTP rules from the spec's Calls section. `retryOnConnectionFailure(false)` also stops OkHttp sending a call again after a 408. OkHttp still sends one again after a 503 that asks to wait 0 seconds, so a network interceptor removes `Retry-After`.
+- `:llm` calls providers with OkHttp. `llmHttpClient` in `HttpLlmClient.kt` holds the HTTP rules from the Calls section of `docs/spec/llm.md`. `retryOnConnectionFailure(false)` also stops OkHttp sending a call again after a 408. OkHttp still sends one again after a 503 that asks to wait 0 seconds, so a network interceptor removes `Retry-After`.
 - A format names the header the key goes in, but never holds the key. A key is trimmed when read. One with any character that is not visible ASCII is a bad key, and is never put in a header, because OkHttp's error for a bad header value would quote it.
 - `:llm` declares `INTERNET`. OkHttp's Android build declares it too, and adds an `androidx.startup` initializer to the merged manifest.
 - JVM tests call a fake provider over HTTPS with `mockwebserver3` and `okhttp-tls` (`ClientHarness`). `LlmClientFormatTest` and `KeyLeakTest` run once for each format in `FormatFixture.kt`.
