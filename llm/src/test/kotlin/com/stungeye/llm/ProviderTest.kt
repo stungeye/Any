@@ -75,23 +75,33 @@ class ProviderTest {
     }
 
     @Test
-    fun `problems with no host says not HTTPS`() {
-        assertUrlProblem(ProviderProblem.BASE_URL_NOT_HTTPS, "https:///v1")
+    fun `problems with no slashes after the scheme says not HTTPS`() {
+        assertUrlProblem(ProviderProblem.BASE_URL_NOT_HTTPS, "https:example.com/v1")
     }
 
     @Test
-    fun `problems with a space says not HTTPS`() {
-        assertUrlProblem(ProviderProblem.BASE_URL_NOT_HTTPS, "https://example.com/v 1")
+    fun `problems with no host says unusable`() {
+        assertUrlProblem(ProviderProblem.BASE_URL_UNUSABLE, "https:///v1")
     }
 
     @Test
-    fun `problems with a port out of range says not HTTPS`() {
-        assertUrlProblem(ProviderProblem.BASE_URL_NOT_HTTPS, "https://example.com:65536/v1")
+    fun `problems with a space says unusable`() {
+        assertUrlProblem(ProviderProblem.BASE_URL_UNUSABLE, "https://example.com/v 1")
     }
 
     @Test
-    fun `problems with port 0 says not HTTPS`() {
-        assertUrlProblem(ProviderProblem.BASE_URL_NOT_HTTPS, "https://example.com:0/v1")
+    fun `problems with a port out of range says unusable`() {
+        assertUrlProblem(ProviderProblem.BASE_URL_UNUSABLE, "https://example.com:65536/v1")
+    }
+
+    @Test
+    fun `problems with port 0 says unusable`() {
+        assertUrlProblem(ProviderProblem.BASE_URL_UNUSABLE, "https://example.com:0/v1")
+    }
+
+    @Test
+    fun `problems with a user name and port 0 says it has extras`() {
+        assertUrlProblem(ProviderProblem.BASE_URL_HAS_EXTRAS, "https://user@example.com:0/v1")
     }
 
     @Test

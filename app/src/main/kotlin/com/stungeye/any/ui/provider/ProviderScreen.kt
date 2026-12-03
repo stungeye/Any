@@ -299,6 +299,7 @@ private val ProviderProblem.baseUrlError: Int?
             ProviderProblem.NAME_EMPTY -> null
             ProviderProblem.BASE_URL_EMPTY -> R.string.provider_base_url_empty
             ProviderProblem.BASE_URL_NOT_HTTPS -> R.string.provider_base_url_not_https
+            ProviderProblem.BASE_URL_UNUSABLE -> R.string.provider_base_url_unusable
             ProviderProblem.BASE_URL_HAS_EXTRAS -> R.string.provider_base_url_has_extras
         }
 

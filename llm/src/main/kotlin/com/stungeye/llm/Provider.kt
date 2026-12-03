@@ -63,6 +63,9 @@ public enum class ProviderProblem {
     BASE_URL_EMPTY,
     BASE_URL_NOT_HTTPS,
 
+    /** Starts with https://, but a call could not use it: no host, a bad port, or a space. */
+    BASE_URL_UNUSABLE,
+
     /**
      * A user name, query, or fragment. They can hold secrets, and the settings file is plain text.
      */
@@ -71,16 +74,16 @@ public enum class ProviderProblem {
 
 private fun baseUrlProblem(baseUrl: String): ProviderProblem? {
     if (baseUrl.isBlank()) return ProviderProblem.BASE_URL_EMPTY
-    val uri = runCatching { URI(baseUrl) }.getOrNull()
-    val authority = uri?.rawAuthority
-    if (uri == null || authority == null || !uri.scheme.equals("https", ignoreCase = true)) {
+    if (!baseUrl.startsWith("https://", ignoreCase = true)) {
         return ProviderProblem.BASE_URL_NOT_HTTPS
     }
+    val uri = runCatching { URI(baseUrl) }.getOrNull()
+    val authority = uri?.rawAuthority ?: return ProviderProblem.BASE_URL_UNUSABLE
     if ('@' in authority || uri.rawQuery != null || uri.rawFragment != null) {
         return ProviderProblem.BASE_URL_HAS_EXTRAS
     }
     // URI checks the text. OkHttp, which makes the calls, decides the host and the port: it rejects
     // port 0, and reads a host with an underscore that URI does not.
-    if (baseUrl.toHttpUrlOrNull() == null) return ProviderProblem.BASE_URL_NOT_HTTPS
+    if (baseUrl.toHttpUrlOrNull() == null) return ProviderProblem.BASE_URL_UNUSABLE
     return null
 }

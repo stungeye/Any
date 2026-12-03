@@ -47,6 +47,7 @@
     <string name="provider_base_url_hint">With its version, such as /v1</string>
     <string name="provider_base_url_empty">Enter a base URL</string>
     <string name="provider_base_url_not_https">Enter a full address that starts with https://</string>
+    <string name="provider_base_url_unusable">Check the address for a mistake, such as a bad port or a space</string>
     <string name="provider_base_url_has_extras">Leave out any user name, ? or #</string>
     <string name="provider_key">Key</string>
     <string name="provider_new_key">New key</string>

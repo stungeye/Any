@@ -214,6 +214,14 @@ class ProviderScreenTest {
     }
 
     @Test
+    fun providerScreen_urlUnusable_saysWhy() {
+        show(newForm.copy(problems = setOf(ProviderProblem.BASE_URL_UNUSABLE)))
+
+        field("Base URL")
+            .assert(hasText("Check the address for a mistake, such as a bad port or a space"))
+    }
+
+    @Test
     fun providerScreen_urlWithExtras_saysWhy() {
         show(newForm.copy(problems = setOf(ProviderProblem.BASE_URL_HAS_EXTRAS)))
 

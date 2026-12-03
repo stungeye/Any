@@ -61,6 +61,20 @@ class ProviderRouteTest {
         assertEquals(0, closed)
     }
 
+    @Test
+    fun saving_aUrlWithPort0_pointsAtTheMistake_notAtHttps() {
+        composeTestRule.setContent { NewProviderRoute() }
+        field("Name").performTextInput("Gemini")
+        field("Base URL").performTextInput("https://example.com:0/v1")
+
+        composeTestRule.onNodeWithText("Save").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+
+        field("Base URL")
+            .assert(hasText("Check the address for a mistake, such as a bad port or a space"))
+        assertEquals(0, closed)
+    }
+
     // The ViewModel's state reaches the screen a frame later than the keyboard's edits.
     @Test
     fun typingQuickly_keepsEveryCharacter() {
