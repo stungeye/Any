@@ -1,6 +1,6 @@
 # Plan: App runtime
 
-Status: Phase 1 awaiting review.
+Status: ACCEPTED 2026-12-02. Phase 2 is next.
 
 ## Goal
 
@@ -96,9 +96,8 @@ Core rules: none.
 
 Findings:
 
-- `MainViewModel` copies the samples before its first list, so they never arrive after an empty list shows. `filesDir/samples-copied` marks the copy as done. A failed copy is retried on the next launch.
-- `MainActivityTest` and `SettingsNavigationTest` looked for "No apps yet" to find the main screen. They now look for the "Any" title. `AppListTest` puts back the sample it deletes, so other tests in the run still see all three.
-- The grid game sample is Grid Flip: tap a tile to flip it and its neighbours, and make every tile dark. Phase 2 rewrites all three samples against the shell.
+- Device tests share one install per run. `AppListTest` puts back the sample it deletes, so other tests still see all three. New device tests that delete apps should do the same.
+- The grid game sample is Grid Flip. Phase 2 rewrites all three samples against the shell.
 - Not checked: the release build. `kotlinx.serialization` is new in `:app`, so the next release smoke test checks the list there.
 
 ### Phase 2: Run an app in its own origin
@@ -165,7 +164,8 @@ Core rules: none.
 - 2026-12-02: WebRTC gap accepted for now. Phases written.
 - 2026-12-02: plan accepted. `docs/spec/runtime.md` written, with its rules marked *(planned)*.
 - 2026-12-02: Phase 1 built: app store, samples, and the list with delete. Delete confirm wording from the human.
+- 2026-12-02: Phase 1 approved by the human.
 
 ## Handoff
 
-Phase 1 is awaiting the human's review. Once they OK it, Phase 2 is next: start it in a fresh session with `docs/feature-forge.md`, after reading `docs/spec/runtime.md` and this plan's Constraints and Phase 2. Phase 2 starts from: `AppStore` (`apps/`) with `read(id)` for the page; `MainScreen` rows that do nothing on tap yet; and `MainViewModel.confirmDelete`, which calls `AppStore.delete` and is where the data wipe goes in. Phase 2 needs androidx.webkit 1.18.0 and the spike code on `spike/app-origins`. Delete that branch when the plan is finished.
+Phase 2 is next. Start it in a fresh session with `docs/feature-forge.md`, after reading `docs/spec/runtime.md` and this plan's Constraints and Phase 2. Phase 2 starts from: `AppStore` (`apps/`) with `read(id)` for the page; `MainScreen` rows that do nothing on tap yet; and `MainViewModel.confirmDelete`, which calls `AppStore.delete` and is where the data wipe goes in. Phase 2 needs androidx.webkit 1.18.0 and the spike code on `spike/app-origins`. Delete that branch when the plan is finished.
