@@ -47,15 +47,22 @@ Done on the phone: the main screen lists apps by name. Tapping one opens it full
 
 ## Spike: one origin per app
 
-Question: can each app get its own origin in the WebView, with nothing leaking to the real network? Time limit: 30 minutes of work, on the emulator, on branch `spike/app-origins`. If one origin per app does not work cleanly, stop and rethink before writing phases.
+Question: can each app get its own origin in the WebView, with nothing leaking to the real network? Run 2026-12-02 on the emulator (WebView on API 36.1), branch `spike/app-origins`. A server on the host logged every TCP connection and UDP packet that reached it.
 
-To find out:
+Answers:
 
-1. Does WebView keep `localStorage` and IndexedDB apart for two hosts that are both served by `shouldInterceptRequest`?
-2. Which host name to use? It must never resolve to someone else's site if the interceptor misses. Candidates: a subdomain of a domain we own (`<id>.apps.any.stungeye.com`), or a reserved name (`.test`, `.invalid`). Is the page a secure context, so `crypto.subtle` and similar APIs work?
-3. If the interceptor answers every request, does anything still reach the network (service workers, prefetch, DNS)?
-4. Does a CSP response header from the interceptor block `fetch` to an outside host?
-5. Does `WebStorage.deleteOrigin` remove all of one app's stored data, and only that?
+1. **Own origin: yes.** Two hosts served by `shouldInterceptRequest` keep `localStorage` and IndexedDB apart. Both `<id>.any.test` and `<id>.apps.any.stungeye.com` behave the same. Pages are a secure context, and `crypto.subtle` works.
+2. **The interceptor alone is not enough.** It sees `fetch`, XHR, beacons, EventSource, iframes, form posts, and worker fetches, and can block them. It never sees WebSocket connections, `<link rel=preconnect>`, or a service worker's script fetch. Those reached the network.
+3. **The CSP header works** for everything it covers: `fetch`, XHR, images, beacons, WebSocket, EventSource, frames, forms, workers, service workers, prefetch. It does not cover `preconnect`, which still opened a connection.
+4. **A dead proxy closes the rest.** `ProxyController` (androidx.webkit) sends all WebView network traffic to a proxy. With it on, WebSocket, `preconnect`, and the service worker fetch went to the proxy, not the network. WebView's own background calls (`content-autofill.googleapis.com`) did too. In Any, the proxy is an address where nothing listens, so all of it fails. Any's own OkHttp calls are not affected.
+5. **WebRTC leaks, and nothing above stops it.** An `RTCPeerConnection` sent STUN packets over UDP with the CSP and the proxy both on. CSP's `webrtc 'block'` is not supported ("Unrecognized directive"). An app could send data out this way (in a STUN host name or TURN user name).
+6. **`WebStorage.deleteOrigin` is not enough.** It removed IndexedDB but not `localStorage`, even after a restart. Leftover data cannot reach another app, since app IDs are random and never reused, but the rule says deleting an app deletes its data.
+7. **WebView profiles also isolate.** With one profile per app, two apps on the same host could not see each other's data. Deleting a profile failed with "Cannot delete in-use profile", even after `destroy()`, in the same process.
+8. Not tested: cookies. A cookie set for the parent domain would be shared by every app, so cookies must be turned off (`CookieManager.setAcceptCookie(false)`). The core rule asks for that anyway.
+
+Proposed design: three layers. The CSP header on every app page. An interceptor that answers every request and never returns `null`. A dead proxy for all WebView traffic. Mixed content stays blocked, and cookies are off.
+
+Still open, for a second short spike (about 15 minutes): see question 9 (WebRTC) and question 10 (deletion).
 
 ## Open questions
 
@@ -67,13 +74,17 @@ To find out:
 6. Decided 2026-12-02: generated apps do not suggest models, so the model core rule changes (see Spec changes).
 7. Decided 2026-12-02: three sample apps (tally, to-do, grid game), copied in on first launch. Any assigns app IDs. Re-importing a URL updates that app. Import checks and messages as in Constraints. Text follows the phone's font size.
 8. Open: how to tell apart two apps with the same name? Suggested: each list row shows the name, with the description as a second line. Two apps with the same name and description are rare; rename (generator plan) fixes it.
+9. Open: how to block WebRTC? Suggested: inject a script at document start in every frame (`WebViewCompat.addDocumentStartJavaScript`) that removes `RTCPeerConnection` and the related APIs before any app code runs. Spike it: check the app cannot get them back through a new `about:blank` or `srcdoc` iframe. If it can, decide whether to accept the gap and log it in `docs/no-fix-issues.md`.
+10. Open: how to delete all of an app's data? Suggested: before `deleteOrigin`, load a small page of Any's own at the app's origin that clears `localStorage`, IndexedDB, and Cache Storage. Spike it, with a restart. The other choice is one profile per app, deleted on the next launch, which isolates even more but adds a delay and more code.
+11. Open: which host name? Suggested: `<id>.apps.any.stungeye.com`. Both worked the same, and with the dead proxy neither is ever looked up. A domain we own can never belong to someone else.
 
 ## Progress log
 
 - 2026-12-02: planning started. Round 1 answered: format, origins, no network, and the screens.
 - 2026-12-02: round 2 answered: public GitHub import, lifecycle, dialogs and errors, base CSS, links.
 - 2026-12-02: round 3 answered: sample apps, IDs and re-import, import checks, font size, spike time limit.
+- 2026-12-02: origin spike run. Own origins work. Network needs CSP, interceptor, and a dead proxy. WebRTC and data deletion need a second short spike.
 
 ## Handoff
 
-Planning, spike. Rounds 1 to 3 settled everything in Constraints. Question 8 (same-named apps) is open. Next: run the origin spike on `spike/app-origins`, write its answers here, then write the phases and ask for "mind meld confirmed".
+Planning, after the first spike. Rounds 1 to 3 settled everything in Constraints. The spike (branch `spike/app-origins`, results above) showed own origins work and that blocking the network needs three layers. Open: questions 8 to 11. Next: the human answers them, then a second short spike on the same branch for WebRTC and deletion. Then write the phases and ask for "mind meld confirmed".
