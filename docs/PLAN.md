@@ -6,92 +6,156 @@ Status: DRAFT 2026-12-02.
 
 Build roadmap step 2: store apps on the phone and run each one in a WebView, in its own origin, with no network. It gives the bridge, the generator, and sync a place to put apps and a way to run them.
 
-Done on the phone: the main screen lists apps by name. Tapping one opens it full-screen under a thin top bar with its name and a back arrow. Back returns to the list. An app can be deleted after a confirm. Each app keeps its own saved data, and cannot see another app's.
+Done on the phone: the main screen lists apps by name. Tapping one opens it full-screen under a thin top bar with its name and a back arrow. Back returns to the list. An app can be deleted after a confirm. Each app keeps its own saved data, and cannot see another app's. An app can be imported from a folder in a public GitHub repo.
 
 ## Constraints
+
+Format and storage:
 
 - An app is two files in `filesDir/apps/<id>/`:
   - `app.html`: a body fragment: a `<style>` block, the markup, and a `<script>` block.
   - `app.json`: name, short description, and format version, as written by the app's author. Any's copy adds its own fields: a random ID, created and updated dates, shell version, and the source URL for an imported app.
-- Any owns the rest of the page: the shell (`<head>`, charset, viewport, CSP, title), the base CSS, and later the bridge script. It builds the full page when the app loads.
-- The base CSS styles semantic HTML with no classes. It also lays out the app frame: `body > header`, `main`, and `footer` make a full-height column, and only `main` scrolls. The LLM writes only the layout inside `main`.
-- Each app runs in its own `https://` origin, served by Any's request interceptor. Deleting an app deletes its stored data.
-- Apps reach nothing outside their own origin. The CSP header and the interceptor both block it. The bridge plan opens controlled access later.
-- App folders are backed up like the settings file.
-- Any ships with a few sample apps. They may be removed later.
-- Apps can also be imported from a folder in a public GitHub repo, by pasting its URL. Only simple branch names (no `/`) are supported. Files come from `raw.githubusercontent.com`, which avoids the API rate limit.
+- Any assigns each app a random ID, never reused.
+- App folders and the apps' saved data are backed up like the settings file.
+
+Running:
+
+- Any owns the rest of the page: the shell (`<head>`, charset, viewport, title), the base CSS, the error hook, and later the bridge script. It builds the full page when the app loads.
+- The base CSS is Pico's classless build, bundled in the APK. A thin layer sets its colours from Any's theme (dynamic colour), and light or dark follows the phone. It lays out the app frame: `body > header`, `main`, and `footer` make a full-height column, and only `main` scrolls. The LLM writes only the layout inside `main`.
+- Each app runs at `https://<id>.apps.any.stungeye.com`, served by Any's request interceptor.
+- Rotation keeps a running app as it is. If Android kills Any in the background, the app reloads from the start.
+- Text in apps follows the phone's font size. The base CSS uses `rem`.
+- `alert`, `confirm`, and `prompt` show as Material dialogs. An uncaught error or rejected promise shows a bar that can be dismissed and expanded to show the message. The shell captures these for the generator's fix loop later.
+
+Isolation and network:
+
+- Apps reach nothing outside their own origin, in three layers: a CSP header on every app page, an interceptor that answers every request itself, and a WebView proxy that points where nothing listens. Mixed content is blocked and cookies are off.
+- Every navigation away from the app's page is blocked, links included.
+- A script that runs before any app code removes the WebRTC APIs. This is not airtight (see the spike), and the gap is logged as a no-fix issue.
+- Deleting an app first wipes its saved data with a page of Any's own at its origin, then calls `deleteOrigin`, then deletes its folder.
+
+Screens and import:
+
+- The list is sorted by name. Each row shows the name, with the description as a second line. "No apps yet" shows when it is empty.
+- Three sample apps are copied in on first launch: a tally counter, a to-do list, and a small grid game. They can be deleted and do not come back.
+- Apps can be imported from a folder in a public GitHub repo, by pasting its URL. Only simple branch names (no `/`) are supported. Files come from `raw.githubusercontent.com`.
 - Importing the same URL again updates that app: new files, same ID, saved data kept. A different URL makes a new app.
 - An import is rejected with a plain message if: the folder is not found, the repo is not public, the phone is offline, `app.html` is over 1 MB, `app.json` does not parse or has no name, or `app.html` is a full document (`<!doctype>` or `<html>`).
-- Three sample apps are copied in on first launch: a tally counter, a to-do list, and a small grid game. They can be deleted and do not come back.
-- The list is sorted by name. "No apps yet" shows when it is empty.
-- Text in apps follows the phone's font size. The base CSS uses `rem`. The top bar's back arrow has a TalkBack label.
-- Rotation keeps a running app as it is. If Android kills Any in the background, the app reloads from the start.
-- `alert`, `confirm`, and `prompt` show as Material dialogs. An uncaught error or rejected promise shows a bar that can be dismissed and expanded to show the message. The shell captures these for the generator's fix loop later.
-- The base CSS is Pico's classless build, bundled in the APK. A thin layer sets its colours from Any's theme (dynamic colour). Light or dark follows the phone.
-- Every navigation away from the app's page is blocked, links included. Opening a link in the browser waits for the bridge.
-- Not in this plan: the bridge, LLM calls, assigning a model to an app, generating or editing apps, rename, sync, private repos and tokens, opening links in the browser.
+
+Not in this plan: the bridge, LLM calls, assigning a model to an app, generating or editing apps, rename, sync, private repos and tokens, opening links in the browser.
 
 ## Spec changes
 
 - `docs/spec/runtime.md` is new: storing, listing, opening, importing, and deleting apps; the file format; the shell and base CSS; origins; no network; dialogs and errors.
 - `docs/spec/overview.md`:
-  - Core rule "Each app uses one saved model. An app may suggest one, but the user's choice wins." becomes "Each app that needs an LLM uses one saved model, which the user assigns." Generated apps do not suggest models (decided 2026-12-02).
+  - The model core rule becomes "Each app that needs an LLM uses one saved model, which the user assigns." Generated apps do not suggest models.
   - "Each app runs in its own origin" loses *(planned)* when built.
-  - The network rule gains a line: until the bridge, apps have no network at all.
-- `docs/technical-details.md`: the runtime's pieces, the WebView setup, and the app folders under Persistence and backup.
+  - The network rule gains: until the bridge, apps have no network at all, except the WebRTC gap in `docs/no-fix-issues.md`.
+- `docs/technical-details.md`: the runtime's pieces, the WebView setup, and the app folders and WebView data under Persistence and backup.
+- `docs/no-fix-issues.md`: issue 17, the WebRTC gap.
+- `docs/build-and-release.md`: the smoke test gains opening and deleting a sample app.
 
 ## Core rules touched
 
-- *Each app runs in its own origin, so apps cannot read each other's data.* Built here. Device test: app A writes `localStorage` and IndexedDB, app B cannot read them, and A's data is gone after A is deleted.
-- *Apps reach the network only through Any.* Built here in its strictest form: no network at all. Device test: an app's `fetch`, `XMLHttpRequest`, image, and form post to an outside host all fail, and nothing reaches the network.
+- *Each app runs in its own origin, so apps cannot read each other's data.* Built in Phase 2. Device test: app A writes `localStorage`, IndexedDB, and Cache Storage, app B reads none of it, and A's data is gone after A is deleted.
+- *Apps reach the network only through Any.* Built in Phase 3, as no network at all. Device test: a test app tries `fetch`, XHR, an image, a beacon, a WebSocket, EventSource, an iframe, a form post, a worker, a service worker, `preconnect`, and a link, all aimed at a server in the test. The server receives nothing. WebRTC is the logged exception: the test checks only that `RTCPeerConnection` is gone from the page.
 
-## Spike: one origin per app
+## Spike findings
 
-Question: can each app get its own origin in the WebView, with nothing leaking to the real network? Run 2026-12-02 on the emulator (WebView on API 36.1), branch `spike/app-origins`. A server on the host logged every TCP connection and UDP packet that reached it.
+Run 2026-12-02 on the emulator (WebView on API 36.1). Code on branch `spike/app-origins`. A server on the host logged every TCP connection and UDP packet that reached it.
 
-Answers:
+- **Own origins work.** Hosts served by `shouldInterceptRequest` keep `localStorage` and IndexedDB apart. `<id>.any.test` and `<id>.apps.any.stungeye.com` behave the same. Pages are a secure context, so `crypto.subtle` works.
+- **The interceptor alone leaks.** It never sees WebSocket, `<link rel=preconnect>`, or a service worker's script fetch.
+- **The CSP header** blocks everything it covers, but not `preconnect`. CSP's `webrtc` directive is not supported.
+- **A dead proxy** (`ProxyController`, androidx.webkit) catches WebSocket, `preconnect`, the service worker fetch, and WebView's own autofill calls. Use `removeImplicitRules()` so loopback goes to the proxy too. It does not affect Any's OkHttp calls.
+- **WebRTC leaks** past all three layers (UDP). A document-start script removes the APIs from the page and `srcdoc` iframes, but not from a new `about:blank` iframe or one filled by `document.write`. `window[0]` and `javascript:` URLs cannot be patched from JS. androidx.webkit 1.18 has no WebRTC setting.
+- **Deleting data:** `deleteOrigin` alone leaves `localStorage`. Wiping first (clear `localStorage`, `sessionStorage`, IndexedDB, Cache Storage from a page at the origin), then `deleteOrigin`, left nothing readable after a restart, and another app's data was untouched. Old bytes stay in LevelDB's log until it compacts. Deleting a WebView profile did not work as tried.
+- Not tested: cookies. A cookie set for the parent domain would be shared by every app, so cookies are off.
 
-1. **Own origin: yes.** Two hosts served by `shouldInterceptRequest` keep `localStorage` and IndexedDB apart. Both `<id>.any.test` and `<id>.apps.any.stungeye.com` behave the same. Pages are a secure context, and `crypto.subtle` works.
-2. **The interceptor alone is not enough.** It sees `fetch`, XHR, beacons, EventSource, iframes, form posts, and worker fetches, and can block them. It never sees WebSocket connections, `<link rel=preconnect>`, or a service worker's script fetch. Those reached the network.
-3. **The CSP header works** for everything it covers: `fetch`, XHR, images, beacons, WebSocket, EventSource, frames, forms, workers, service workers, prefetch. It does not cover `preconnect`, which still opened a connection.
-4. **A dead proxy closes the rest.** `ProxyController` (androidx.webkit) sends all WebView network traffic to a proxy. With it on, WebSocket, `preconnect`, and the service worker fetch went to the proxy, not the network. WebView's own background calls (`content-autofill.googleapis.com`) did too. In Any, the proxy is an address where nothing listens, so all of it fails. Any's own OkHttp calls are not affected.
-5. **WebRTC leaks, and nothing above stops it.** An `RTCPeerConnection` sent STUN packets over UDP with the CSP and the proxy both on. CSP's `webrtc 'block'` is not supported ("Unrecognized directive"). An app could send data out this way (in a STUN host name or TURN user name).
-6. **`WebStorage.deleteOrigin` is not enough.** It removed IndexedDB but not `localStorage`, even after a restart. Leftover data cannot reach another app, since app IDs are random and never reused, but the rule says deleting an app deletes its data.
-7. **WebView profiles also isolate.** With one profile per app, two apps on the same host could not see each other's data. Deleting a profile failed with "Cannot delete in-use profile", even after `destroy()`, in the same process.
-8. Not tested: cookies. A cookie set for the parent domain would be shared by every app, so cookies must be turned off (`CookieManager.setAcceptCookie(false)`). The core rule asks for that anyway.
+## Starting point
 
-Proposed design: three layers. The CSP header on every app page. An interceptor that answers every request and never returns `null`. A dead proxy for all WebView traffic. Mixed content stays blocked, and cookies are off.
+- `MainScreen` (`ui/main/`) is stateless and shows only "No apps yet" and the gear. It has no ViewModel. `MainNavigation` has entries for Main, Settings, EditProvider, and EditModel.
+- `AnyApplication` builds the one `Llm`. Nothing else is built there yet.
+- No WebView, androidx.webkit, or assets yet. `:app` has `INTERNET` through `:llm`.
+- Backup rules are empty, so `filesDir` and `app_webview` are both backed up.
+- Tests: `MainScreenTest` (Robolectric), `MainNavigationTest`, `NavigationTest`, `MainActivityTest` (device), and a shared `MainDispatcherRule` and `FakeLlm` in `testing/`.
+- androidx.webkit 1.18.0 is the latest stable on Google Maven (2026-12-02).
 
-Second spike, same day and branch:
+## Phases
 
-9. **Removing WebRTC with a script is not airtight.** A document-start script (`WebViewCompat.addDocumentStartJavaScript`) removed the WebRTC APIs from the page and from `srcdoc` iframes. It does not run in a new `about:blank` iframe, or one filled by `document.write`. The app took `RTCPeerConnection` from such an iframe and sent STUN packets. Patching more ways in from JS is a losing game: `window[0]` and `javascript:` URLs cannot be patched. androidx.webkit 1.18 has no WebRTC setting.
-10. **Wiping first, then `deleteOrigin`, works.** A page of Any's own at the app's origin cleared `localStorage`, `sessionStorage`, IndexedDB, and Cache Storage. After a restart the app's origin read nothing back, and another app's data was untouched. The old values stay in LevelDB's log file on disk until it compacts, but no web API can read them.
-11. **Deleting a profile did not work as tried.** At the next launch, `deleteProfile` returned `false` and the data stayed. Not worth chasing, since wiping works.
+### Phase 1: Store and list apps
+
+Goal: the main screen lists stored apps, the samples arrive on first launch, and an app can be deleted.
+Needs from the human: the wording of the delete confirm.
+Core rules: none.
+
+- [ ] `apps/AppStore.kt`: an interface to list, read, save, and delete apps. `apps/FileAppStore.kt` keeps them in `filesDir/apps/<id>/`, and writes each file to a temporary file first, then moves it into place. First tests (JVM, temp folder): a saved app lists back with its fields; the list is sorted by name; a folder with a bad or missing `app.json` is left out, not fatal.
+- [ ] `apps/SampleApps.kt`: copies the three samples from `assets/samples/` on first launch, once. Tests: they appear on the first run; a deleted sample does not come back on the next run. Sample content can stay simple until Phase 2 can run it.
+- [ ] `ui/main/`: a `MainViewModel` and `MainRoute`. `MainScreen` takes the list: name and description per row, or "No apps yet". A row menu offers Delete, with a confirm. Tests: ViewModel (JVM), screen states (Robolectric).
+- [ ] Device test: on a fresh install the three samples are listed; deleting one removes it from the list and its folder.
+
+### Phase 2: Run an app in its own origin
+
+Goal: tapping an app runs it, themed, in its own origin, and deleting it wipes its saved data.
+Needs from the human: a look at the three samples on the phone, light and dark.
+Core rules: own origin. Device test as in Core rules touched.
+
+- [ ] `runtime/AppPage.kt`: builds the full page from the fragment, the app's name, the shell version, and the theme colours. Plain Kotlin. Tests: the fragment sits inside `<body>`; the title is the app's name, escaped; theme colours appear as CSS variables.
+- [ ] `runtime/AppRequests.kt`: answers every request for `https://<id>.apps.any.stungeye.com`: `/` is the page, `/any/base.css` is Pico plus Any's layer, and everything else is 404. Never returns `null`. Tests (JVM): each path, and a request for another host.
+- [ ] `ui/app/`: `AppRoute` and `AppScreen` with a top bar (name, back arrow with a TalkBack label) over the WebView. A new `OpenApp(id)` key in `NavigationKeys.kt`. WebView settings: JavaScript and DOM storage on; file and content access off. Text follows the phone's font size. Rotation keeps the page (device test: a counter's value survives rotation).
+- [ ] Deleting an app wipes its data: Any loads its own wipe page at the app's origin, then calls `deleteOrigin`, then deletes the folder.
+- [ ] Device test for the own-origin rule, with two test apps.
+- [ ] The three samples, written against the shell and base CSS.
+
+### Phase 3: Lock down the network
+
+Goal: apps reach nothing outside their own origin.
+Needs from the human: none.
+Core rules: network. Device test as in Core rules touched.
+
+- [ ] The CSP header on every app page, from `AppRequests`. Test (JVM): the header is present and has no outside source.
+- [ ] Set a dead WebView proxy (`ProxyController`, `removeImplicitRules()`) once, before the first WebView. If the phone's WebView lacks the feature, apps do not open, and the screen says why.
+- [ ] Cookies off. Mixed content never allowed. Every navigation away from the app's page is blocked.
+- [ ] The document-start script that removes the WebRTC APIs.
+- [ ] The network device test, with a `MockWebServer` on the device as the outside server.
+- [ ] Log issue 17 in `docs/no-fix-issues.md`: the WebRTC gap, and what would reopen it (a public release; the fix is a second APK with no `INTERNET` permission).
+
+### Phase 4: Dialogs and errors
+
+Goal: JS dialogs look native, and app errors show instead of failing silently.
+Needs from the human: the wording of the error bar.
+Core rules: none.
+
+- [ ] `alert`, `confirm`, and `prompt` as Material dialogs, through `WebChromeClient`. Rotation with a dialog open does not leave the page stuck.
+- [ ] The shell's error hook (`error` and `unhandledrejection`) reports to Any. The error bar can be dismissed and expanded. Tests: the parsing in plain Kotlin; the bar in Robolectric; a device test with an app that throws.
+
+### Phase 5: Import from GitHub
+
+Goal: paste a public GitHub folder URL and get the app.
+Needs from the human: a public repo folder to try on the phone.
+Core rules: none.
+
+- [ ] `apps/GitHubFolder.kt`: parses `github.com/<owner>/<repo>/tree/<branch>/<path>` into raw file URLs. Tests: good URLs, a branch with `/`, other hosts, and junk.
+- [ ] `apps/AppImporter.kt`: fetches both files with OkHttp, checks them, and saves or updates the app. Tests with `MockWebServer`: each rejection in Constraints, a new import, and a re-import that keeps the ID.
+- [ ] An Import action on the main screen, with a URL field, progress, and the error messages.
 
 ## Open questions
 
 1. Decided 2026-12-02: import from a public GitHub repo folder, as the last phase. Private repos and tokens wait for Sync, since tokens fall under the encrypted-storage core rule.
-2. Decided 2026-12-02: the app format is `app.html` (body fragment) plus `app.json`, in one folder per app. Generated apps do not suggest a model. The user assigns one in the bridge plan.
-3. Decided 2026-12-02: the own-origin rule is built here, after a spike.
-4. Decided 2026-12-02: no network for apps until the bridge.
-5. Decided 2026-12-02: rotation keeps the app; process death reloads it. JS dialogs are Material dialogs; errors show a bar. Pico classless themed from Any. All navigation away is blocked.
-6. Decided 2026-12-02: generated apps do not suggest models, so the model core rule changes (see Spec changes).
-7. Decided 2026-12-02: three sample apps (tally, to-do, grid game), copied in on first launch. Any assigns app IDs. Re-importing a URL updates that app. Import checks and messages as in Constraints. Text follows the phone's font size.
-8. Open: how to tell apart two apps with the same name? Suggested: each list row shows the name, with the description as a second line. Two apps with the same name and description are rare; rename (generator plan) fixes it.
-9. Open: what to do about WebRTC? Choices:
-   - **A. Accept the gap for now (suggested).** Remove the WebRTC APIs from the page with the document-start script, so ordinary code cannot use them. Log the gap in `docs/no-fix-issues.md`: an app written to get around this can still send data out over WebRTC. It can never send keys, which apps never see. The generator's check step can flag `RTCPeerConnection` and `about:blank` iframes. Revisit before any public release.
-   - **B. Close it fully.** Run apps in a second, small APK with no `INTERNET` permission, so its WebView cannot open any socket. The bridge then talks to Any across processes. Airtight, but two installs, and much more work.
-10. Open: how to delete an app's data? Suggested: load a wipe page of Any's own at the app's origin, then `deleteOrigin` (proven in the second spike).
-11. Open: which host name? Suggested: `<id>.apps.any.stungeye.com`. Both worked the same, and with the dead proxy neither is ever looked up. A domain we own can never belong to someone else.
+2. Decided 2026-12-02: the format is `app.html` (body fragment) plus `app.json`, in one folder per app. Generated apps do not suggest a model, so the model core rule changes. The user assigns one in the bridge plan.
+3. Decided 2026-12-02: own origins and no network are built here.
+4. Decided 2026-12-02: rotation keeps the app; process death reloads it. JS dialogs are Material dialogs; errors show a bar. Pico classless themed from Any. All navigation away is blocked.
+5. Decided 2026-12-02: three samples, copied in on first launch. Any assigns IDs. Re-importing a URL updates that app. Text follows the phone's font size.
+6. Decided 2026-12-02: WebRTC: remove the APIs with a document-start script, and log the gap as a no-fix issue. A second APK with no `INTERNET` permission would close it; revisit before any public release.
+7. Decided 2026-12-02 (suggested; confirm in review): list rows show the description under the name; deletion wipes, then `deleteOrigin`; the host is `<id>.apps.any.stungeye.com`.
+8. Open: should the apps' saved data be backed up? Suggested: yes, it is what the user typed into them. Phase 2 checks a backup and restore once on the emulator.
 
 ## Progress log
 
-- 2026-12-02: planning started. Round 1 answered: format, origins, no network, and the screens.
-- 2026-12-02: round 2 answered: public GitHub import, lifecycle, dialogs and errors, base CSS, links.
-- 2026-12-02: round 3 answered: sample apps, IDs and re-import, import checks, font size, spike time limit.
-- 2026-12-02: origin spike run. Own origins work. Network needs CSP, interceptor, and a dead proxy. WebRTC and data deletion need a second short spike.
-- 2026-12-02: second spike run. Wiping then `deleteOrigin` deletes an app's data. WebRTC cannot be fully blocked from JS.
+- 2026-12-02: planning started. Three rounds of questions answered.
+- 2026-12-02: two spikes run on `spike/app-origins`. Own origins work; the network needs three layers; WebRTC cannot be fully blocked from JS; wiping then `deleteOrigin` deletes data.
+- 2026-12-02: WebRTC gap accepted for now. Phases written.
 
 ## Handoff
 
-Planning, after both spikes. Rounds 1 to 3 settled everything in Constraints. The spikes (branch `spike/app-origins`, results above) showed own origins work, that blocking the network needs three layers, that wiping then `deleteOrigin` deletes data, and that WebRTC cannot be fully blocked from JS. Open: questions 8 to 11, with question 9 (WebRTC) the big one. Next: the human answers them. Then write the phases and ask for "mind meld confirmed".
+Planning is done apart from the human's review. Next: the human reviews the phases and answers questions 7 and 8. On "mind meld confirmed": set the status to ACCEPTED, write `docs/spec/runtime.md` and the overview changes, marked *(planned)*, and commit them with this plan (`[docs] Plan app runtime`). Then start Phase 1 in a fresh session, with `docs/feature-forge.md`. Delete `spike/app-origins` when the plan is finished.
