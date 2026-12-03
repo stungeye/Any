@@ -63,8 +63,8 @@ These are the target shape for all new code, and the one place they are written 
 
 ### Structure
 
-- **Packages by feature:** `ui/<feature>/` holds a feature's route, screen, ViewModel, and UI state. `data/<area>/` holds repositories and models. Not packages by type.
-- **Dependencies:** passed into constructors as interfaces, so tests use fakes. Pass in a `CoroutineDispatcher` where code switches dispatchers. If several screens come to share dependencies, wire them in one place rather than in each screen.
+- **Packages by feature:** `ui/<feature>/` holds a feature's route, screen, ViewModel, and UI state. Not packages by type.
+- **Dependencies:** passed into constructors as interfaces, so tests use fakes. Pass in a `CoroutineDispatcher` where code switches dispatchers.
 - **Libraries:** every dependency goes through `gradle/libs.versions.toml`. Remove ones nothing uses.
 
 ### Compose
@@ -83,7 +83,7 @@ These are the target shape for all new code, and the one place they are written 
 - **State:** one immutable `UiState` per screen, exposed as `StateFlow`. The `MutableStateFlow` stays private. Use a sealed interface when the screen has distinct states (loading, error, content), with an exhaustive `when` and no `else`.
 - **No Android UI types:** no `Context`, `Resources`, or Compose types in a ViewModel.
 - **Errors:** ViewModels report error types. The UI layer maps them to string resources.
-- **Data access:** repositories own it. ViewModels do not call the network or disk directly.
+- **Data access:** ViewModels do not call the network or disk directly. They go through interfaces, such as `:llm`'s.
 
 ### Kotlin
 
@@ -115,7 +115,7 @@ These are the target shape for all new code, and the one place they are written 
 
 ## Manifest
 
-- `windowSoftInputMode="adjustResize"` sits on `<activity>`. The template put it on `<application>`, where Android ignores it (the window got `adjust=pan`).
+- `windowSoftInputMode="adjustResize"` sits on `<activity>`. On `<application>`, Android ignores it.
 
 ## Persistence and backup
 

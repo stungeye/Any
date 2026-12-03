@@ -8,8 +8,6 @@ Any makes small personal apps from a text description. An LLM writes each app as
 
 Any is for its owner's personal use first. If it is ever released, each user brings their own API keys.
 
-App name: `Any`.
-
 ## Who uses it
 
 - **The user:** describes an app, then uses it and changes it.
@@ -23,13 +21,13 @@ App name: `Any`.
 - Each app uses one saved model. An app may suggest one, but the user's choice wins. *(planned)*
 - Each app runs in its own origin, so apps cannot read each other's data. *(planned)*
 - Apps reach the network only through Any. The user approves each domain. Local and private addresses are blocked. No cookies or credentials are sent. *(planned)*
-- Keys and tokens are stored encrypted and never committed to a repo. *(planned)*
+- Keys and tokens are stored encrypted and never committed to a repo. Built for provider keys. Repo tokens are *(planned)*.
 
 ## Roadmap
 
 Each step is one plan, built in this order.
 
-1. **LLM library:** talk to LLM providers, with keys and settings stored on the phone.
+1. **LLM library** (done): talk to LLM providers, with keys and settings stored on the phone.
 2. **App runtime:** store apps and run them in a WebView.
 3. **Bridge:** let apps call LLMs and the network through Any.
 4. **Generator:** turn a prompt into an app, then check and fix it.

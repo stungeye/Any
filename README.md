@@ -29,7 +29,7 @@ Any is a Kotlin Android app that makes small personal apps from a text descripti
 3. `docs/technical-details.md`: constraints, architecture, and conventions.
 4. `CLAUDE.md`: how we work, and a map of the other docs.
 
-There are two modules. `:app` is the app. `:llm` is a library that talks to LLM providers. It stores their settings and keys, and streams replies from OpenAI-compatible, OpenRouter, Claude, OpenAI, and Gemini providers. Only Settings uses it so far. `AnyApplication` builds the one `Llm`, and the Settings screens use it.
+There are two modules. `:app` is the app. `:llm` is a library that talks to LLM providers. It stores their settings and keys, and streams replies from OpenAI-compatible, OpenRouter, Claude, OpenAI, and Gemini providers. Only the Settings screens use it so far.
 
 Kotlin source root: `app/src/main/kotlin/com/stungeye/any/`.
 

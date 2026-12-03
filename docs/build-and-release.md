@@ -61,17 +61,7 @@ One focused test class, for the red/green loop (use your test class name):
 - Phone: Pixel 8 Pro, serial `38231FDJG00136`.
 - `connectedDebugAndroidTest` runs on every attached device. With both attached, set `$env:ANDROID_SERIAL` to the target serial (from `adb devices`) in the same command as Gradle. With the `android` CLI, pass `--device=<serial>`.
 
-## Backup check
-
-To back up and restore the debug build on the emulator, without a Google account. It changes emulator settings, so put them back after.
-
-1. Use the app, then go Home. Do not force-stop it: `bmgr` does not back up a stopped app ("Backup is not allowed").
-2. `adb shell bmgr enable true`, then `adb shell bmgr transport com.android.localtransport/.LocalTransport`.
-3. Cloud mode: `adb shell settings put secure backup_local_transport_parameters "is_encrypted=true"`. Device transfer: use `"is_device_transfer=true"` instead.
-4. `adb shell bmgr backupnow com.stungeye.any.debug`, then `adb shell pm clear com.stungeye.any.debug`, then `adb shell bmgr restore 1 com.stungeye.any.debug`. The `1` is the set from `adb shell bmgr list sets`.
-5. Put it back: `adb shell settings delete secure backup_local_transport_parameters`, `adb shell bmgr transport com.google.android.gms/.backup.BackupTransportService`, and `adb shell bmgr enable false`.
-
-When typing with `adb shell input`, the emulator's keyboard may show a stylus tutorial the first time a field is tapped. It swallows the typed text. Tap Cancel.
+## Driving the screens
 
 To drive the screens from the command line, as the smoke test does, `tools/screen.ps1` lists what is on screen and taps by text. It works on the emulator unless given `-Device`.
 
@@ -85,16 +75,27 @@ To drive the screens from the command line, as the smoke test does, `tools/scree
 
 Add `-Index 2` to tap the second match, such as the Gemini type button when a field also says "Gemini". To type into the tapped field, use `adb shell input text "made-up-key"`. `adb shell input keyevent 4` hides the keyboard, and `adb shell input swipe 540 1800 540 600` scrolls down to a button below the screen.
 
+When typing with `adb shell input`, the emulator's keyboard may show a stylus tutorial the first time a field is tapped. It swallows the typed text. Tap Cancel.
+
+## Backup check
+
+To back up and restore the debug build on the emulator, without a Google account. It changes emulator settings, so put them back after.
+
+1. Use the app, then go Home. Do not force-stop it: `bmgr` does not back up a stopped app ("Backup is not allowed").
+2. `adb shell bmgr enable true`, then `adb shell bmgr transport com.android.localtransport/.LocalTransport`.
+3. Cloud mode: `adb shell settings put secure backup_local_transport_parameters "is_encrypted=true"`. Device transfer: use `"is_device_transfer=true"` instead.
+4. `adb shell bmgr backupnow com.stungeye.any.debug`, then `adb shell pm clear com.stungeye.any.debug`, then `adb shell bmgr restore 1 com.stungeye.any.debug`. The `1` is the set from `adb shell bmgr list sets`.
+5. Put it back: `adb shell settings delete secure backup_local_transport_parameters`, `adb shell bmgr transport com.google.android.gms/.backup.BackupTransportService`, and `adb shell bmgr enable false`.
+
 ## Toolchain
 
-- AGP 9.5.3, Gradle 9.9.3, Kotlin 2.4.21. The template shipped AGP 9.0.1, which does not support compileSdk 37.
+- AGP 9.5.3, Gradle 9.9.3, Kotlin 2.4.21.
 - App code compiles, and JVM tests run, on a JDK 21 toolchain (`jvmToolchain(21)`), which Gradle downloads into `~/.gradle/jdks`. The compiled code stays in Java 17 format (`compileOptions`). Do not lower the toolchain: Robolectric needs Java 21 for SDK 37.
 - The first Robolectric run for an SDK downloads its Android runtime jar (249 MB for SDK 37) from Maven Central into `~/.m2`. Gradle does not manage that download, so the run needs the network. Later runs use the cached jar.
 - `gradle/gradle-daemon-jvm.properties` runs the Gradle daemon on Java 25, also downloaded on demand, so builds do not depend on `JAVA_HOME`.
-- Android Studio must support the AGP version. Rabbit 2 (2026.2.2 Patch 3) syncs and runs this project. Older versions do not: Panda 4 supports up to AGP 9.2, Rabbit 1 up to 9.4.
+- Android Studio must support the AGP version: Rabbit 2 (2026.2.2 Patch 3) or later.
 - SDK packages: `platforms/android-37.0` and `platforms/android-37.1`.
 - Formatting: ktfmt in kotlinlang style (4-space indents), run by the Spotless plugin from the root `build.gradle.kts`. ktfmt has no options, so style is never a decision. Android Studio's own Reformat Code does not match it exactly. Install the ktfmt plugin in Android Studio and set its style to Kotlinlang, or run `spotlessApply` before committing. `kotlin.code.style=official` in `gradle.properties` matches it closely.
-- Dependencies were all on the latest stable versions on 2026-11-27. All versions live in `gradle/libs.versions.toml`.
 
 ## Gotchas
 
@@ -104,11 +105,7 @@ Each module's `build.gradle.kts` sets `warningsAsErrors = true`, so `lintDebug` 
 
 ### Gradle daemon crash
 
-The daemon once crashed during `lintAnalyzeDebug` with `EXCEPTION_ACCESS_VIOLATION` in a JIT compiler thread. It was a JVM bug, not a build error. Rerunning worked. Delete the `hs_err_pid*.log` and `replay_pid*.log` files it leaves in the repo root. `.gitignore` covers them, so they cannot be committed by accident.
-
-### Missing resource after a folder rename
-
-After `mipmap-anydpi-v26/` was renamed, the build failed with `resource mipmap/ic_launcher not found`, though the files were there. The incremental resource merge had dropped them. `clean` fixed it.
+An `EXCEPTION_ACCESS_VIOLATION` crash in a JIT compiler thread is a JVM bug, not a build error. Rerun, then delete the `hs_err_pid*.log` and `replay_pid*.log` files it leaves in the repo root.
 
 ### Gradle wrapper checksum
 
@@ -164,10 +161,11 @@ An agent never uploads or publishes.
 
 ## Smoke test
 
-Grows with the app. Run on a device before each release. `tools/screen.ps1` can drive it (see Devices).
+Grows with the app. Run on a device before each release. `tools/screen.ps1` can drive it (see Driving the screens).
 
 1. Launch the app: the main screen shows with "Any" in the top bar and "No apps yet".
 2. Tap the gear: Settings opens. Back returns to the main screen.
-3. Add a Claude provider with a made-up key (never a real one), then a model on it, for example `claude-haiku-5-5` at Low. Open the model and tap Test: it says "The provider did not accept the key." This checks that R8 kept what the call needs. Delete the provider afterwards.
-4. Do the same with an OpenAI provider (the form fills in `https://api.openai.com/v1`) and `gpt-5-mini` at Low: Test says "The provider did not accept the key." Delete the provider afterwards.
-5. Do the same with a Gemini provider (the form fills in `https://generativelanguage.googleapis.com/v1`) and `gemini-3.8-flash` at Low: Test says "The provider did not accept the key." Gemini answers a bad key with status 400, so this checks that it is read as one. Delete the provider afterwards.
+3. Add each provider below with a made-up key (never a real one), then a model on it at Low. Open the model and tap Test: it says "The provider did not accept the key." This checks that R8 kept what each call needs. Delete the provider afterwards.
+   - Claude, with `claude-haiku-5-5`.
+   - OpenAI, with `gpt-5-mini`. The form fills in `https://api.openai.com/v1`.
+   - Gemini, with `gemini-3.8-flash`. The form fills in `https://generativelanguage.googleapis.com/v1`. Gemini answers a bad key with status 400, so this checks that it is read as one.
