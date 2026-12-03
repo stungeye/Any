@@ -1,0 +1,64 @@
+# Plan: App runtime
+
+Status: DRAFT 2026-12-02.
+
+## Goal
+
+Build roadmap step 2: store apps on the phone and run each one in a WebView, in its own origin, with no network. It gives the bridge, the generator, and sync a place to put apps and a way to run them.
+
+Done on the phone: the main screen lists apps by name. Tapping one opens it full-screen under a thin top bar with its name and a back arrow. Back returns to the list. An app can be deleted after a confirm. Each app keeps its own saved data, and cannot see another app's.
+
+## Constraints
+
+- An app is two files in `filesDir/apps/<id>/`:
+  - `app.html`: a body fragment: a `<style>` block, the markup, and a `<script>` block.
+  - `app.json`: id, name, short description, created and updated dates, format version, and shell version.
+- Any owns the rest of the page: the shell (`<head>`, charset, viewport, CSP, title), the base CSS, and later the bridge script. It builds the full page when the app loads.
+- The base CSS styles semantic HTML with no classes. It also lays out the app frame: `body > header`, `main`, and `footer` make a full-height column, and only `main` scrolls. The LLM writes only the layout inside `main`.
+- Each app runs in its own `https://` origin, served by Any's request interceptor. Deleting an app deletes its stored data.
+- Apps reach nothing outside their own origin. The CSP header and the interceptor both block it. The bridge plan opens controlled access later.
+- App folders are backed up like the settings file.
+- Any ships with a few sample apps. They may be removed later.
+- Not in this plan: the bridge, LLM calls, assigning a model to an app, generating or editing apps, rename, sync, private repos and tokens.
+
+## Spec changes
+
+- `docs/spec/runtime.md` is new: storing, listing, opening, and deleting apps; the file format; the shell; origins; no network.
+- `docs/spec/overview.md`:
+  - Core rule "Each app uses one saved model. An app may suggest one, but the user's choice wins." becomes "Each app that needs an LLM uses one saved model, which the user assigns." Generated apps do not suggest models (decided 2026-12-02).
+  - "Each app runs in its own origin" loses *(planned)* when built.
+  - The network rule gains a line: until the bridge, apps have no network at all.
+- `docs/technical-details.md`: the runtime's pieces, the WebView setup, and the app folders under Persistence and backup.
+
+## Core rules touched
+
+- *Each app runs in its own origin, so apps cannot read each other's data.* Built here. Device test: app A writes `localStorage` and IndexedDB, app B cannot read them, and A's data is gone after A is deleted.
+- *Apps reach the network only through Any.* Built here in its strictest form: no network at all. Device test: an app's `fetch`, `XMLHttpRequest`, image, and form post to an outside host all fail, and nothing reaches the network.
+
+## Spike: one origin per app
+
+Question: can each app get its own origin in the WebView, with nothing leaking to the real network? Time limit: to agree.
+
+To find out:
+
+1. Does WebView keep `localStorage` and IndexedDB apart for two hosts that are both served by `shouldInterceptRequest`?
+2. Which host name to use? It must never resolve to someone else's site if the interceptor misses. Candidates: a subdomain of a domain we own (`<id>.apps.any.stungeye.com`), or a reserved name (`.test`, `.invalid`). Is the page a secure context, so `crypto.subtle` and similar APIs work?
+3. If the interceptor answers every request, does anything still reach the network (service workers, prefetch, DNS)?
+4. Does a CSP response header from the interceptor block `fetch` to an outside host?
+5. Does `WebStorage.deleteOrigin` remove all of one app's stored data, and only that?
+
+## Open questions
+
+1. Open: import from a folder in a GitHub repo, as well as the sample apps? Suggested: see round 2.
+2. Decided 2026-12-02: the app format is `app.html` (body fragment) plus `app.json`, in one folder per app. Generated apps do not suggest a model. The user assigns one in the bridge plan.
+3. Decided 2026-12-02: the own-origin rule is built here, after a spike.
+4. Decided 2026-12-02: no network for apps until the bridge.
+5. Open: which sample apps? Suggested: three. A tally counter (proves `localStorage`), a to-do list (forms and lists), and a small grid game (layout inside `main`).
+
+## Progress log
+
+- 2026-12-02: planning started. Round 1 answered: format, origins, no network, and the screens.
+
+## Handoff
+
+Planning, round 2. Round 1 settled the format, the screens, own origins (after a spike), and no network. Next: the human answers round 2 (GitHub import, rotation and process death, JS dialogs and errors, base CSS and dark theme, links). Then agree the spike's time limit and run it on `spike/app-origins`.
