@@ -1,6 +1,7 @@
 package com.stungeye.any
 
 import androidx.navigation3.runtime.NavKey
+import com.stungeye.any.apps.AppId
 import com.stungeye.llm.ProviderId
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -31,6 +32,12 @@ class NavigationTest {
     @Test
     fun eachOpening_ofTheSameProvider_isItsOwnScreen() {
         assertNotEquals(EditProvider.editing(ID), EditProvider.editing(ID))
+    }
+
+    // An app that is still closing must never be reused.
+    @Test
+    fun eachOpening_ofTheSameApp_isItsOwnScreen() {
+        assertNotEquals(OpenApp.of(AppId("a1")), OpenApp.of(AppId("a1")))
     }
 
     @Test

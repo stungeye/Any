@@ -33,7 +33,15 @@ class MainNavigationTest {
     fun back_whileSaving_staysOnTheForm_untilTheSaveIsDone() {
         composeTestRule.setContent {
             AnyTheme {
-                MainNavigation(llm.settings, llm.keys, llm.client, FakeAppStore(), copySamples = {})
+                MainNavigation(
+                    llm.settings,
+                    llm.keys,
+                    llm.client,
+                    FakeAppStore(),
+                    copySamples = {},
+                    wipeAppData = {},
+                    assets = { "" },
+                )
             }
         }
         composeTestRule.onNodeWithContentDescription("Settings").performClick()

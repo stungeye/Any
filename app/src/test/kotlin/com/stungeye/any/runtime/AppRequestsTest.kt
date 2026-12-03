@@ -1,0 +1,90 @@
+package com.stungeye.any.runtime
+
+import com.stungeye.any.apps.AppId
+import com.stungeye.any.apps.AssetReader
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class AppRequestsTest {
+
+    private val assets = AssetReader { path ->
+        when (path) {
+            "any/pico.classless.min.css" -> "pico"
+            "any/any.css" -> "layer"
+            else -> error("No asset $path")
+        }
+    }
+
+    private val requests = AppRequests(AppId("a1"), page = "<p>page</p>", assets)
+
+    @Test
+    fun origin_isTheAppsOwnHost() {
+        assertEquals("https://a1.apps.any.stungeye.com", AppId("a1").origin)
+    }
+
+    // WebView asks in lower case. Serving "A1" there would share an origin with an app "a1".
+    @Test
+    fun answer_forAnIdWithCapitals_isNotFound() {
+        val requests = AppRequests(AppId("A1"), page = "<p>page</p>", assets)
+
+        assertEquals(NOT_FOUND, requests.answer("https://a1.apps.any.stungeye.com/"))
+    }
+
+    @Test
+    fun pageUrl_isTheRootOfTheAppsOrigin() {
+        assertEquals("https://a1.apps.any.stungeye.com/", requests.pageUrl)
+    }
+
+    @Test
+    fun answer_forTheRoot_isThePage() {
+        assertEquals(
+            AppResponse(200, "text/html", "<p>page</p>"),
+            requests.answer("https://a1.apps.any.stungeye.com/"),
+        )
+    }
+
+    @Test
+    fun answer_forTheRootWithAQuery_isThePage() {
+        assertEquals(
+            AppResponse(200, "text/html", "<p>page</p>"),
+            requests.answer("https://a1.apps.any.stungeye.com/?from=link"),
+        )
+    }
+
+    @Test
+    fun answer_forTheBaseCss_isPicoThenAnysLayer() {
+        assertEquals(
+            AppResponse(200, "text/css", "pico\nlayer"),
+            requests.answer("https://a1.apps.any.stungeye.com/any/base.css"),
+        )
+    }
+
+    @Test
+    fun answer_forAnyOtherPath_isNotFound() {
+        assertEquals(NOT_FOUND, requests.answer("https://a1.apps.any.stungeye.com/app.js"))
+    }
+
+    @Test
+    fun answer_forAnotherAppsHost_isNotFound() {
+        assertEquals(NOT_FOUND, requests.answer("https://a2.apps.any.stungeye.com/"))
+    }
+
+    @Test
+    fun answer_forAnOutsideHost_isNotFound() {
+        assertEquals(NOT_FOUND, requests.answer("https://example.com/any/base.css"))
+    }
+
+    @Test
+    fun answer_overPlainHttp_isNotFound() {
+        assertEquals(NOT_FOUND, requests.answer("http://a1.apps.any.stungeye.com/"))
+    }
+
+    @Test
+    fun answer_forABadUrl_isNotFound() {
+        assertEquals(NOT_FOUND, requests.answer("https://a1.apps.any.stungeye.com/a b"))
+    }
+
+    private companion object {
+        val NOT_FOUND = AppResponse(404, "text/plain", "")
+    }
+}

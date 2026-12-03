@@ -1,0 +1,78 @@
+/*
+ * Any's layer over Pico: Any's colours, and the app frame. The page sets each --any-* colour from
+ * Any's theme (see PageThemes.kt).
+ *
+ * html:root[data-theme] outranks Pico's strongest theme selector, :root:not([data-theme=dark]).
+ */
+html:root[data-theme] {
+  /* Text follows the phone's font size, not the width of the screen. */
+  --pico-font-size: 100%;
+
+  --pico-background-color: var(--any-surface);
+  --pico-color: var(--any-on-surface);
+  --pico-text-selection-color: color-mix(in srgb, var(--any-primary) 30%, transparent);
+  --pico-muted-color: var(--any-on-surface-variant);
+  --pico-muted-border-color: var(--any-outline-variant);
+  --pico-h1-color: var(--any-on-surface);
+  --pico-h2-color: var(--any-on-surface);
+  --pico-h3-color: var(--any-on-surface);
+  --pico-h4-color: var(--any-on-surface);
+  --pico-h5-color: var(--any-on-surface);
+  --pico-h6-color: var(--any-on-surface);
+
+  --pico-primary: var(--any-primary);
+  --pico-primary-background: var(--any-primary);
+  --pico-primary-underline: color-mix(in srgb, var(--any-primary) 50%, transparent);
+  --pico-primary-hover: color-mix(in srgb, var(--any-primary) 80%, var(--any-on-surface));
+  --pico-primary-hover-background: color-mix(in srgb, var(--any-primary) 88%, var(--any-on-primary));
+  --pico-primary-focus: color-mix(in srgb, var(--any-primary) 40%, transparent);
+  --pico-primary-inverse: var(--any-on-primary);
+
+  --pico-secondary: var(--any-secondary);
+  --pico-secondary-background: var(--any-secondary-container);
+  --pico-secondary-underline: color-mix(in srgb, var(--any-secondary) 50%, transparent);
+  --pico-secondary-hover: color-mix(in srgb, var(--any-secondary) 80%, var(--any-on-surface));
+  --pico-secondary-hover-background: color-mix(in srgb, var(--any-secondary-container) 88%, var(--any-on-secondary-container));
+  --pico-secondary-focus: color-mix(in srgb, var(--any-secondary) 40%, transparent);
+  --pico-secondary-inverse: var(--any-on-secondary-container);
+
+  --pico-del-color: var(--any-error);
+  --pico-code-background-color: var(--any-surface-container-high);
+  --pico-code-color: var(--any-on-surface-variant);
+  --pico-card-background-color: var(--any-surface-container);
+  --pico-card-sectioning-background-color: var(--any-surface-container-high);
+  --pico-modal-overlay-background-color: color-mix(in srgb, var(--any-surface) 75%, transparent);
+  --pico-progress-background-color: var(--any-surface-container-highest);
+
+  --pico-form-element-background-color: var(--any-surface-container-highest);
+  --pico-form-element-selected-background-color: var(--any-secondary-container);
+  --pico-form-element-border-color: var(--any-outline);
+  --pico-form-element-color: var(--any-on-surface);
+  --pico-form-element-active-background-color: var(--any-surface-container-highest);
+  --pico-form-element-invalid-border-color: var(--any-error);
+  --pico-form-element-invalid-active-border-color: var(--any-error);
+  --pico-switch-background-color: var(--any-outline);
+}
+
+/* The app frame: header and footer stay put, and only main scrolls. */
+html,
+body {
+  height: 100%;
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+body > header,
+body > footer {
+  flex: none;
+}
+
+body > main {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}

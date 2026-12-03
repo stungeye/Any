@@ -1,8 +1,20 @@
-<header><h1>To-do</h1></header>
-<main><ul id="list"></ul></main>
+<style>
+  #list { padding: 0; }
+  #list li { list-style: none; display: flex; align-items: center; gap: 1rem; }
+  #list label { flex: 1; }
+  #list label:has(:checked) { color: var(--pico-muted-color); text-decoration: line-through; }
+  #list button {
+    width: auto;
+    --pico-background-color: var(--pico-secondary-background);
+    --pico-border-color: var(--pico-secondary-border);
+    --pico-color: var(--pico-secondary-inverse);
+  }
+  footer form { margin: 0; }
+</style>
+<main><p id="empty">Nothing to do yet.</p><ul id="list"></ul></main>
 <footer>
-  <form id="add">
-    <input id="text" placeholder="Something to do" required>
+  <form id="add" role="group">
+    <input id="text" placeholder="Something to do" aria-label="Something to do" required>
     <button>Add</button>
   </form>
 </footer>
@@ -11,6 +23,7 @@
   let items = JSON.parse(localStorage.getItem("items") ?? "[]");
   const save = () => localStorage.setItem("items", JSON.stringify(items));
   function show() {
+    document.getElementById("empty").hidden = items.length > 0;
     list.replaceChildren(...items.map((item, i) => {
       const row = document.createElement("li");
       const box = document.createElement("input");
@@ -21,7 +34,7 @@
       label.append(box, " ", item.text);
       const remove = document.createElement("button");
       remove.textContent = "Remove";
-      remove.className = "secondary";
+      remove.setAttribute("aria-label", `Remove ${item.text}`);
       remove.onclick = () => { items.splice(i, 1); save(); show(); };
       row.append(label, remove);
       return row;
@@ -30,7 +43,8 @@
   document.getElementById("add").onsubmit = (event) => {
     event.preventDefault();
     const text = document.getElementById("text");
-    items.push({ text: text.value, done: false });
+    if (!text.value.trim()) return;
+    items.push({ text: text.value.trim(), done: false });
     text.value = "";
     save();
     show();

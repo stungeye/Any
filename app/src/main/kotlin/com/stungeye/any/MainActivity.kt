@@ -29,6 +29,8 @@ class MainActivity : ComponentActivity() {
                         llm.client,
                         app.apps,
                         app.sampleApps::copyOnFirstLaunch,
+                        app.appDataWiper::wipe,
+                        app.assetReader,
                     )
                 }
             }

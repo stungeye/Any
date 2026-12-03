@@ -1,6 +1,7 @@
 package com.stungeye.any.ui.main
 
 import android.content.res.Configuration
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -33,11 +34,17 @@ import com.stungeye.any.ui.common.DeleteDialog
 import com.stungeye.any.ui.theme.AnyTheme
 
 @Composable
-fun MainRoute(viewModel: MainViewModel, onOpenSettings: () -> Unit, modifier: Modifier = Modifier) {
+fun MainRoute(
+    viewModel: MainViewModel,
+    onOpenSettings: () -> Unit,
+    onOpenApp: (AppId) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     MainScreen(
         state = state,
         onOpenSettings = onOpenSettings,
+        onOpenApp = onOpenApp,
         onAskToDelete = viewModel::askToDelete,
         onCancelDelete = viewModel::cancelDelete,
         onConfirmDelete = viewModel::confirmDelete,
@@ -50,6 +57,7 @@ fun MainRoute(viewModel: MainViewModel, onOpenSettings: () -> Unit, modifier: Mo
 fun MainScreen(
     state: MainUiState,
     onOpenSettings: () -> Unit,
+    onOpenApp: (AppId) -> Unit,
     onAskToDelete: (AppId) -> Unit,
     onCancelDelete: () -> Unit,
     onConfirmDelete: () -> Unit,
@@ -84,7 +92,11 @@ fun MainScreen(
                 } else {
                     LazyColumn(contentPadding = innerPadding) {
                         items(state.apps, key = { it.id.value }) { app ->
-                            AppRow(app, onDelete = { onAskToDelete(app.id) })
+                            AppRow(
+                                app,
+                                onOpen = { onOpenApp(app.id) },
+                                onDelete = { onAskToDelete(app.id) },
+                            )
                         }
                     }
                 }
@@ -102,11 +114,16 @@ fun MainScreen(
 }
 
 @Composable
-private fun AppRow(app: AppItem, onDelete: () -> Unit, modifier: Modifier = Modifier) {
+private fun AppRow(
+    app: AppItem,
+    onOpen: () -> Unit,
+    onDelete: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     ListItem(
         headlineContent = { Text(app.name) },
         // Merged, so TalkBack reads the name and description as one row.
-        modifier = modifier.semantics(mergeDescendants = true) {},
+        modifier = modifier.semantics(mergeDescendants = true) {}.clickable(onClick = onOpen),
         supportingContent = { Text(app.description) },
         trailingContent = { RowMenu(app.name, onDelete) },
     )
@@ -147,13 +164,13 @@ private fun MainScreenPreview() {
             AppItem(AppId("a1"), "Grid Flip", "Tap a tile to flip it and its neighbours."),
             AppItem(AppId("a2"), "Tally", "Count things with one tap."),
         )
-    AnyTheme { MainScreen(MainUiState.Content(apps), {}, {}, {}, {}) }
+    AnyTheme { MainScreen(MainUiState.Content(apps), {}, {}, {}, {}, {}) }
 }
 
 @Preview(name = "Empty", showSystemUi = true)
 @Composable
 private fun MainScreenEmptyPreview() {
-    AnyTheme { MainScreen(MainUiState.Content(emptyList()), {}, {}, {}, {}) }
+    AnyTheme { MainScreen(MainUiState.Content(emptyList()), {}, {}, {}, {}, {}) }
 }
 
 @Preview(name = "Asking to delete", showSystemUi = true)
@@ -161,6 +178,6 @@ private fun MainScreenEmptyPreview() {
 private fun MainScreenAskingPreview() {
     val tally = AppItem(AppId("a1"), "Tally", "Count things with one tap.")
     AnyTheme {
-        MainScreen(MainUiState.Content(listOf(tally), askingToDelete = tally), {}, {}, {}, {})
+        MainScreen(MainUiState.Content(listOf(tally), askingToDelete = tally), {}, {}, {}, {}, {})
     }
 }

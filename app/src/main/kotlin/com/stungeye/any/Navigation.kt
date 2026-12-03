@@ -8,7 +8,11 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
+import com.stungeye.any.apps.AppId
 import com.stungeye.any.apps.AppStore
+import com.stungeye.any.apps.AssetReader
+import com.stungeye.any.ui.app.AppRoute
+import com.stungeye.any.ui.app.AppViewModel
 import com.stungeye.any.ui.main.MainRoute
 import com.stungeye.any.ui.main.MainViewModel
 import com.stungeye.any.ui.model.ModelRoute
@@ -28,6 +32,8 @@ fun MainNavigation(
     llmClient: LlmClient,
     apps: AppStore,
     copySamples: suspend () -> Unit,
+    wipeAppData: suspend (AppId) -> Unit,
+    assets: AssetReader,
 ) {
     val backStack = rememberNavBackStack(Main)
 
@@ -44,8 +50,16 @@ fun MainNavigation(
             entryProvider {
                 entry<Main> {
                     MainRoute(
-                        viewModel = viewModel { MainViewModel(apps, copySamples) },
+                        viewModel = viewModel { MainViewModel(apps, copySamples, wipeAppData) },
                         onOpenSettings = { backStack.open(from = Main, to = Settings) },
+                        onOpenApp = { backStack.open(from = Main, to = OpenApp.of(it)) },
+                    )
+                }
+                entry<OpenApp> { key ->
+                    AppRoute(
+                        viewModel = viewModel { AppViewModel(key.id, apps) },
+                        assets = assets,
+                        onBack = { backStack.remove(key) },
                     )
                 }
                 entry<Settings> { key ->

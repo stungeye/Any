@@ -2,12 +2,14 @@
   main { display: grid; place-items: center; }
   #grid { display: grid; grid-template-columns: repeat(5, 3.5rem); gap: 0.5rem; }
   #grid button { height: 3.5rem; padding: 0; }
-  #grid button.on { background: var(--pico-primary-background); }
-  #grid button.off { background: var(--pico-muted-border-color); }
+  #grid button.on { --pico-background-color: var(--pico-primary-background); --pico-border-color: var(--pico-primary-border); }
+  #grid button.off { --pico-background-color: var(--pico-muted-border-color); --pico-border-color: var(--pico-muted-border-color); }
+  header p { margin: 0; text-align: center; }
+  footer { text-align: center; }
 </style>
-<header><h1>Grid Flip</h1></header>
+<header><p id="moves"></p></header>
 <main><div id="grid"></div></main>
-<footer><p id="moves"></p><button id="restart" class="secondary">New game</button></footer>
+<footer><button id="restart" type="reset">New game</button></footer>
 <script>
   const size = 5;
   const grid = document.getElementById("grid");
@@ -22,8 +24,13 @@
     grid.replaceChildren(...tiles.map((on, i) => {
       const tile = document.createElement("button");
       tile.className = on ? "on" : "off";
-      tile.setAttribute("aria-label", on ? "Light" : "Dark");
-      tile.onclick = () => { flip(Math.floor(i / size), i % size); moves++; show(); };
+      tile.setAttribute("aria-label", on ? "On" : "Off");
+      tile.onclick = () => {
+        if (tiles.every((on) => !on)) return;
+        flip(Math.floor(i / size), i % size);
+        moves++;
+        show();
+      };
       return tile;
     }));
     const won = tiles.every((on) => !on);
@@ -31,7 +38,7 @@
   }
   function restart() {
     tiles = Array(size * size).fill(false);
-    // Random flips from a dark grid, so every game can be solved.
+    // Random flips from a grid that is all off, so every game can be solved.
     for (let i = 0; i < 8; i++) flip(Math.floor(Math.random() * size), Math.floor(Math.random() * size));
     if (tiles.every((on) => !on)) flip(2, 2);
     moves = 0;

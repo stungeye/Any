@@ -75,6 +75,8 @@ To drive the screens from the command line, as the smoke test does, `tools/scree
 
 Add `-Index 2` to tap the second match, such as the Gemini type button when a field also says "Gemini". To type into the tapped field, use `adb shell input text "made-up-key"`. `adb shell input keyevent 4` hides the keyboard, and `adb shell input swipe 540 1800 540 600` scrolls down to a button below the screen.
 
+An app's page is not in the `texts` list. Tap inside it by position with `adb shell input tap <x> <y>`, from a screenshot.
+
 When typing with `adb shell input`, the emulator's keyboard may show a stylus tutorial the first time a field is tapped. It swallows the typed text. Tap Cancel.
 
 ## Backup check
@@ -164,9 +166,10 @@ An agent never uploads or publishes.
 Grows with the app. Run on a device before each release. `tools/screen.ps1` can drive it (see Driving the screens).
 
 1. Launch the app on a fresh install: the main screen shows "Any" in the top bar, and lists Grid Flip, Tally, and To-do, each with a description.
-2. Open a sample's row menu and tap Delete: the confirm names it. Delete removes it from the list.
-3. Tap the gear: Settings opens. Back returns to the main screen.
-4. Add each provider below with a made-up key (never a real one), then a model on it at Low. Open the model and tap Test: it says "The provider did not accept the key." This checks that R8 kept what each call needs. Delete the provider afterwards.
+2. Tap Tally: it opens under a top bar that says "Tally", in Any's colours. Tap the count twice, go back, and open it again: it shows 2. Rotate the phone: it still shows 2.
+3. Open a sample's row menu and tap Delete: the confirm names it. Delete removes it from the list.
+4. Tap the gear: Settings opens. Back returns to the main screen.
+5. Add each provider below with a made-up key (never a real one), then a model on it at Low. Open the model and tap Test: it says "The provider did not accept the key." This checks that R8 kept what each call needs. Delete the provider afterwards.
    - Claude, with `claude-haiku-5-5`.
    - OpenAI, with `gpt-5-mini`. The form fills in `https://api.openai.com/v1`.
    - Gemini, with `gemini-3.8-flash`. The form fills in `https://generativelanguage.googleapis.com/v1`. Gemini answers a bad key with status 400, so this checks that it is read as one.

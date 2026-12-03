@@ -5,6 +5,7 @@ import com.stungeye.any.testing.FakeAppStore
 import com.stungeye.any.testing.MainDispatcherRule
 import com.stungeye.any.testing.testApp
 import java.io.IOException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
@@ -22,7 +23,10 @@ class MainViewModelTest {
 
     @Test
     fun state_beforeTheAppsAreListed_isLoading() = runTest {
-        assertEquals(MainUiState.Loading, MainViewModel(store, copySamples = {}).state.value)
+        assertEquals(
+            MainUiState.Loading,
+            MainViewModel(store, copySamples = {}, wipeAppData = {}).state.value,
+        )
     }
 
     @Test
@@ -98,8 +102,75 @@ class MainViewModelTest {
         assertEquals(MainUiState.Content(listOf(item("a2", "To-do"))), viewModel.state.value)
     }
 
-    private fun TestScope.loaded(copySamples: suspend () -> Unit = {}) =
-        MainViewModel(store, copySamples).also { runCurrent() }
+    // If Any stops halfway, the app is still listed, so its data is never left without an app.
+    @Test
+    fun confirmDelete_wipesTheAppsSavedData_whileItsFilesAreStillThere() = runTest {
+        store.save(testApp(id = "a1"))
+        val wiped = mutableListOf<Pair<AppId, Boolean>>()
+        val viewModel = loaded(wipeAppData = { wiped += it to (it in store.apps) })
+        viewModel.askToDelete(AppId("a1"))
+
+        viewModel.confirmDelete()
+        runCurrent()
+
+        assertEquals(listOf(AppId("a1") to true), wiped)
+        assertEquals(emptyList<AppId>(), store.apps.keys.toList())
+    }
+
+    // While its data is wiped, the app cannot be opened, or deleted a second time.
+    @Test
+    fun confirmDelete_takesTheAppOffTheList_whileItsDataIsWiped() = runTest {
+        store.save(testApp(id = "a1", name = "Tally"))
+        store.save(testApp(id = "a2", name = "To-do"))
+        val wipe = CompletableDeferred<Unit>()
+        val viewModel = loaded(wipeAppData = { wipe.await() })
+        viewModel.askToDelete(AppId("a1"))
+
+        viewModel.confirmDelete()
+        runCurrent()
+
+        assertEquals(listOf("To-do"), appsIn(viewModel).map { it.name })
+        assertEquals(listOf(AppId("a1"), AppId("a2")), store.apps.keys.toList())
+    }
+
+    @Test
+    fun confirmDelete_whenAnEarlierDeleteFinishes_keepsTheLaterAppOffTheList() = runTest {
+        store.save(testApp(id = "a1", name = "Tally"))
+        store.save(testApp(id = "a2", name = "To-do"))
+        val wipes =
+            mapOf(AppId("a1") to CompletableDeferred<Unit>(), AppId("a2") to CompletableDeferred())
+        val viewModel = loaded(wipeAppData = { wipes.getValue(it).await() })
+        viewModel.askToDelete(AppId("a1"))
+        viewModel.confirmDelete()
+        viewModel.askToDelete(AppId("a2"))
+        viewModel.confirmDelete()
+        runCurrent()
+
+        wipes.getValue(AppId("a1")).complete(Unit)
+        runCurrent()
+
+        assertEquals(emptyList<AppItem>(), appsIn(viewModel))
+        assertEquals(listOf(AppId("a2")), store.apps.keys.toList())
+    }
+
+    // An app's ID is never reused, so data a failed wipe leaves cannot be reached.
+    @Test
+    fun confirmDelete_whenTheWipeFails_stillDeletesTheApp() = runTest {
+        store.save(testApp(id = "a1"))
+        val viewModel = loaded(wipeAppData = { throw IllegalStateException("No WebView") })
+        viewModel.askToDelete(AppId("a1"))
+
+        viewModel.confirmDelete()
+        runCurrent()
+
+        assertEquals(emptyList<AppId>(), store.apps.keys.toList())
+        assertEquals(MainUiState.Content(emptyList()), viewModel.state.value)
+    }
+
+    private fun TestScope.loaded(
+        copySamples: suspend () -> Unit = {},
+        wipeAppData: suspend (AppId) -> Unit = {},
+    ) = MainViewModel(store, copySamples, wipeAppData).also { runCurrent() }
 
     private fun contentOf(viewModel: MainViewModel) = viewModel.state.value as MainUiState.Content
 

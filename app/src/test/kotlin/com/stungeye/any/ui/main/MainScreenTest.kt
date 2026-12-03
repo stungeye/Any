@@ -62,6 +62,15 @@ class MainScreenTest {
     }
 
     @Test
+    fun mainScreen_tapARow_opensThatApp() {
+        show(MainUiState.Content(listOf(TALLY, TODO)))
+
+        composeTestRule.onNodeWithText("To-do").performClick()
+
+        assertEquals(listOf("open a2"), events)
+    }
+
+    @Test
     fun mainScreen_rowMenuDelete_asksToDeleteThatApp() {
         show(MainUiState.Content(listOf(TALLY, TODO)))
 
@@ -105,6 +114,7 @@ class MainScreenTest {
                 MainScreen(
                     state = state,
                     onOpenSettings = { events += "settings" },
+                    onOpenApp = { events += "open ${it.value}" },
                     onAskToDelete = { events += "ask ${it.value}" },
                     onCancelDelete = { events += "cancel" },
                     onConfirmDelete = { events += "confirm" },

@@ -1,6 +1,6 @@
 # Plan: App runtime
 
-Status: ACCEPTED 2026-12-02. Phase 2 is next.
+Status: Phase 2 awaiting review. Accepted 2026-12-02.
 
 ## Goal
 
@@ -106,13 +106,25 @@ Goal: tapping an app runs it, themed, in its own origin, and deleting it wipes i
 Needs from the human: a look at the three samples on the phone, light and dark.
 Core rules: own origin. Device test as in Core rules touched.
 
-- [ ] `runtime/AppPage.kt`: builds the full page from the fragment, the app's name, the shell version, and the theme colours. Plain Kotlin. Tests: the fragment sits inside `<body>`; the title is the app's name, escaped; theme colours appear as CSS variables.
-- [ ] `runtime/AppRequests.kt`: answers every request for `https://<id>.apps.any.stungeye.com`: `/` is the page, `/any/base.css` is Pico plus Any's layer, and everything else is 404. Never returns `null`. Tests (JVM): each path, and a request for another host.
-- [ ] `ui/app/`: `AppRoute` and `AppScreen` with a top bar (name, back arrow with a TalkBack label) over the WebView. A new `OpenApp(id)` key in `NavigationKeys.kt`. WebView settings: JavaScript and DOM storage on; file and content access off. Text follows the phone's font size. Rotation keeps the page (device test: a counter's value survives rotation).
-- [ ] Deleting an app wipes its data: Any loads its own wipe page at the app's origin, then calls `deleteOrigin`, then deletes the folder.
-- [ ] Device test for the own-origin rule, with two test apps.
-- [ ] Check once on the emulator that a backup and restore brings back an app and its saved data (steps in `docs/build-and-release.md`, Backup check).
-- [ ] The three samples, written against the shell and base CSS.
+- [x] `runtime/AppPage.kt`: builds the full page from the fragment, the app's name, the shell version, and the theme colours. Plain Kotlin. Tests: the fragment sits inside `<body>`; the title is the app's name, escaped; theme colours appear as CSS variables.
+- [x] `runtime/AppRequests.kt`: answers every request for `https://<id>.apps.any.stungeye.com`: `/` is the page, `/any/base.css` is Pico plus Any's layer, and everything else is 404. Never returns `null`. Tests (JVM): each path, and a request for another host.
+- [x] `ui/app/`: `AppRoute` and `AppScreen` with a top bar (name, back arrow with a TalkBack label) over the WebView. A new `OpenApp(id)` key in `NavigationKeys.kt`. WebView settings: JavaScript and DOM storage on; file and content access off. Text follows the phone's font size. Rotation keeps the page (device test: a counter's value survives rotation).
+- [x] Deleting an app wipes its data: Any loads its own wipe page at the app's origin, then calls `deleteOrigin`, then deletes the folder.
+- [x] Device test for the own-origin rule, with two test apps.
+- [x] Check once on the emulator that a backup and restore brings back an app and its saved data (steps in `docs/build-and-release.md`, Backup check).
+- [x] The three samples, written against the shell and base CSS.
+
+Findings:
+
+- Each device test was shown to fail when its rule breaks: one origin for every app, or no wipe on delete, fails `AppOriginTest`; no `configChanges` fails the rotation test in `RunAppTest`.
+- The wipe page signals with `addJavascriptInterface`, so Phase 2 does not need androidx.webkit. Phase 3 adds it for the proxy and the document-start script.
+- Rotation keeps the page because `MainActivity` declares `configChanges` for size and orientation. Light or dark, and font scale, still recreate it, so the page reloads with the new values.
+- A WebView in `AndroidView` needs match-parent layout params, or the page's viewport is only as tall as its content.
+- Device tests must wait on a page through the Compose rule (`awaitInApp`). A plain loop stops Compose drawing frames, so a tap never opens the app.
+- Pico's classless build styles no classes. The samples use `type="reset"` for secondary buttons, and no longer repeat the name the top bar shows. Grid Flip's goal is now "Turn every tile off", because lit tiles are the darker ones in the light theme.
+- Backup and restore brought back Tally and its count (cloud mode, 2026-12-03). Device-transfer mode was not tried.
+- The code review found no way for one app to read another's data. Fixed from it: an app being deleted left the list only after its wipe, so it could be opened meanwhile; a wipe that threw crashed Any; `OpenApp` had no `visit`. An ID with capitals gets only 404s. That fails safe, and a test keeps it so: lower-casing it would let two apps share an origin. IDs come only from `AppId.random()`; Phase 5's import must keep it that way. Logged as issue 18: the WebView is not paused in the background.
+- Not checked: the release build, still (see Phase 1).
 
 ### Phase 3: Lock down the network
 
@@ -165,7 +177,10 @@ Core rules: none.
 - 2026-12-02: plan accepted. `docs/spec/runtime.md` written, with its rules marked *(planned)*.
 - 2026-12-02: Phase 1 built: app store, samples, and the list with delete. Delete confirm wording from the human.
 - 2026-12-02: Phase 1 approved by the human.
+- 2026-12-03: Phase 2 built: apps run in their own origin, themed with Pico, and deleting wipes their data. androidx.webkit moved to Phase 3, since the wipe does not need it.
 
 ## Handoff
 
-Phase 2 is next. Start it in a fresh session with `docs/feature-forge.md`, after reading `docs/spec/runtime.md` and this plan's Constraints and Phase 2. Phase 2 starts from: `AppStore` (`apps/`) with `read(id)` for the page; `MainScreen` rows that do nothing on tap yet; and `MainViewModel.confirmDelete`, which calls `AppStore.delete` and is where the data wipe goes in. Phase 2 needs androidx.webkit 1.18.0 and the spike code on `spike/app-origins`. Delete that branch when the plan is finished.
+Phase 2 awaits the human's review: a look at the three samples on the phone, light and dark. Then Phase 3, in a fresh session, with `docs/feature-forge.md`.
+
+Phase 3 starts from: `AppRequests` (`runtime/`), which answers every request and is where the CSP header goes; `newAppWebView` (`runtime/AppWebView.kt`), the one place WebViews for apps are built, where cookies, mixed content, navigation blocking, and the document-start script go; and `AnyApplication`, where the dead proxy can be set before the first WebView. Add androidx.webkit 1.18.0 for `ProxyController` and `addDocumentStartJavaScript`. The spike code is on `spike/app-origins`; delete that branch when the plan is finished. Device tests drive app pages with `testing/AppPages.kt`. Issue number 17 is kept for the WebRTC gap.

@@ -11,18 +11,24 @@ Hard constraints, architecture, and conventions: how the code is built. What the
 
 ## Architecture
 
-The main screen lists apps from `AppStore`. The main, Settings, Provider, and Model screens follow the route, screen, and ViewModel pattern below, on top of `:llm`. A Test call runs in the model form's `viewModelScope`, so it lives through rotation and stops when the form's nav entry is cleared.
+The main screen lists apps from `AppStore`, and the App screen runs one in a WebView. The screens follow the route, screen, and ViewModel pattern below, on top of `:llm`. A Test call runs in the model form's `viewModelScope`, so it lives through rotation and stops when the form's nav entry is cleared.
 
 | Piece              | File                    | Job                                              |
 | ------------------ | ----------------------- | ------------------------------------------------ |
-| `AnyApplication`   | `AnyApplication.kt`     | Builds the one `Llm`, the `AppStore`, and `SampleApps` in the process |
-| `MainActivity`     | `MainActivity.kt`       | Edge-to-edge, `AnyTheme`, hosts `MainNavigation` with the `Llm` settings, keys, and client |
+| `AnyApplication`   | `AnyApplication.kt`     | Builds the one `Llm`, the `AppStore`, `SampleApps`, the asset reader, and `AppDataWiper` in the process |
+| `MainActivity`     | `MainActivity.kt`       | Edge-to-edge, `AnyTheme`, hosts `MainNavigation` with the `Llm` settings, keys, and client, and the apps' pieces |
 | `MainNavigation`   | `Navigation.kt`         | Navigation 3 back stack, `NavDisplay` entries, a ViewModel store for each entry |
 | Navigation keys    | `NavigationKeys.kt`     | One `@Serializable` `NavKey` per destination     |
 | App types          | `apps/App.kt`           | `AppId`, `AppManifest` (the author's `app.json`), `AppInfo` (Any's copy), `App`, and `SHELL_VERSION` |
 | `AppStore`         | `apps/AppStore.kt`, `apps/FileAppStore.kt` | List, read, save, and delete apps in their folders |
 | `SampleApps`       | `apps/SampleApps.kt`    | Copies the samples from `assets/samples/` on first launch |
-| Main screen        | `ui/main/`              | Lists apps, with a row menu to delete one after a confirm. The gear opens Settings |
+| App page           | `runtime/AppPage.kt`    | Builds the whole page: Any's shell, the theme's colours as `--any-*` CSS variables, and the app's fragment |
+| `AppRequests`      | `runtime/AppRequests.kt` | The app's origin, and the answer to every request its page makes: the page, the base CSS, or 404 |
+| App WebView        | `runtime/AppWebView.kt` | Builds a WebView for one app, with its settings and request interceptor |
+| `AppDataWiper`     | `runtime/AppDataWiper.kt` | Deletes an app's WebView data: a wipe page at its origin, then `deleteOrigin` |
+| Base CSS           | `assets/any/`           | Pico 2.1.1's classless build (MIT, unmodified), and `any.css`: Any's colours over Pico's, and the app frame |
+| Main screen        | `ui/main/`              | Lists apps. A tap opens one; a row menu deletes one after a confirm. The gear opens Settings |
+| App screen         | `ui/app/`               | Runs one app under a thin top bar. `PageThemes.kt` maps Material's colours to the page's |
 | Settings           | `ui/settings/`          | Lists providers and whether each has a key, and models with the default |
 | Provider form      | `ui/provider/`          | Adds, edits, and deletes a provider and its key  |
 | Model form         | `ui/model/`             | Adds, edits, deletes, and tests a saved model. Effort labels, and error words in `TestSection.kt` |
@@ -100,6 +106,7 @@ These are the target shape for all new code, and the one place they are written 
   - `app/src/test/kotlin/`, plain JUnit: logic, mapping, ViewModels. No Robolectric.
   - `app/src/test/kotlin/`, on Robolectric: stateless screens and theme resources. Use `@RunWith(AndroidJUnit4::class)`, and the v2 `createComposeRule()` for screens. They run on SDK 37.
   - `app/src/androidTest/kotlin/`, on a device: navigation, app launch, and what Robolectric cannot do for real, such as the WebView, edge-to-edge, key storage, and networking.
+- **WebView in device tests:** `testing/AppPages.kt` runs JavaScript in an open app's page. Wait for a page with `awaitInApp`, which waits through the Compose rule. A plain loop stops Compose drawing frames in a test, so a tap never opens the app.
 - **Names** state the behaviour: `refresh_withNetworkError_showsError`. Backtick names with spaces work in `app/src/test/` only, not in `androidTest`.
 - **One behaviour per test.** No duplicate tests.
 - **Shared fakes and rules** live in one place, not copied into each test file.
@@ -116,9 +123,20 @@ These are the target shape for all new code, and the one place they are written 
 - `:llm` declares `INTERNET`. OkHttp's Android build declares it too, and adds an `androidx.startup` initializer to the merged manifest.
 - JVM tests call a fake provider over HTTPS with `mockwebserver3` and `okhttp-tls` (`ClientHarness`). `LlmClientFormatTest` and `KeyLeakTest` run once for each format in `FormatFixture.kt`.
 
+## App runtime
+
+- Each app runs at `https://<id>.apps.any.stungeye.com`. A request interceptor answers every request itself, from `AppRequests`, so nothing reaches the network. The host is never resolved.
+- One WebView per open app, built by `newAppWebView`: JavaScript and DOM storage on, file and content access off, and `textZoom` set from the phone's font scale. Its layout params are match-parent: with wrap-content, the page's viewport is only as tall as its content.
+- The App screen builds the page once, with the colours and font scale of the moment, and destroys the WebView when it leaves composition.
+- Rotation must not reload the page, so `MainActivity` handles size and orientation changes itself (`configChanges`). A change of light or dark, font scale, or locale still recreates the activity, which reloads the page with the new values.
+- `AppDataWiper` runs its wipe page in a WebView that is never shown, with a JavaScript interface it calls when done. It waits at most 10 seconds, then calls `deleteOrigin` either way. An app's ID is never reused, so data a failed wipe leaves cannot be reached by any app.
+- `MainViewModel` takes an app off the list as soon as the delete is confirmed, so it cannot be opened or deleted again while its data is wiped. It wipes the data before deleting the folder, so if Any stops halfway the app is listed again on the next launch, and deleting it again finishes the job. A wipe that throws, such as with no WebView, still lets the folder be deleted.
+- `OpenApp` carries a `visit`, like the form keys, so an app that is still closing is never reused.
+
 ## Manifest
 
 - `windowSoftInputMode="adjustResize"` sits on `<activity>`. On `<application>`, Android ignores it.
+- `configChanges` on `MainActivity` lists the size and orientation changes it handles itself (see App runtime).
 
 ## Persistence and backup
 
@@ -129,4 +147,5 @@ These are the target shape for all new code, and the one place they are written 
 - Each provider's key is one file in `noBackupFilesDir/llm/`, named by a hash of the provider's ID. It holds the IV, then the encrypted key. The provider's host and ID are authenticated with it, so it decrypts only for that pair. The host is as OkHttp, which makes the calls, reads it: lower case, and an IPv6 address without brackets. Its AES key is in Keystore, under `com.stungeye.llm.api-key.` and the same hash. Changing any of these loses every saved key.
 - Every save makes a fresh AES key for that provider, so a broken one needs no special case. Deleting a key deletes the file, then the AES key. If the AES key cannot be deleted, it stays, unused.
 - Keys are saved, deleted, and checked under the same lock as settings changes, so a key is never tied to a host that is no longer saved.
-- `allowBackup="true"`, with `data_extraction_rules.xml` wired in the manifest. It is still empty, so everything is backed up except the no-backup and cache folders. Put anything sensitive or device-specific, such as tokens or device IDs, in the no-backup folder, or add excludes first.
+- An app's saved data (`localStorage`, IndexedDB, Cache Storage) is in WebView's own folder, `app_webview/`, keyed by the app's origin.
+- `allowBackup="true"`, with `data_extraction_rules.xml` wired in the manifest. It is still empty, so everything is backed up except the no-backup and cache folders. That includes the app folders and `app_webview/`, so apps keep their saved data through a restore (checked once on the emulator, 2026-12-03). Put anything sensitive or device-specific, such as tokens or device IDs, in the no-backup folder, or add excludes first.

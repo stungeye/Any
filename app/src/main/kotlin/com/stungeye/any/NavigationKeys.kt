@@ -1,6 +1,7 @@
 package com.stungeye.any
 
 import androidx.navigation3.runtime.NavKey
+import com.stungeye.any.apps.AppId
 import com.stungeye.llm.ProviderId
 import com.stungeye.llm.SavedModelId
 import java.util.UUID
@@ -9,6 +10,14 @@ import kotlinx.serialization.Serializable
 @Serializable data object Main : NavKey
 
 @Serializable data object Settings : NavKey
+
+/** Like [EditProvider]: each opening is its own screen, so an app still closing is never reused. */
+@Serializable
+data class OpenApp(val id: AppId, val visit: String) : NavKey {
+    companion object {
+        fun of(id: AppId) = OpenApp(id, newVisit())
+    }
+}
 
 /**
  * A new provider gets its ID here, so the form keeps it if Android kills the app. [visit] makes

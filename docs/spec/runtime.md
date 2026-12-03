@@ -13,23 +13,24 @@ The list:
 
 - The main screen lists apps sorted by name. Each row shows the name, with the description as a second line. "No apps yet" shows when there are none.
 - Three sample apps (a tally counter, a to-do list, and a small grid game) are copied in on first launch. A deleted sample does not come back.
-- Deleting an app, from its row's menu, asks first: "Delete *name*?", then "Its saved data is deleted too. The data cannot be restored." It deletes the app. Deleting its saved data with it is *(planned)*.
+- Deleting an app, from its row's menu, asks first: "Delete *name*?", then "Its saved data is deleted too. The data cannot be restored." It deletes the app's saved data, then the app.
 
 Running an app:
 
-- Tapping an app opens it full-screen under a top bar with its name and a back arrow. Back returns to the list. *(planned)*
-- Any builds the page from its own shell and the app's fragment. The base CSS styles plain HTML in Any's colours, light or dark as the phone is. Text follows the phone's font size. *(planned)*
-- Rotation keeps the app as it is. If Android kills Any in the background, the app starts again from the beginning. *(planned)*
+- Tapping an app opens it full-screen under a thin top bar with its name and a back arrow. Back returns to the list.
+- Any builds the page from its own shell and the app's fragment. The base CSS styles plain HTML in Any's colours, light or dark as the phone is. Text follows the phone's font size.
+- Rotation keeps the app as it is. If Android kills Any in the background, the app starts again from the beginning. Switching between light and dark, or changing the font size, also starts it again, in the new colours or size.
+- An app whose files cannot be read shows "This app could not be opened."
 - `alert`, `confirm`, and `prompt` show as Any's own dialogs. *(planned)*
 - An uncaught error shows a bar that can be dismissed or expanded to show the message. *(planned)*
 
 Isolation and network:
 
-- Each app has its own origin, so it cannot read another app's saved data. *(planned)*
+- Each app has its own origin, so it cannot read another app's saved data.
 - Apps reach nothing outside their own origin: no requests, no sockets, no links that leave the page. *(planned)*
 - WebRTC is removed from the app's page. An app written to get around this can still send data out over WebRTC (issue 17 in `docs/no-fix-issues.md`). It can never send keys, which apps never see. *(planned)*
 - Cookies are off. *(planned)*
-- Apps and their saved data are backed up. *(planned)*
+- Apps and their saved data are backed up.
 
 Import:
 
@@ -47,20 +48,23 @@ An app is a folder with two files. The author writes:
 { "formatVersion": 1, "name": "Tally", "description": "Count things with one tap." }
 ```
 
-`app.html`, a fragment that Any puts inside `<body>`. Use `header`, `main`, and `footer` for the frame; only `main` scrolls.
+`app.html`, a fragment that Any puts inside `<body>`. Use `header`, `main`, and `footer` for the frame; only `main` scrolls. Any's top bar shows the app's name, so the page does not repeat it.
 
 ```html
 <style>
   main { display: grid; place-items: center; }
 </style>
-<header><h1>Tally</h1></header>
 <main><button id="add">0</button></main>
+<footer><button id="reset" type="reset">Reset</button></footer>
 <script>
   const add = document.getElementById("add");
   add.textContent = localStorage.getItem("count") ?? "0";
   add.onclick = () => localStorage.setItem("count", (add.textContent = +add.textContent + 1));
+  document.getElementById("reset").onclick = () => localStorage.setItem("count", (add.textContent = 0));
 </script>
 ```
+
+The base CSS is Pico's classless build, which styles elements, not classes. A `type="reset"` button gets the secondary colours. Any's colours are CSS variables named after Material's colour roles, such as `--any-primary` and `--any-on-surface`. Pico's own variables, such as `--pico-primary-background`, are set from them.
 
 Any adds its own fields to its copy of `app.json`: the app's ID, created and updated dates, shell version, and the source URL of an imported app. Each app runs at `https://<id>.apps.any.stungeye.com`.
 

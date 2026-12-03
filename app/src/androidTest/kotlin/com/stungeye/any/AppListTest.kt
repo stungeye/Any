@@ -10,7 +10,6 @@ import com.stungeye.any.apps.App
 import java.io.File
 import kotlinx.coroutines.runBlocking
 import org.junit.After
-import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
 
@@ -46,11 +45,12 @@ class AppListTest {
         composeTestRule.onNodeWithText("Delete Tally?").assertIsDisplayed()
         composeTestRule.onNodeWithText("Delete").performClick()
 
-        composeTestRule.waitUntil(WAIT_MILLIS) {
-            composeTestRule.onAllNodes(hasText("Tally")).fetchSemanticsNodes().isEmpty()
-        }
+        composeTestRule.onNodeWithText("Tally").assertDoesNotExist()
         composeTestRule.onNodeWithText("To-do").assertIsDisplayed()
-        assertFalse(File(app.filesDir, "apps/${tally.value}").exists())
+        // The row goes at once; the folder goes once the app's data is wiped.
+        composeTestRule.waitUntil(WAIT_MILLIS) {
+            !File(app.filesDir, "apps/${tally.value}").exists()
+        }
     }
 
     private fun waitFor(text: String) {
