@@ -62,7 +62,11 @@ Answers:
 
 Proposed design: three layers. The CSP header on every app page. An interceptor that answers every request and never returns `null`. A dead proxy for all WebView traffic. Mixed content stays blocked, and cookies are off.
 
-Still open, for a second short spike (about 15 minutes): see question 9 (WebRTC) and question 10 (deletion).
+Second spike, same day and branch:
+
+9. **Removing WebRTC with a script is not airtight.** A document-start script (`WebViewCompat.addDocumentStartJavaScript`) removed the WebRTC APIs from the page and from `srcdoc` iframes. It does not run in a new `about:blank` iframe, or one filled by `document.write`. The app took `RTCPeerConnection` from such an iframe and sent STUN packets. Patching more ways in from JS is a losing game: `window[0]` and `javascript:` URLs cannot be patched. androidx.webkit 1.18 has no WebRTC setting.
+10. **Wiping first, then `deleteOrigin`, works.** A page of Any's own at the app's origin cleared `localStorage`, `sessionStorage`, IndexedDB, and Cache Storage. After a restart the app's origin read nothing back, and another app's data was untouched. The old values stay in LevelDB's log file on disk until it compacts, but no web API can read them.
+11. **Deleting a profile did not work as tried.** At the next launch, `deleteProfile` returned `false` and the data stayed. Not worth chasing, since wiping works.
 
 ## Open questions
 
@@ -74,8 +78,10 @@ Still open, for a second short spike (about 15 minutes): see question 9 (WebRTC)
 6. Decided 2026-12-02: generated apps do not suggest models, so the model core rule changes (see Spec changes).
 7. Decided 2026-12-02: three sample apps (tally, to-do, grid game), copied in on first launch. Any assigns app IDs. Re-importing a URL updates that app. Import checks and messages as in Constraints. Text follows the phone's font size.
 8. Open: how to tell apart two apps with the same name? Suggested: each list row shows the name, with the description as a second line. Two apps with the same name and description are rare; rename (generator plan) fixes it.
-9. Open: how to block WebRTC? Suggested: inject a script at document start in every frame (`WebViewCompat.addDocumentStartJavaScript`) that removes `RTCPeerConnection` and the related APIs before any app code runs. Spike it: check the app cannot get them back through a new `about:blank` or `srcdoc` iframe. If it can, decide whether to accept the gap and log it in `docs/no-fix-issues.md`.
-10. Open: how to delete all of an app's data? Suggested: before `deleteOrigin`, load a small page of Any's own at the app's origin that clears `localStorage`, IndexedDB, and Cache Storage. Spike it, with a restart. The other choice is one profile per app, deleted on the next launch, which isolates even more but adds a delay and more code.
+9. Open: what to do about WebRTC? Choices:
+   - **A. Accept the gap for now (suggested).** Remove the WebRTC APIs from the page with the document-start script, so ordinary code cannot use them. Log the gap in `docs/no-fix-issues.md`: an app written to get around this can still send data out over WebRTC. It can never send keys, which apps never see. The generator's check step can flag `RTCPeerConnection` and `about:blank` iframes. Revisit before any public release.
+   - **B. Close it fully.** Run apps in a second, small APK with no `INTERNET` permission, so its WebView cannot open any socket. The bridge then talks to Any across processes. Airtight, but two installs, and much more work.
+10. Open: how to delete an app's data? Suggested: load a wipe page of Any's own at the app's origin, then `deleteOrigin` (proven in the second spike).
 11. Open: which host name? Suggested: `<id>.apps.any.stungeye.com`. Both worked the same, and with the dead proxy neither is ever looked up. A domain we own can never belong to someone else.
 
 ## Progress log
@@ -84,7 +90,8 @@ Still open, for a second short spike (about 15 minutes): see question 9 (WebRTC)
 - 2026-12-02: round 2 answered: public GitHub import, lifecycle, dialogs and errors, base CSS, links.
 - 2026-12-02: round 3 answered: sample apps, IDs and re-import, import checks, font size, spike time limit.
 - 2026-12-02: origin spike run. Own origins work. Network needs CSP, interceptor, and a dead proxy. WebRTC and data deletion need a second short spike.
+- 2026-12-02: second spike run. Wiping then `deleteOrigin` deletes an app's data. WebRTC cannot be fully blocked from JS.
 
 ## Handoff
 
-Planning, after the first spike. Rounds 1 to 3 settled everything in Constraints. The spike (branch `spike/app-origins`, results above) showed own origins work and that blocking the network needs three layers. Open: questions 8 to 11. Next: the human answers them, then a second short spike on the same branch for WebRTC and deletion. Then write the phases and ask for "mind meld confirmed".
+Planning, after both spikes. Rounds 1 to 3 settled everything in Constraints. The spikes (branch `spike/app-origins`, results above) showed own origins work, that blocking the network needs three layers, that wiping then `deleteOrigin` deletes data, and that WebRTC cannot be fully blocked from JS. Open: questions 8 to 11, with question 9 (WebRTC) the big one. Next: the human answers them. Then write the phases and ask for "mind meld confirmed".
