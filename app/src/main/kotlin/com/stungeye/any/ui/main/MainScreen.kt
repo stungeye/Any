@@ -4,24 +4,57 @@ import android.content.res.Configuration
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.CenterAlignedTopAppBar
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.stungeye.any.R
+import com.stungeye.any.apps.AppId
+import com.stungeye.any.ui.common.DeleteDialog
 import com.stungeye.any.ui.theme.AnyTheme
+
+@Composable
+fun MainRoute(viewModel: MainViewModel, onOpenSettings: () -> Unit, modifier: Modifier = Modifier) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    MainScreen(
+        state = state,
+        onOpenSettings = onOpenSettings,
+        onAskToDelete = viewModel::askToDelete,
+        onCancelDelete = viewModel::cancelDelete,
+        onConfirmDelete = viewModel::confirmDelete,
+        modifier = modifier,
+    )
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MainScreen(onOpenSettings: () -> Unit, modifier: Modifier = Modifier) {
+fun MainScreen(
+    state: MainUiState,
+    onOpenSettings: () -> Unit,
+    onAskToDelete: (AppId) -> Unit,
+    onCancelDelete: () -> Unit,
+    onConfirmDelete: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     Scaffold(
         modifier = modifier,
         topBar = {
@@ -38,11 +71,65 @@ fun MainScreen(onOpenSettings: () -> Unit, modifier: Modifier = Modifier) {
             )
         },
     ) { innerPadding ->
-        Box(
-            modifier = Modifier.fillMaxSize().padding(innerPadding),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(stringResource(R.string.main_no_apps))
+        when (state) {
+            MainUiState.Loading -> {}
+            is MainUiState.Content -> {
+                if (state.apps.isEmpty()) {
+                    Box(
+                        modifier = Modifier.fillMaxSize().padding(innerPadding),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(stringResource(R.string.main_no_apps))
+                    }
+                } else {
+                    LazyColumn(contentPadding = innerPadding) {
+                        items(state.apps, key = { it.id.value }) { app ->
+                            AppRow(app, onDelete = { onAskToDelete(app.id) })
+                        }
+                    }
+                }
+                state.askingToDelete?.let { app ->
+                    DeleteDialog(
+                        title = stringResource(R.string.main_delete_question, app.name),
+                        explanation = stringResource(R.string.main_delete_explanation),
+                        onYes = onConfirmDelete,
+                        onNo = onCancelDelete,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AppRow(app: AppItem, onDelete: () -> Unit, modifier: Modifier = Modifier) {
+    ListItem(
+        headlineContent = { Text(app.name) },
+        // Merged, so TalkBack reads the name and description as one row.
+        modifier = modifier.semantics(mergeDescendants = true) {},
+        supportingContent = { Text(app.description) },
+        trailingContent = { RowMenu(app.name, onDelete) },
+    )
+}
+
+@Composable
+private fun RowMenu(appName: String, onDelete: () -> Unit, modifier: Modifier = Modifier) {
+    var open by remember { mutableStateOf(false) }
+    Box(modifier = modifier) {
+        IconButton(onClick = { open = true }) {
+            Icon(
+                painterResource(R.drawable.ic_more),
+                stringResource(R.string.main_app_options, appName),
+            )
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.delete)) },
+                onClick = {
+                    open = false
+                    onDelete()
+                },
+            )
         }
     }
 }
@@ -55,5 +142,25 @@ fun MainScreen(onOpenSettings: () -> Unit, modifier: Modifier = Modifier) {
 )
 @Composable
 private fun MainScreenPreview() {
-    AnyTheme { MainScreen(onOpenSettings = {}) }
+    val apps =
+        listOf(
+            AppItem(AppId("a1"), "Grid Flip", "Tap a tile to flip it and its neighbours."),
+            AppItem(AppId("a2"), "Tally", "Count things with one tap."),
+        )
+    AnyTheme { MainScreen(MainUiState.Content(apps), {}, {}, {}, {}) }
+}
+
+@Preview(name = "Empty", showSystemUi = true)
+@Composable
+private fun MainScreenEmptyPreview() {
+    AnyTheme { MainScreen(MainUiState.Content(emptyList()), {}, {}, {}, {}) }
+}
+
+@Preview(name = "Asking to delete", showSystemUi = true)
+@Composable
+private fun MainScreenAskingPreview() {
+    val tally = AppItem(AppId("a1"), "Tally", "Count things with one tap.")
+    AnyTheme {
+        MainScreen(MainUiState.Content(listOf(tally), askingToDelete = tally), {}, {}, {}, {})
+    }
 }

@@ -138,6 +138,7 @@ tasks.matching { it.name == "preReleaseBuild" }.configureEach { dependsOn(checkR
 dependencies {
     val composeBom = platform(libs.androidx.compose.bom)
     implementation(project(":llm"))
+    implementation(libs.kotlinx.serialization.json)
 
     implementation(composeBom)
     androidTestImplementation(composeBom)

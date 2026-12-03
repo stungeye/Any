@@ -11,9 +11,9 @@
 
 The list:
 
-- The main screen lists apps sorted by name. Each row shows the name, with the description as a second line. "No apps yet" shows when there are none. *(planned)*
-- Three sample apps (a tally counter, a to-do list, and a small grid game) are copied in on first launch. A deleted sample does not come back. *(planned)*
-- Deleting an app asks first. It deletes the app and all its saved data. *(planned)*
+- The main screen lists apps sorted by name. Each row shows the name, with the description as a second line. "No apps yet" shows when there are none.
+- Three sample apps (a tally counter, a to-do list, and a small grid game) are copied in on first launch. A deleted sample does not come back.
+- Deleting an app, from its row's menu, asks first: "Delete *name*?", then "Its saved data is deleted too. The data cannot be restored." It deletes the app. Deleting its saved data with it is *(planned)*.
 
 Running an app:
 

@@ -12,6 +12,6 @@ class MainActivityTest {
 
     @Test
     fun mainActivity_onLaunch_showsMainScreen() {
-        composeTestRule.onNodeWithText("No apps yet").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Any").assertIsDisplayed()
     }
 }

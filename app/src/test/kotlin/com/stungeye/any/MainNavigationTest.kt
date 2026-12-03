@@ -10,6 +10,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.stungeye.any.testing.FakeAppStore
 import com.stungeye.any.testing.FakeLlm
 import com.stungeye.any.testing.TEST_KEY
 import com.stungeye.any.ui.theme.AnyTheme
@@ -31,7 +32,9 @@ class MainNavigationTest {
     @Test
     fun back_whileSaving_staysOnTheForm_untilTheSaveIsDone() {
         composeTestRule.setContent {
-            AnyTheme { MainNavigation(llm.settings, llm.keys, llm.client) }
+            AnyTheme {
+                MainNavigation(llm.settings, llm.keys, llm.client, FakeAppStore(), copySamples = {})
+            }
         }
         composeTestRule.onNodeWithContentDescription("Settings").performClick()
         composeTestRule.onNodeWithText("Add provider").performClick()

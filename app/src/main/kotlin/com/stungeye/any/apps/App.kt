@@ -1,0 +1,37 @@
+package com.stungeye.any.apps
+
+import java.util.UUID
+import kotlin.time.Instant
+import kotlinx.serialization.Serializable
+
+/** Random and never reused. Also the app's folder name, and later its origin's host label. */
+@JvmInline
+@Serializable
+value class AppId(val value: String) {
+    companion object {
+        fun random() = AppId(UUID.randomUUID().toString())
+    }
+}
+
+/** The version of Any's shell that new apps are written for. */
+const val SHELL_VERSION = 1
+
+/** `app.json` as the app's author writes it. */
+@Serializable
+data class AppManifest(val formatVersion: Int, val name: String, val description: String)
+
+/** Any's copy of `app.json`: what the author wrote, plus Any's own fields. */
+@Serializable
+data class AppInfo(
+    val formatVersion: Int,
+    val name: String,
+    val description: String,
+    val id: AppId,
+    val created: Instant,
+    val updated: Instant,
+    val shellVersion: Int,
+    val sourceUrl: String? = null,
+)
+
+/** [html] is the body fragment in `app.html`. */
+data class App(val info: AppInfo, val html: String)

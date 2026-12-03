@@ -11,15 +11,18 @@ Hard constraints, architecture, and conventions: how the code is built. What the
 
 ## Architecture
 
-The main screen has no data yet. The Settings, Provider, and Model screens follow the route, screen, and ViewModel pattern below, on top of `:llm`. A Test call runs in the model form's `viewModelScope`, so it lives through rotation and stops when the form's nav entry is cleared.
+The main screen lists apps from `AppStore`. The main, Settings, Provider, and Model screens follow the route, screen, and ViewModel pattern below, on top of `:llm`. A Test call runs in the model form's `viewModelScope`, so it lives through rotation and stops when the form's nav entry is cleared.
 
 | Piece              | File                    | Job                                              |
 | ------------------ | ----------------------- | ------------------------------------------------ |
-| `AnyApplication`   | `AnyApplication.kt`     | Builds the one `Llm` in the process              |
+| `AnyApplication`   | `AnyApplication.kt`     | Builds the one `Llm`, the `AppStore`, and `SampleApps` in the process |
 | `MainActivity`     | `MainActivity.kt`       | Edge-to-edge, `AnyTheme`, hosts `MainNavigation` with the `Llm` settings, keys, and client |
 | `MainNavigation`   | `Navigation.kt`         | Navigation 3 back stack, `NavDisplay` entries, a ViewModel store for each entry |
 | Navigation keys    | `NavigationKeys.kt`     | One `@Serializable` `NavKey` per destination     |
-| `MainScreen`       | `ui/main/MainScreen.kt` | Stateless: top bar with the gear, and the empty message |
+| App types          | `apps/App.kt`           | `AppId`, `AppManifest` (the author's `app.json`), `AppInfo` (Any's copy), `App`, and `SHELL_VERSION` |
+| `AppStore`         | `apps/AppStore.kt`, `apps/FileAppStore.kt` | List, read, save, and delete apps in their folders |
+| `SampleApps`       | `apps/SampleApps.kt`    | Copies the samples from `assets/samples/` on first launch |
+| Main screen        | `ui/main/`              | Lists apps, with a row menu to delete one after a confirm. The gear opens Settings |
 | Settings           | `ui/settings/`          | Lists providers and whether each has a key, and models with the default |
 | Provider form      | `ui/provider/`          | Adds, edits, and deletes a provider and its key  |
 | Model form         | `ui/model/`             | Adds, edits, deletes, and tests a saved model. Effort labels, and error words in `TestSection.kt` |
@@ -119,6 +122,8 @@ These are the target shape for all new code, and the one place they are written 
 
 ## Persistence and backup
 
+- Each app is a folder, `filesDir/apps/<id>/`, holding `app.html` and `app.json` (`AppInfo`). Each file is written to a temporary file, then moved into place: `app.html` first, so a half-saved new app has no `app.json`. A folder with a missing or unreadable `app.json`, or one whose ID is not the folder's name, is left out of the list.
+- `filesDir/samples-copied` records that the samples were copied in, so a deleted sample does not come back. The main screen's ViewModel copies them before its first list. If a copy fails, the next launch tries again.
 - Providers and saved models are one JSON file, `filesDir/llm/settings.json`, with a version number. A save writes a temporary file, then moves it into place, so a crash cannot leave half a file. Changing a saved property or enum name changes the format.
 - A file with bad content, or another version, is renamed to `settings-unreadable-N.json` in the same folder. If the disk cannot read the file, it stays in place, the read throws `IOException`, and the next read tries again.
 - Each provider's key is one file in `noBackupFilesDir/llm/`, named by a hash of the provider's ID. It holds the IV, then the encrypted key. The provider's host and ID are authenticated with it, so it decrypts only for that pair. The host is as OkHttp, which makes the calls, reads it: lower case, and an IPv6 address without brackets. Its AES key is in Keystore, under `com.stungeye.llm.api-key.` and the same hash. Changing any of these loses every saved key.

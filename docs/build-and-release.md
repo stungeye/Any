@@ -163,9 +163,10 @@ An agent never uploads or publishes.
 
 Grows with the app. Run on a device before each release. `tools/screen.ps1` can drive it (see Driving the screens).
 
-1. Launch the app: the main screen shows with "Any" in the top bar and "No apps yet".
-2. Tap the gear: Settings opens. Back returns to the main screen.
-3. Add each provider below with a made-up key (never a real one), then a model on it at Low. Open the model and tap Test: it says "The provider did not accept the key." This checks that R8 kept what each call needs. Delete the provider afterwards.
+1. Launch the app on a fresh install: the main screen shows "Any" in the top bar, and lists Grid Flip, Tally, and To-do, each with a description.
+2. Open a sample's row menu and tap Delete: the confirm names it. Delete removes it from the list.
+3. Tap the gear: Settings opens. Back returns to the main screen.
+4. Add each provider below with a made-up key (never a real one), then a model on it at Low. Open the model and tap Test: it says "The provider did not accept the key." This checks that R8 kept what each call needs. Delete the provider afterwards.
    - Claude, with `claude-haiku-5-5`.
    - OpenAI, with `gpt-5-mini`. The form fills in `https://api.openai.com/v1`.
    - Gemini, with `gemini-3.8-flash`. The form fills in `https://generativelanguage.googleapis.com/v1`. Gemini answers a bad key with status 400, so this checks that it is read as one.

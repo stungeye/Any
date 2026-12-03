@@ -1,0 +1,14 @@
+<style>
+  main { display: grid; place-items: center; }
+  #add { font-size: 3rem; min-width: 8rem; }
+</style>
+<header><h1>Tally</h1></header>
+<main><button id="add">0</button></main>
+<footer><button id="reset" class="secondary">Reset</button></footer>
+<script>
+  const add = document.getElementById("add");
+  const show = (count) => localStorage.setItem("count", (add.textContent = count));
+  add.textContent = localStorage.getItem("count") ?? "0";
+  add.onclick = () => show(+add.textContent + 1);
+  document.getElementById("reset").onclick = () => show(0);
+</script>

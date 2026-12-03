@@ -55,7 +55,7 @@ class SettingsNavigationTest {
 
         pressBack()
 
-        composeTestRule.onNodeWithText("No apps yet").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Any").assertIsDisplayed()
     }
 
     @Test
@@ -64,7 +64,7 @@ class SettingsNavigationTest {
 
         tapBackArrow()
 
-        composeTestRule.onNodeWithText("No apps yet").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Any").assertIsDisplayed()
     }
 
     @Test

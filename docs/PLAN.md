@@ -1,6 +1,6 @@
 # Plan: App runtime
 
-Status: ACCEPTED 2026-12-02. Phase 1 is next.
+Status: Phase 1 awaiting review.
 
 ## Goal
 
@@ -86,13 +86,20 @@ Run 2026-12-02 on the emulator (WebView on API 36.1). Code on branch `spike/app-
 ### Phase 1: Store and list apps
 
 Goal: the main screen lists stored apps, the samples arrive on first launch, and an app can be deleted.
-Needs from the human: the wording of the delete confirm.
+Needs from the human: the wording of the delete confirm. Decided 2026-12-02: "Delete <name>?", then "Its saved data is deleted too. The data cannot be restored."
 Core rules: none.
 
-- [ ] `apps/AppStore.kt`: an interface to list, read, save, and delete apps. `apps/FileAppStore.kt` keeps them in `filesDir/apps/<id>/`, and writes each file to a temporary file first, then moves it into place. First tests (JVM, temp folder): a saved app lists back with its fields; the list is sorted by name; a folder with a bad or missing `app.json` is left out, not fatal.
-- [ ] `apps/SampleApps.kt`: copies the three samples from `assets/samples/` on first launch, once. Tests: they appear on the first run; a deleted sample does not come back on the next run. Sample content can stay simple until Phase 2 can run it.
-- [ ] `ui/main/`: a `MainViewModel` and `MainRoute`. `MainScreen` takes the list: name and description per row, or "No apps yet". A row menu offers Delete, with a confirm. Tests: ViewModel (JVM), screen states (Robolectric).
-- [ ] Device test: on a fresh install the three samples are listed; deleting one removes it from the list and its folder.
+- [x] `apps/AppStore.kt`: an interface to list, read, save, and delete apps. `apps/FileAppStore.kt` keeps them in `filesDir/apps/<id>/`, and writes each file to a temporary file first, then moves it into place. First tests (JVM, temp folder): a saved app lists back with its fields; the list is sorted by name; a folder with a bad or missing `app.json` is left out, not fatal.
+- [x] `apps/SampleApps.kt`: copies the three samples from `assets/samples/` on first launch, once. Tests: they appear on the first run; a deleted sample does not come back on the next run. Sample content can stay simple until Phase 2 can run it.
+- [x] `ui/main/`: a `MainViewModel` and `MainRoute`. `MainScreen` takes the list: name and description per row, or "No apps yet". A row menu offers Delete, with a confirm. Tests: ViewModel (JVM), screen states (Robolectric).
+- [x] Device test: on a fresh install the three samples are listed; deleting one removes it from the list and its folder.
+
+Findings:
+
+- `MainViewModel` copies the samples before its first list, so they never arrive after an empty list shows. `filesDir/samples-copied` marks the copy as done. A failed copy is retried on the next launch.
+- `MainActivityTest` and `SettingsNavigationTest` looked for "No apps yet" to find the main screen. They now look for the "Any" title. `AppListTest` puts back the sample it deletes, so other tests in the run still see all three.
+- The grid game sample is Grid Flip: tap a tile to flip it and its neighbours, and make every tile dark. Phase 2 rewrites all three samples against the shell.
+- Not checked: the release build. `kotlinx.serialization` is new in `:app`, so the next release smoke test checks the list there.
 
 ### Phase 2: Run an app in its own origin
 
@@ -157,7 +164,8 @@ Core rules: none.
 - 2026-12-02: two spikes run on `spike/app-origins`. Own origins work; the network needs three layers; WebRTC cannot be fully blocked from JS; wiping then `deleteOrigin` deletes data.
 - 2026-12-02: WebRTC gap accepted for now. Phases written.
 - 2026-12-02: plan accepted. `docs/spec/runtime.md` written, with its rules marked *(planned)*.
+- 2026-12-02: Phase 1 built: app store, samples, and the list with delete. Delete confirm wording from the human.
 
 ## Handoff
 
-Phase 1 is next. Start it in a fresh session with `docs/feature-forge.md`. Read `docs/spec/runtime.md`, then this plan's Constraints and Phase 1. Phase 1 needs no WebView: it is storage, the samples copied from assets, and the list screen with delete. Ask the human for the delete confirm's wording at the start. The first step is the first `FileAppStore` test: a saved app lists back with its fields. Delete `spike/app-origins` when the plan is finished; until then it holds the spike code that Phases 2 and 3 can look at.
+Phase 1 is awaiting the human's review. Once they OK it, Phase 2 is next: start it in a fresh session with `docs/feature-forge.md`, after reading `docs/spec/runtime.md` and this plan's Constraints and Phase 2. Phase 2 starts from: `AppStore` (`apps/`) with `read(id)` for the page; `MainScreen` rows that do nothing on tap yet; and `MainViewModel.confirmDelete`, which calls `AppStore.delete` and is where the data wipe goes in. Phase 2 needs androidx.webkit 1.18.0 and the spike code on `spike/app-origins`. Delete that branch when the plan is finished.

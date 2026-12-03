@@ -1,10 +1,10 @@
 # Any
 
-Any is a Kotlin Android app that makes small personal apps from a text description. What it does and why is in `docs/spec/overview.md`. Today it has an empty main screen and the LLM provider and model settings.
+Any is a Kotlin Android app that makes small personal apps from a text description. What it does and why is in `docs/spec/overview.md`. Today it lists stored apps, with three samples on first launch, and has the LLM provider and model settings. Apps cannot be opened yet.
 
 ## Screens
 
-- **Main:** shows "No apps yet". The gear opens Settings.
+- **Main:** lists apps by name, with each one's description. A row's menu deletes the app after a confirm. The gear opens Settings.
 - **Settings:** lists LLM providers and whether each has a key, then saved models. A radio button picks the default model.
 - **Provider:** adds, edits, or deletes a provider and its key.
 - **Model:** adds, edits, or deletes a saved model: its provider, model ID, effort, and token limit. Test streams a short reply from a saved model.
@@ -33,7 +33,8 @@ There are two modules. `:app` is the app. `:llm` is a library that talks to LLM 
 
 Kotlin source root: `app/src/main/kotlin/com/stungeye/any/`.
 
-- Entry point: `MainActivity.kt`, with `AnyApplication.kt` holding the `Llm`
+- Entry point: `MainActivity.kt`, with `AnyApplication.kt` holding the `Llm` and the app store
+- Stored apps: `apps/`, with the samples in `app/src/main/assets/samples/`
 - Navigation: `Navigation.kt` (back stack and destinations) and `NavigationKeys.kt` (one key per destination)
 - Screens: `ui/<feature>/`, with the theme in `ui/theme/`
 - Tests: `app/src/test/` (JVM: logic and screens) and `app/src/androidTest/` (on a device)

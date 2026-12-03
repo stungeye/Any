@@ -1,0 +1,39 @@
+<header><h1>To-do</h1></header>
+<main><ul id="list"></ul></main>
+<footer>
+  <form id="add">
+    <input id="text" placeholder="Something to do" required>
+    <button>Add</button>
+  </form>
+</footer>
+<script>
+  const list = document.getElementById("list");
+  let items = JSON.parse(localStorage.getItem("items") ?? "[]");
+  const save = () => localStorage.setItem("items", JSON.stringify(items));
+  function show() {
+    list.replaceChildren(...items.map((item, i) => {
+      const row = document.createElement("li");
+      const box = document.createElement("input");
+      box.type = "checkbox";
+      box.checked = item.done;
+      box.onchange = () => { item.done = box.checked; save(); };
+      const label = document.createElement("label");
+      label.append(box, " ", item.text);
+      const remove = document.createElement("button");
+      remove.textContent = "Remove";
+      remove.className = "secondary";
+      remove.onclick = () => { items.splice(i, 1); save(); show(); };
+      row.append(label, remove);
+      return row;
+    }));
+  }
+  document.getElementById("add").onsubmit = (event) => {
+    event.preventDefault();
+    const text = document.getElementById("text");
+    items.push({ text: text.value, done: false });
+    text.value = "";
+    save();
+    show();
+  };
+  show();
+</script>
