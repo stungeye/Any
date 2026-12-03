@@ -1,6 +1,6 @@
 # Plan: App runtime
 
-Status: Phase 2 awaiting review. Accepted 2026-12-02.
+Status: ACCEPTED 2026-12-02. Phase 3 is next.
 
 ## Goal
 
@@ -116,14 +116,9 @@ Core rules: own origin. Device test as in Core rules touched.
 
 Findings:
 
-- Each device test was shown to fail when its rule breaks: one origin for every app, or no wipe on delete, fails `AppOriginTest`; no `configChanges` fails the rotation test in `RunAppTest`.
-- The wipe page signals with `addJavascriptInterface`, so Phase 2 does not need androidx.webkit. Phase 3 adds it for the proxy and the document-start script.
-- Rotation keeps the page because `MainActivity` declares `configChanges` for size and orientation. Light or dark, and font scale, still recreate it, so the page reloads with the new values.
-- A WebView in `AndroidView` needs match-parent layout params, or the page's viewport is only as tall as its content.
+- Rotation keeps the page because `MainActivity` declares `configChanges` for size and orientation, so the activity is not recreated (matters for Phase 4's dialogs). Light or dark, and font scale, still recreate it.
 - Device tests must wait on a page through the Compose rule (`awaitInApp`). A plain loop stops Compose drawing frames, so a tap never opens the app.
-- Pico's classless build styles no classes. The samples use `type="reset"` for secondary buttons, and no longer repeat the name the top bar shows. Grid Flip's goal is now "Turn every tile off", because lit tiles are the darker ones in the light theme.
-- Backup and restore brought back Tally and its count (cloud mode, 2026-12-03). Device-transfer mode was not tried.
-- The code review found no way for one app to read another's data. Fixed from it: an app being deleted left the list only after its wipe, so it could be opened meanwhile; a wipe that threw crashed Any; `OpenApp` had no `visit`. An ID with capitals gets only 404s. That fails safe, and a test keeps it so: lower-casing it would let two apps share an origin. IDs come only from `AppId.random()`; Phase 5's import must keep it that way. Logged as issue 18: the WebView is not paused in the background.
+- An ID with capitals gets only 404s, and a test keeps it so: lower-casing it would let two apps share an origin. IDs come only from `AppId.random()`; Phase 5's import must keep it that way.
 - Not checked: the release build, still (see Phase 1).
 
 ### Phase 3: Lock down the network
@@ -178,9 +173,10 @@ Core rules: none.
 - 2026-12-02: Phase 1 built: app store, samples, and the list with delete. Delete confirm wording from the human.
 - 2026-12-02: Phase 1 approved by the human.
 - 2026-12-03: Phase 2 built: apps run in their own origin, themed with Pico, and deleting wipes their data. androidx.webkit moved to Phase 3, since the wipe does not need it.
+- 2026-12-03: Phase 2 approved by the human.
 
 ## Handoff
 
-Phase 2 awaits the human's review: a look at the three samples on the phone, light and dark. Then Phase 3, in a fresh session, with `docs/feature-forge.md`.
+Phase 3 is next, in a fresh session, with `docs/feature-forge.md`.
 
 Phase 3 starts from: `AppRequests` (`runtime/`), which answers every request and is where the CSP header goes; `newAppWebView` (`runtime/AppWebView.kt`), the one place WebViews for apps are built, where cookies, mixed content, navigation blocking, and the document-start script go; and `AnyApplication`, where the dead proxy can be set before the first WebView. Add androidx.webkit 1.18.0 for `ProxyController` and `addDocumentStartJavaScript`. The spike code is on `spike/app-origins`; delete that branch when the plan is finished. Device tests drive app pages with `testing/AppPages.kt`. Issue number 17 is kept for the WebRTC gap.
