@@ -180,3 +180,9 @@ Core rules: none.
 Phase 3 is next, in a fresh session, with `docs/feature-forge.md`.
 
 Phase 3 starts from: `AppRequests` (`runtime/`), which answers every request and is where the CSP header goes; `newAppWebView` (`runtime/AppWebView.kt`), the one place WebViews for apps are built, where cookies, mixed content, navigation blocking, and the document-start script go; and `AnyApplication`, where the dead proxy can be set before the first WebView. Add androidx.webkit 1.18.0 for `ProxyController` and `addDocumentStartJavaScript`. The spike code is on `spike/app-origins`; delete that branch when the plan is finished. Device tests drive app pages with `testing/AppPages.kt`. Issue number 17 is kept for the WebRTC gap.
+
+Phase 2 needed compaction, mostly from device test runs. To keep Phase 3 in one session:
+
+- Run tests quietly and show only failures.
+- Build the network device test one leak path at a time, green each time, not all 12 at once.
+- Give it a positive check first: show the test server can be reached (from the test, not the app), so "received nothing" means something.
