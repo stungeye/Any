@@ -51,6 +51,12 @@ If the session's context is large or the next phase is big, suggest a fresh sess
 
 ## 7. Finish a plan
 
-When the human accepts the whole plan as done, set its status to `COMPLETE YYYY-MM-DD`, move `docs/PLAN.md` to `docs/archive/plans/YYYY-MM-DD-short-name.md`, and commit (`[docs] Archive the <name> plan`). Delete its spike branches.
+When the human accepts the whole plan as done, first tidy the docs the plan changed, in a `[docs]` commit of its own:
+
+- **Specs:** merge rules that phases added one at a time, put Decisions in date order, and update the roadmap and *(planned)* markers in `docs/spec/overview.md`. Split a spec that covers more than one thing (see Feature specs in `docs/mind-meld.md`).
+- **Other docs:** cut one-off history and dated facts that will go stale, and check that what they say still matches the code.
+- Show the human what was cut before committing.
+
+Then set the plan's status to `COMPLETE YYYY-MM-DD`, move `docs/PLAN.md` to `docs/archive/plans/YYYY-MM-DD-short-name.md`, and commit (`[docs] Archive the <name> plan`). Delete its spike branches.
 
 Then look back with the human: what slowed us down, and what could be better? "Nothing" is a fine answer.

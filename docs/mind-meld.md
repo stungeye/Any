@@ -100,7 +100,7 @@ When the plan is written, ask the human to review it. Once accepted, set its sta
 
 ### Feature specs
 
-The first plan that touches a feature writes its spec, `docs/spec/<feature>.md`, and lists it in `docs/spec/overview.md`. A spec says what the feature does and why, not how the code does it. Keep it under about 80 lines; split it if it grows past that. Leave out empty sections:
+The first plan that touches a feature writes its spec, `docs/spec/<feature>.md`, and lists it in `docs/spec/overview.md`. A spec says what the feature does and why, not how the code does it. Keep it under about 80 lines. Past that, cut repeats and leftovers first. Split it only if it covers more than one feature or reader. Leave out empty sections:
 
 ```markdown
 # Spec: <feature>
