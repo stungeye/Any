@@ -1,0 +1,73 @@
+# Spec: Runtime
+
+## Purpose
+
+- As the user, I want to see my apps in a list and open one with a tap, so that using an app is quick.
+- As the user, I want each app to keep its own data, safe from the others and from the network, so that I can trust what I put in it.
+- As the user, I want to import an app from a GitHub folder, so that apps written elsewhere (for example by Claude Code) reach my phone.
+- As the bridge, the generator, and sync, I want one app format and one way to run it, so that each can build on it.
+
+## Behaviour
+
+The list:
+
+- The main screen lists apps sorted by name. Each row shows the name, with the description as a second line. "No apps yet" shows when there are none. *(planned)*
+- Three sample apps (a tally counter, a to-do list, and a small grid game) are copied in on first launch. A deleted sample does not come back. *(planned)*
+- Deleting an app asks first. It deletes the app and all its saved data. *(planned)*
+
+Running an app:
+
+- Tapping an app opens it full-screen under a top bar with its name and a back arrow. Back returns to the list. *(planned)*
+- Any builds the page from its own shell and the app's fragment. The base CSS styles plain HTML in Any's colours, light or dark as the phone is. Text follows the phone's font size. *(planned)*
+- Rotation keeps the app as it is. If Android kills Any in the background, the app starts again from the beginning. *(planned)*
+- `alert`, `confirm`, and `prompt` show as Any's own dialogs. *(planned)*
+- An uncaught error shows a bar that can be dismissed or expanded to show the message. *(planned)*
+
+Isolation and network:
+
+- Each app has its own origin, so it cannot read another app's saved data. *(planned)*
+- Apps reach nothing outside their own origin: no requests, no sockets, no links that leave the page. *(planned)*
+- WebRTC is removed from the app's page. An app written to get around this can still send data out over WebRTC (issue 17 in `docs/no-fix-issues.md`). It can never send keys, which apps never see. *(planned)*
+- Cookies are off. *(planned)*
+- Apps and their saved data are backed up. *(planned)*
+
+Import:
+
+- Pasting the URL of a folder in a public GitHub repo imports the app in it. Only branch names without `/` work. *(planned)*
+- Importing the same URL again updates that app and keeps its saved data. A different URL makes a new app, even with the same name. *(planned)*
+- An import fails with a plain message if the folder is not found, the repo is not public, the phone is offline, `app.html` is over 1 MB, `app.json` does not parse or has no name, or `app.html` is a whole page rather than a fragment. *(planned)*
+
+## Contracts
+
+An app is a folder with two files. The author writes:
+
+`app.json`:
+
+```json
+{ "formatVersion": 1, "name": "Tally", "description": "Count things with one tap." }
+```
+
+`app.html`, a fragment that Any puts inside `<body>`. Use `header`, `main`, and `footer` for the frame; only `main` scrolls.
+
+```html
+<style>
+  main { display: grid; place-items: center; }
+</style>
+<header><h1>Tally</h1></header>
+<main><button id="add">0</button></main>
+<script>
+  const add = document.getElementById("add");
+  add.textContent = localStorage.getItem("count") ?? "0";
+  add.onclick = () => localStorage.setItem("count", (add.textContent = +add.textContent + 1));
+</script>
+```
+
+Any adds its own fields to its copy of `app.json`: the app's ID, created and updated dates, shell version, and the source URL of an imported app. Each app runs at `https://<id>.apps.any.stungeye.com`.
+
+## Decisions
+
+- 2026-12-02: the LLM writes a body fragment, not a whole page. Any owns `<head>`, so the parts that enforce the core rules cannot be left out or changed, and the output is smaller.
+- 2026-12-02: the base CSS is Pico's classless build plus a thin layer of Any's colours and app frame. Plain HTML looks right with no classes, which saves tokens. Tailwind needs a build step the phone does not have.
+- 2026-12-02: apps do not suggest models. The user assigns one to each app that needs an LLM.
+- 2026-12-02: import from public repos only. Private repos need a stored token, which waits for Sync.
+- 2026-12-02: the WebRTC gap is accepted for now, because the only full fix is a second APK with no `INTERNET` permission. Revisit before any public release.

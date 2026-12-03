@@ -1,6 +1,6 @@
 # Plan: App runtime
 
-Status: DRAFT 2026-12-02.
+Status: ACCEPTED 2026-12-02. Phase 1 is next.
 
 ## Goal
 
@@ -105,6 +105,7 @@ Core rules: own origin. Device test as in Core rules touched.
 - [ ] `ui/app/`: `AppRoute` and `AppScreen` with a top bar (name, back arrow with a TalkBack label) over the WebView. A new `OpenApp(id)` key in `NavigationKeys.kt`. WebView settings: JavaScript and DOM storage on; file and content access off. Text follows the phone's font size. Rotation keeps the page (device test: a counter's value survives rotation).
 - [ ] Deleting an app wipes its data: Any loads its own wipe page at the app's origin, then calls `deleteOrigin`, then deletes the folder.
 - [ ] Device test for the own-origin rule, with two test apps.
+- [ ] Check once on the emulator that a backup and restore brings back an app and its saved data (steps in `docs/build-and-release.md`, Backup check).
 - [ ] The three samples, written against the shell and base CSS.
 
 ### Phase 3: Lock down the network
@@ -147,15 +148,16 @@ Core rules: none.
 4. Decided 2026-12-02: rotation keeps the app; process death reloads it. JS dialogs are Material dialogs; errors show a bar. Pico classless themed from Any. All navigation away is blocked.
 5. Decided 2026-12-02: three samples, copied in on first launch. Any assigns IDs. Re-importing a URL updates that app. Text follows the phone's font size.
 6. Decided 2026-12-02: WebRTC: remove the APIs with a document-start script, and log the gap as a no-fix issue. A second APK with no `INTERNET` permission would close it; revisit before any public release.
-7. Decided 2026-12-02 (suggested; confirm in review): list rows show the description under the name; deletion wipes, then `deleteOrigin`; the host is `<id>.apps.any.stungeye.com`.
-8. Open: should the apps' saved data be backed up? Suggested: yes, it is what the user typed into them. Phase 2 checks a backup and restore once on the emulator.
+7. Decided 2026-12-02: list rows show the description under the name; deletion wipes, then `deleteOrigin`; the host is `<id>.apps.any.stungeye.com`.
+8. Decided 2026-12-02: the apps' saved data is backed up, since it is what the user typed into them. Phase 2 checks a backup and restore once on the emulator.
 
 ## Progress log
 
 - 2026-12-02: planning started. Three rounds of questions answered.
 - 2026-12-02: two spikes run on `spike/app-origins`. Own origins work; the network needs three layers; WebRTC cannot be fully blocked from JS; wiping then `deleteOrigin` deletes data.
 - 2026-12-02: WebRTC gap accepted for now. Phases written.
+- 2026-12-02: plan accepted. `docs/spec/runtime.md` written, with its rules marked *(planned)*.
 
 ## Handoff
 
-Planning is done apart from the human's review. Next: the human reviews the phases and answers questions 7 and 8. On "mind meld confirmed": set the status to ACCEPTED, write `docs/spec/runtime.md` and the overview changes, marked *(planned)*, and commit them with this plan (`[docs] Plan app runtime`). Then start Phase 1 in a fresh session, with `docs/feature-forge.md`. Delete `spike/app-origins` when the plan is finished.
+Phase 1 is next. Start it in a fresh session with `docs/feature-forge.md`. Read `docs/spec/runtime.md`, then this plan's Constraints and Phase 1. Phase 1 needs no WebView: it is storage, the samples copied from assets, and the list screen with delete. Ask the human for the delete confirm's wording at the start. The first step is the first `FileAppStore` test: a saved app lists back with its fields. Delete `spike/app-origins` when the plan is finished; until then it holds the spike code that Phases 2 and 3 can look at.

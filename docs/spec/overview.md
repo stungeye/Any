@@ -18,9 +18,9 @@ Any is for its owner's personal use first. If it is ever released, each user bri
 ## Core rules
 
 - Generated apps never see API keys. Any makes LLM calls on their behalf. *(planned)*
-- Each app uses one saved model. An app may suggest one, but the user's choice wins. *(planned)*
+- Each app that needs an LLM uses one saved model, which the user assigns. Apps do not suggest models. *(planned)*
 - Each app runs in its own origin, so apps cannot read each other's data. *(planned)*
-- Apps reach the network only through Any. The user approves each domain. Local and private addresses are blocked. No cookies or credentials are sent. *(planned)*
+- Apps reach the network only through Any. The user approves each domain. Local and private addresses are blocked. No cookies or credentials are sent. *(planned)* Until the bridge, apps have no network at all, except the WebRTC gap in `docs/no-fix-issues.md`. *(planned)*
 - Keys and tokens are stored encrypted and never committed to a repo. Built for provider keys. Repo tokens are *(planned)*.
 
 ## Roadmap
@@ -39,8 +39,8 @@ Each step is one plan, built in this order.
 | --------- | -------------- | -------------------------------------------------------- |
 | LLM       | `llm.md`       | Providers, saved models, keys, the client API            |
 | Settings  | `settings.md`  | Any's screens for providers, models, and Test            |
-| Runtime   | `runtime.md`   | Storing and running apps, the bridge, the network proxy  |
+| Runtime   | `runtime.md`   | Storing, running, and importing apps; isolation; the bridge |
 | Generator | `generator.md` | Prompt to app, edit tools, the check-and-fix loop        |
 | Sync      | `sync.md`      | Installing apps from the shared repo, the manifest format |
 
-Only `llm.md` and `settings.md` exist so far. The first plan that touches a feature writes its spec.
+Only `llm.md`, `settings.md`, and `runtime.md` exist so far. The first plan that touches a feature writes its spec.
