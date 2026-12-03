@@ -19,11 +19,16 @@ Done on the phone: the main screen lists apps by name. Tapping one opens it full
 - Apps reach nothing outside their own origin. The CSP header and the interceptor both block it. The bridge plan opens controlled access later.
 - App folders are backed up like the settings file.
 - Any ships with a few sample apps. They may be removed later.
-- Not in this plan: the bridge, LLM calls, assigning a model to an app, generating or editing apps, rename, sync, private repos and tokens.
+- Apps can also be imported from a folder in a public GitHub repo, by pasting its URL. Only simple branch names (no `/`) are supported.
+- Rotation keeps a running app as it is. If Android kills Any in the background, the app reloads from the start.
+- `alert`, `confirm`, and `prompt` show as Material dialogs. An uncaught error or rejected promise shows a bar that can be dismissed and expanded to show the message. The shell captures these for the generator's fix loop later.
+- The base CSS is Pico's classless build, bundled in the APK. A thin layer sets its colours from Any's theme (dynamic colour). Light or dark follows the phone.
+- Every navigation away from the app's page is blocked, links included. Opening a link in the browser waits for the bridge.
+- Not in this plan: the bridge, LLM calls, assigning a model to an app, generating or editing apps, rename, sync, private repos and tokens, opening links in the browser.
 
 ## Spec changes
 
-- `docs/spec/runtime.md` is new: storing, listing, opening, and deleting apps; the file format; the shell; origins; no network.
+- `docs/spec/runtime.md` is new: storing, listing, opening, importing, and deleting apps; the file format; the shell and base CSS; origins; no network; dialogs and errors.
 - `docs/spec/overview.md`:
   - Core rule "Each app uses one saved model. An app may suggest one, but the user's choice wins." becomes "Each app that needs an LLM uses one saved model, which the user assigns." Generated apps do not suggest models (decided 2026-12-02).
   - "Each app runs in its own origin" loses *(planned)* when built.
@@ -49,16 +54,19 @@ To find out:
 
 ## Open questions
 
-1. Open: import from a folder in a GitHub repo, as well as the sample apps? Suggested: see round 2.
+1. Decided 2026-12-02: import from a public GitHub repo folder, as the last phase. Private repos and tokens wait for Sync, since tokens fall under the encrypted-storage core rule.
 2. Decided 2026-12-02: the app format is `app.html` (body fragment) plus `app.json`, in one folder per app. Generated apps do not suggest a model. The user assigns one in the bridge plan.
 3. Decided 2026-12-02: the own-origin rule is built here, after a spike.
 4. Decided 2026-12-02: no network for apps until the bridge.
-5. Open: which sample apps? Suggested: three. A tally counter (proves `localStorage`), a to-do list (forms and lists), and a small grid game (layout inside `main`).
+5. Decided 2026-12-02: rotation keeps the app; process death reloads it. JS dialogs are Material dialogs; errors show a bar. Pico classless themed from Any. All navigation away is blocked.
+6. Decided 2026-12-02: generated apps do not suggest models, so the model core rule changes (see Spec changes).
+7. Open: which sample apps? Suggested: three. A tally counter (proves `localStorage`), a to-do list (forms and lists), and a small grid game (layout inside `main`).
 
 ## Progress log
 
 - 2026-12-02: planning started. Round 1 answered: format, origins, no network, and the screens.
+- 2026-12-02: round 2 answered: public GitHub import, lifecycle, dialogs and errors, base CSS, links.
 
 ## Handoff
 
-Planning, round 2. Round 1 settled the format, the screens, own origins (after a spike), and no network. Next: the human answers round 2 (GitHub import, rotation and process death, JS dialogs and errors, base CSS and dark theme, links). Then agree the spike's time limit and run it on `spike/app-origins`.
+Planning, round 3. Rounds 1 and 2 settled the format, the screens, own origins (after a spike), no network, public GitHub import, lifecycle, dialogs and errors, the base CSS, and blocked links. Next: the human answers round 3 (sample apps, app IDs and re-import, import limits, font size). Then agree the spike's time limit and run it on `spike/app-origins`.
