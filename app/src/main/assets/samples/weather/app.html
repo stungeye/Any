@@ -1,0 +1,156 @@
+<style>
+  header form { margin: 0; }
+  header button { width: auto; }
+  #places { padding: 0; }
+  #places li { list-style: none; }
+  #places button { width: 100%; text-align: left; margin-bottom: 0.5rem; }
+  #status { color: var(--pico-muted-color); text-align: center; }
+  #status.problem { color: var(--any-error); }
+  #now .temperature { font-size: 3rem; line-height: 1.1; margin: 0; }
+  #days { padding: 0; }
+  #days li { list-style: none; display: flex; gap: 0.75rem; padding: 0.5rem 0; border-bottom: 1px solid var(--pico-muted-border-color); }
+  #days .day { width: 3.5rem; font-weight: bold; }
+  #days .sky { flex: 1; }
+  #days .rain { color: var(--pico-muted-color); }
+</style>
+<header>
+  <form id="search" role="group">
+    <input id="query" enterkeyhint="search" placeholder="Place" aria-label="Place" autocomplete="off" required>
+    <button id="find">Find</button>
+  </form>
+</header>
+<main>
+  <p id="status">Find a place to see its weather.</p>
+  <ul id="places" hidden></ul>
+  <section id="weather" hidden>
+    <h2 id="place"></h2>
+    <div id="now"></div>
+    <ul id="days"></ul>
+  </section>
+</main>
+<script>
+  const note = document.getElementById("status");
+  const places = document.getElementById("places");
+  const weather = document.getElementById("weather");
+  const findButton = document.getElementById("find");
+
+  const skies = {
+    0: "Clear", 1: "Mostly clear", 2: "Partly cloudy", 3: "Cloudy",
+    45: "Fog", 48: "Icy fog",
+    51: "Light drizzle", 53: "Drizzle", 55: "Heavy drizzle", 56: "Freezing drizzle", 57: "Freezing drizzle",
+    61: "Light rain", 63: "Rain", 65: "Heavy rain", 66: "Freezing rain", 67: "Freezing rain",
+    71: "Light snow", 73: "Snow", 75: "Heavy snow", 77: "Snow grains",
+    80: "Showers", 81: "Showers", 82: "Heavy showers", 85: "Snow showers", 86: "Heavy snow showers",
+    95: "Thunderstorm", 96: "Thunderstorm, hail", 99: "Thunderstorm, hail",
+  };
+  const sky = (code) => skies[code] ?? "Unknown";
+  // A missing reading shows as a dash, not as zero.
+  const rounded = (value) => (typeof value === "number" ? String(Math.round(value)) : "–");
+  const degrees = (value) => `${rounded(value)}°`;
+  // Counts each search and forecast, so only the latest one changes the screen.
+  let latest = 0;
+
+  const problems = {
+    denied: "Weather needs your OK to reach Open-Meteo. If you chose Deny, remove the host in App settings, then try again.",
+    offline: "Could not reach Open-Meteo. Check the connection.",
+    timeout: "Open-Meteo took too long. Try again.",
+    "rate-limit": "Open-Meteo says to slow down. Try again later.",
+  };
+
+  function say(words, problem = false) {
+    note.textContent = words;
+    note.className = problem ? "problem" : "";
+    note.hidden = false;
+  }
+
+  /** GETs JSON through Any. Throws the bridge's error, or one for a status that is not 200. */
+  async function getJson(url) {
+    const res = await any.fetch(url);
+    if (res.status !== 200) throw new Error(`Open-Meteo answered ${res.status}.`);
+    return JSON.parse(res.text);
+  }
+
+  const placeName = (place) => [place.name, place.admin1, place.country].filter(Boolean).join(", ");
+
+  document.getElementById("search").onsubmit = async (event) => {
+    event.preventDefault();
+    const query = document.getElementById("query").value.trim();
+    if (!query) return;
+    const asked = ++latest;
+    findButton.disabled = true;
+    places.hidden = true;
+    say("Finding…");
+    try {
+      const url = "https://geocoding-api.open-meteo.com/v1/search?count=5&format=json&name=" +
+        encodeURIComponent(query);
+      const found = (await getJson(url)).results ?? [];
+      if (asked !== latest) return;
+      if (found.length === 0) {
+        say(`No place called “${query}”.`);
+        return;
+      }
+      note.hidden = true;
+      weather.hidden = true;
+      places.replaceChildren(...found.map((place) => {
+        const row = document.createElement("li");
+        const pick = document.createElement("button");
+        pick.className = "secondary";
+        pick.textContent = placeName(place);
+        pick.onclick = () => choose(place);
+        row.append(pick);
+        return row;
+      }));
+      places.hidden = false;
+    } catch (error) {
+      if (asked === latest) say(problems[error.code] ?? error.message, true);
+    } finally {
+      findButton.disabled = false;
+    }
+  };
+
+  function choose(found) {
+    const place = { name: placeName(found), latitude: found.latitude, longitude: found.longitude };
+    localStorage.setItem("place", JSON.stringify(place));
+    places.hidden = true;
+    show(place);
+  }
+
+  async function show(place) {
+    const asked = ++latest;
+    weather.hidden = true;
+    say(`Getting the weather for ${place.name}…`);
+    try {
+      const url = "https://api.open-meteo.com/v1/forecast?timezone=auto&forecast_days=5" +
+        `&latitude=${place.latitude}&longitude=${place.longitude}` +
+        "&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m,relative_humidity_2m" +
+        "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max";
+      const forecast = await getJson(url);
+      if (asked !== latest) return;
+      const now = forecast.current;
+      document.getElementById("place").textContent = place.name;
+      document.getElementById("now").innerHTML = `
+        <p class="temperature">${degrees(now.temperature_2m)}</p>
+        <p><strong>${sky(now.weather_code)}</strong>. Feels like ${degrees(now.apparent_temperature)}.<br>
+        Wind ${rounded(now.wind_speed_10m)} km/h. Humidity ${rounded(now.relative_humidity_2m)}%.</p>`;
+      const daily = forecast.daily;
+      document.getElementById("days").replaceChildren(...daily.time.map((date, i) => {
+        const row = document.createElement("li");
+        const day = i === 0 ? "Today" :
+          new Date(`${date}T12:00`).toLocaleDateString(undefined, { weekday: "short" });
+        row.innerHTML = `<span class="day"></span><span class="sky"></span>
+          <span>${degrees(daily.temperature_2m_max[i])} / ${degrees(daily.temperature_2m_min[i])}</span>
+          <span class="rain">${rounded(daily.precipitation_probability_max[i])}% rain</span>`;
+        row.querySelector(".day").textContent = day;
+        row.querySelector(".sky").textContent = sky(daily.weather_code[i]);
+        return row;
+      }));
+      note.hidden = true;
+      weather.hidden = false;
+    } catch (error) {
+      if (asked === latest) say(problems[error.code] ?? error.message, true);
+    }
+  }
+
+  const saved = JSON.parse(localStorage.getItem("place") ?? "null");
+  if (saved) show(saved);
+</script>

@@ -17,8 +17,8 @@ import org.junit.runner.RunWith
 import org.junit.runners.Parameterized
 
 /**
- * Core rule: apps reach the network only through Any. Until the bridge, that means not at all. Each
- * case opens an app that tries one way out, aimed at a server on the device.
+ * Core rule: apps reach the network only through Any. Each case opens an app that tries one way out
+ * of its own, aimed at a server on the device. `AppBridgeTest` covers the way through Any.
  */
 @RunWith(Parameterized::class)
 class AppNetworkTest(private val path: String, private val probe: String) {

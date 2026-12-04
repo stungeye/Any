@@ -11,9 +11,11 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import com.stungeye.any.apps.AppGrants
 import com.stungeye.any.apps.HostGrant
+import com.stungeye.any.runtime.BridgeHttp
 import com.stungeye.any.runtime.FetchClient
 import com.stungeye.any.runtime.FetchRequest
 import com.stungeye.any.runtime.FetchResult
+import com.stungeye.any.testing.OutsideServer
 import com.stungeye.any.testing.awaitInApp
 import com.stungeye.any.testing.awaitText
 import com.stungeye.any.testing.deviceTestApp
@@ -72,6 +74,11 @@ class AppBridgeTest {
     any
       .fetch("https://api.example.com/a", { method: "POST", headers: new Headers({ "X-A": "1" }), body: "Hi" })
       .then((res) => (window.result = JSON.stringify(res)))
+      .catch((error) => (window.result = "failed: " + error.code));
+  window.fetchUrl = (url) =>
+    any
+      .fetch(url)
+      .then((res) => (window.result = "status " + res.status))
       .catch((error) => (window.result = "failed: " + error.code));
   window.ready = true;
 </script>""",
@@ -139,6 +146,66 @@ class AppBridgeTest {
                 ),
                 requests,
             )
+        }
+    }
+
+    // Core rule. This client could reach loopback, so only the denial keeps the call from the
+    // server.
+    @Test
+    fun fetch_toADeniedHost_failsWithDenied_andMakesNoConnection() {
+        OutsideServer().use { server ->
+            showTheServerCanBeReached(server)
+            runBlocking {
+                any.apps.save(app)
+                any.appGrants.updateGrants(app.info.id) {
+                    AppGrants(hosts = mapOf(OutsideServer.HOST to HostGrant(allowed = false)))
+                }
+            }
+            inAppRoute(NO_LLM, BridgeHttp(addressAllowed = { true })) { scenario ->
+                scenario.evaluateInApp(
+                    app.info.id,
+                    "fetchUrl('https://${OutsideServer.HOST}:${server.port}/')",
+                )
+
+                assertEquals(
+                    "\"failed: denied\"",
+                    composeTestRule.awaitInApp(scenario, app.info.id, "window.result"),
+                )
+                Thread.sleep(SETTLE_MILLIS)
+                assertEquals("connections from the app", 1, server.connectionCount)
+            }
+        }
+    }
+
+    // Core rule, with the client Any itself uses.
+    @Test
+    fun fetch_toAnAllowedHostOnLoopback_failsWithPrivateAddress_andMakesNoConnection() {
+        OutsideServer().use { server ->
+            showTheServerCanBeReached(server)
+            runBlocking {
+                any.apps.save(app)
+                any.appGrants.updateGrants(app.info.id) {
+                    AppGrants(hosts = mapOf("localhost" to HostGrant(allowed = true)))
+                }
+            }
+            inAppRoute(NO_LLM, any.bridgeHttp) { scenario ->
+                scenario.evaluateInApp(app.info.id, "fetchUrl('https://localhost:${server.port}/')")
+
+                assertEquals(
+                    "\"failed: private-address\"",
+                    composeTestRule.awaitInApp(scenario, app.info.id, "window.result"),
+                )
+                Thread.sleep(SETTLE_MILLIS)
+                assertEquals("connections from the app", 1, server.connectionCount)
+            }
+        }
+    }
+
+    /** Connects from the test, so a count that stays at one means the server was reachable. */
+    private fun showTheServerCanBeReached(server: OutsideServer) {
+        server.connectFromTest()
+        composeTestRule.waitUntil("the test's own connection", WAIT_MILLIS) {
+            server.connectionCount == 1
         }
     }
 
@@ -264,6 +331,7 @@ class AppBridgeTest {
             }
         const val QUESTION = "Which model should Bridge use?"
         const val SETTLE_MILLIS = 2_000L
+        const val WAIT_MILLIS = 10_000L
 
         val MODEL =
             SavedModel(

@@ -1,6 +1,6 @@
 # Any
 
-Any is a Kotlin Android app that makes small personal apps from a text description. What it does and why is in `docs/spec/overview.md`. Today it lists stored apps, with four samples on first launch, imports apps from public GitHub folders, runs each in its own WebView origin, and has the LLM provider and model settings. Apps can call an LLM through Any, from the model the user picks for each. They cannot reach the network yet.
+Any is a Kotlin Android app that makes small personal apps from a text description. What it does and why is in `docs/spec/overview.md`. Today it lists stored apps, with five samples on first launch, imports apps from public GitHub folders, runs each in its own WebView origin, and has the LLM provider and model settings. Apps can call an LLM through Any, from the model the user picks for each, and reach the hosts the user allows.
 
 ## Screens
 

@@ -12,7 +12,7 @@
 The list:
 
 - The main screen lists apps sorted by name. Each row shows the name, with the description as a second line. "No apps yet" shows when there are none.
-- Four sample apps (a tally counter, a to-do list, a small grid game, and a chat that uses the bridge) are copied in on first launch. Two more will use the bridge: a weather app and a home dashboard. *(planned)* A deleted sample does not come back.
+- Five sample apps (a tally counter, a to-do list, a small grid game, and a chat and a weather app that use the bridge) are copied in on first launch. A home dashboard will use the bridge too. *(planned)* A deleted sample does not come back.
 - Deleting an app, from its row's menu, asks first: "Delete *name*?", then "Its saved data is deleted too. The data cannot be restored." It deletes the app's saved data, then the app.
 
 Running an app:
@@ -29,7 +29,7 @@ Running an app:
 Isolation and network:
 
 - Each app has its own origin, so it cannot read another app's saved data.
-- Apps reach nothing outside their own origin: no requests, no sockets, no links that leave the page. The bridge (`bridge.md`) is the one way out. *(planned)*
+- Apps reach nothing outside their own origin: no requests, no sockets, no links that leave the page. The bridge (`bridge.md`) is the one way out.
 - WebRTC is removed from the app's page. An app written to get around this can still send data out over WebRTC (issue 17 in `docs/no-fix-issues.md`), and perhaps through DNS lookups (issue 20). It can never send keys, which apps never see.
 - Cookies are off.
 - If the phone's WebView cannot keep apps offline, no app opens. The App screen says: "Apps cannot open, because this phone's WebView cannot keep them offline. Updating Android System WebView may fix this."

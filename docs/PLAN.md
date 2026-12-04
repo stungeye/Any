@@ -1,6 +1,6 @@
 # Plan: Bridge
 
-Status: Phase 2 in progress.
+Status: Phase 2 awaiting review.
 
 ## Goal
 
@@ -137,9 +137,14 @@ Findings for 2c and later:
 
 #### Checkpoint 2c: Device tests, sample, and specs
 
-- [ ] Device tests, the core rule on the real device: a page whose host is denied makes no connection (`OutsideServer` counts zero); a page whose host is allowed but resolves to loopback gets `private-address` and makes no connection.
-- [ ] Sample `weather`: search a place on `geocoding-api.open-meteo.com`, then show the current weather and a few days ahead from `api.open-meteo.com`. Saves the last place.
-- [ ] `docs/spec/bridge.md`: the Phase 2 rules lose *(planned)*, and so do runtime's bridge line and the network core rule in `overview.md`, except the home-network mark.
+- [x] Device tests, the core rule on the real device: a page whose host is denied makes no connection (`OutsideServer` counts zero); a page whose host is allowed but resolves to loopback gets `private-address` and makes no connection.
+- [x] Sample `weather`: search a place on `geocoding-api.open-meteo.com`, then show the current weather and a few days ahead from `api.open-meteo.com`. Saves the last place.
+- [x] `docs/spec/bridge.md`: the Phase 2 rules lose *(planned)*, and so do runtime's bridge line and the network core rule in `overview.md`, except the home-network mark.
+
+Findings for Phase 3:
+
+- The two core-rule tests are in `AppBridgeTest`. The denied-host test uses a `BridgeHttp` that allows every address, because with the real one the loopback block alone would keep the call off `OutsideServer`, and the test would not prove the denial. The loopback test uses `any.bridgeHttp`, with `localhost` as the host. Both were seen to fail when the rule was broken (host allowed; every address allowed).
+- Samples are copied only on first launch. A phone that already has them gets Weather by importing `app/src/main/assets/samples/weather` from GitHub, once pushed (open question 6). Phase 3's `home` sample is the same.
 
 ### Phase 3: Home-network hosts
 
@@ -182,13 +187,8 @@ Core rules: the network rule's home-network mark and its loopback block. Tests n
 - 2026-12-04: Phase 1 nearly filled a 400K-token session, so Phase 2 is split into three checkpoints, each its own session. The `fetch` kind in `BridgeMessages` and the shell, until now only in the Handoff, is a task of its own in 2b. The spec task moves to 2c, once the rules are built.
 - 2026-12-04: Checkpoint 2a built: `BridgeHttp`. Changes in how: the address check moved from a `Dns` to the socket factory, because OkHttp skips the `Dns` for IP addresses in URLs; `0/8` and `::` count as loopback. After code review: IPv4 inside IPv6 forms checked, the time limit moved off OkHttp, more headers refused (open question 8, the owner's answer), bodies one-shot, `Retry-After` dropped only when OkHttp would mishandle it, and tests pass a trust manager instead of a client builder.
 - 2026-12-04: Checkpoint 2b built: `any.fetch` wired to `BridgeHttp`, the host question, and hosts in App settings. Changes in how: `saveGrants` became a locked `updateGrants`; a dismissed host question denies the call without saving; all request checks run before the question; the App settings sheet opens fully. After code review: answers name their question, the sheet shows only saved grants, `Headers` objects work, trailing dots are dropped from hosts, and two store issues logged (23, 24). `SettingsNavigationTest` failed now and then on the emulator in this checkpoint; logged as issue 25.
+- 2026-12-04: Checkpoint 2c built: device tests for the network core rule (a denied host and a loopback host make no connection), the Weather sample, and the Phase 2 specs. After code review: the sample keeps only the latest answer, keeps the forecast after a failed search, and shows a dash for a missing reading. Phase 2 awaits the owner's review.
 
 ## Handoff
 
-Phase 2 is in progress. Checkpoints 2a and 2b are done and committed. Build Checkpoint 2c next, in a fresh session, with `docs/feature-forge.md`. At the end of 2c, run steps 3 to 6 of `feature-forge.md`: it is the last checkpoint, so set the status to `Phase 2 awaiting review` and stop for the owner's check of the weather sample on the phone.
-
-2c needs:
-
-- Device tests for the core rule, beside `AppNetworkTest` and `AppBridgeTest`. `AppBridgeTest.inAppRoute` opens an app on its App screen with any `FetchClient`; for the core-rule tests use the real `BridgeHttp` (as `AnyApplication.bridgeHttp` builds it) so the address check runs. A denied host: save `HostGrant(allowed = false)` in grants, call `any.fetch` at `OutsideServer`'s address, expect `denied` and zero connections. Loopback: allow the host, expect `private-address` and zero connections. `OutsideServer` listens on loopback, which is what the second test needs.
-- Sample `weather` in `app/src/main/assets/samples/weather/`, like `chat`. Two hosts, so the user sees two questions.
-- `docs/spec/bridge.md`: the Phase 2 rules lose *(planned)*, including the dismissed-question rule added in 2b; runtime's bridge line and the network core rule in `overview.md` too, except the home-network mark. The Contracts note "`any.fetch` is *(planned)*" goes.
+Phase 2 is built and awaits the owner's review: try the Weather sample on the phone (import it from GitHub once pushed, as the phone already has the samples). Allow both Open-Meteo hosts, find a place, and reopen the app to see it kept. After the OK, record it (step 6 of `docs/feature-forge.md`), then build Phase 3 in a fresh session. Read Phase 2's findings first, in particular the one on pooled connections from 2a.
