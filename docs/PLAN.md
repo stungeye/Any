@@ -57,16 +57,22 @@ Open-Meteo needs no key: `api.open-meteo.com` for forecasts, `geocoding-api.open
 3. Decided 2026-12-04: the JavaScript API above.
 4. Decided 2026-12-04: the first LLM call asks for a model, default preselected. Cancel fails the call with `no-model`. A top-bar menu changes it.
 5. Decided 2026-12-04: the first call to a host asks Allow or Deny, with a "home network" checkbox. Saved per app, denials too. HTTPS only; the home services have real certificates.
-6. Open: where do the three proof apps live? Suggested: samples in `assets/samples/`. Existing installs do not get new samples, so also a folder in a public repo to import from.
-7. Open: how does the user review and remove approvals? Suggested: the top-bar menu opens an app settings sheet: the model (change), and each host as Allowed, Allowed (home network), or Denied, each removable. A removed host asks again.
-8. Open: network limits? Suggested: methods GET, POST, PUT, PATCH, DELETE, HEAD. Any header but `Cookie` and `Host`. Request body up to 1 MB, reply up to 5 MB, else `too-big`. 15 s to connect, 30 s in all, else `timeout`. Redirects are not followed; the app gets the 3xx and its `Location`.
-9. Open: LLM call limits and life? Suggested: no rate limit of Any's own. Calls carry on while Any is in the background. Leaving the app, or Android killing it, cancels them.
-10. Open: what keeps approvals and the model? Suggested: they move with backup, like the app. Re-importing an app keeps them, like its saved data. Deleting the app deletes them.
+6. Decided 2026-12-04: the three proof apps are samples in `app/src/main/assets/samples/`. The repo (`stungeye/Any`) is public, so a phone that already copied the samples imports them from there once pushed.
+7. Decided 2026-12-04: the top-bar menu opens an app settings sheet: the model (change), and each host as Allowed, Allowed (home network), or Denied, each removable. A removed host asks again.
+8. Decided 2026-12-04: methods GET, POST, PUT, PATCH, DELETE, HEAD. Any header but `Cookie` and `Host`. Request body up to 1 MB, reply up to 5 MB, else `too-big`. 15 s to connect, 30 s in all, else `timeout`. Redirects are not followed; the app gets the 3xx and its `Location`.
+9. Decided 2026-12-04: no rate limit of Any's own. Calls carry on while Any is in the background. Leaving the app, or Android killing it, cancels them.
+10. Decided 2026-12-04: approvals and the model move with backup, like the app. Re-importing an app keeps them, like its saved data. Deleting the app deletes them.
+11. Open: dialog wording? Suggested: model: "Which model should *name* use?", saved models listed with the default picked, Use / Cancel. With no saved models: "*name* needs a model. Add one in Settings.", OK, and the call fails `no-model`. Host: "Let *name* reach *host*?", then "It can send what it holds there and read the answer.", an unticked "This is on my home network" box, Allow / Deny.
+12. Open: calls waiting on the same question? Suggested: one dialog at a time, the rest wait in turn. Calls waiting on the same host or the model share one answer. No sign that an app is calling.
+13. Open: an allowed host, not marked local, that resolves to a private address? Suggested: the call fails with code `private-address`. The app settings sheet's host row has a "Home network" switch, so the user can fix it there without removing the host.
+14. Open: how is it checked? Suggested: JVM tests, with HTTPS from `mockwebserver3` and `okhttp-tls`, for the address rules (through a fake DNS), limits, redirects, and headers. Robolectric for the dialogs and sheet. Device tests for the page-to-Kotlin path with a fake network behind it, and that the page still reaches nothing on its own and never sees a key. The owner checks the three apps on the phone: the dashboard on home Wi-Fi, and that it fails plainly on mobile data.
+15. Open: anything to cut? Suggested: nothing. Phase 3 is small, and the dashboard is the first app that needs it.
 
 ## Progress log
 
 - 2026-12-04: round 1 answered; draft started.
+- 2026-12-04: round 2 answered, all as suggested.
 
 ## Handoff
 
-Planning, after round 1. Next: get answers to open questions 6 to 10, then cover screen states and wording (approval and model dialogs, errors), TalkBack, and which checks need a device. Then write the phases in full and ask for review.
+Planning, after round 2. Next: get answers to open questions 11 to 15. Then write the phases in full (tasks, tests first, core rules each touches) and ask for review.
