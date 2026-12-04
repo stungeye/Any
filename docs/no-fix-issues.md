@@ -31,3 +31,11 @@ Status: NO FIX PLANNED. Identified: 2026-12-02. Decided: 2026-12-02.
 - Files: `runtime/AppWebView.kt`
 - WebRTC sends UDP, which the CSP, the interceptor, and the dead proxy all miss (spike, 2026-12-02). A document-start script removes the WebRTC APIs from the page and `srcdoc` frames, but not from a new `about:blank` frame or one filled with `document.write`. `window[0]` and `javascript:` URLs cannot be patched from JavaScript, and androidx.webkit 1.18 has no WebRTC setting. An app written on purpose to leak could send what it holds to a server of its choice. It never holds keys, which apps never see.
 - Decision: accept it for now. Apps come from the owner, written by an LLM or imported from their own repos. Reopen before any public release, or when importing apps from others. The full fix is to run apps in a second APK with no `INTERNET` permission, so the operating system blocks every socket.
+
+## Issue 20: An app written to get around it might send data out through DNS lookups
+
+Status: NO FIX PLANNED. Identified: 2026-12-03. Decided: 2026-12-04.
+
+- Files: `runtime/NetworkLock.kt`, `app/src/androidTest/kotlin/com/stungeye/any/AppNetworkTest.kt`
+- A page could put data in a host name, such as `<link rel="dns-prefetch" href="https://<data>.example.com">`. CSP does not cover `dns-prefetch`. With the dead proxy set, WebView should leave lookups to the proxy, but nobody has checked. `AppNetworkTest` counts TCP connections, so it cannot see a lookup. An honest app has no reason to do this.
+- Decision: do not check or fix it. Only an app written to leak would do this, and issue 17 already accepts that such an app can send data out over WebRTC, a wider channel. Reopen with issue 17. Its full fix, a second APK with no `INTERNET` permission, blocks DNS lookups too. To check it then: start the emulator with `emulator -tcpdump`, have an app prefetch a made-up host, and search the capture for the name.

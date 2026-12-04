@@ -30,7 +30,7 @@ Isolation and network:
 
 - Each app has its own origin, so it cannot read another app's saved data.
 - Apps reach nothing outside their own origin: no requests, no sockets, no links that leave the page.
-- WebRTC is removed from the app's page. An app written to get around this can still send data out over WebRTC (issue 17 in `docs/no-fix-issues.md`). It can never send keys, which apps never see.
+- WebRTC is removed from the app's page. An app written to get around this can still send data out over WebRTC (issue 17 in `docs/no-fix-issues.md`), and perhaps through DNS lookups (issue 20). It can never send keys, which apps never see.
 - Cookies are off.
 - If the phone's WebView cannot keep apps offline, no app opens. The App screen says: "Apps cannot open, because this phone's WebView cannot keep them offline. Updating Android System WebView may fix this."
 - Apps and their saved data are backed up.
