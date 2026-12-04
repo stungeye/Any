@@ -139,6 +139,18 @@ class AppScreenTest {
     }
 
     @Test
+    fun errorBar_details_onceOpen_isGone() {
+        show(AppUiState.Running(testApp(), errors = PageErrors(ERROR, count = 1)))
+
+        composeTestRule.onNodeWithText("Details").performClick()
+
+        composeTestRule
+            .onNodeWithText("details", substring = true, ignoreCase = true)
+            .assertDoesNotExist()
+        composeTestRule.onNodeWithContentDescription("Dismiss").assertIsDisplayed()
+    }
+
+    @Test
     fun errorBar_details_withNoPlace_leavesItOut() {
         val error = PageError("Uncaught (in promise) nope", null, null, null)
         show(AppUiState.Running(testApp(), errors = PageErrors(error, count = 1)))

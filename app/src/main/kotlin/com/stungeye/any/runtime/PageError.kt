@@ -6,8 +6,8 @@ import kotlinx.serialization.json.Json
 
 /**
  * An uncaught error or rejected promise in an app's page. [line] and [column] are in the app's
- * `app.html`, and null when the error has no place there. [stack] is the stack's frames, with
- * places in the page shown as `app.html:line:column`.
+ * `app.html`, and null when the error has no place there. [stack] is the chain of named calls that
+ * led to it, one per line, or null if there are none.
  */
 data class PageError(val message: String, val line: Int?, val column: Int?, val stack: String?)
 
@@ -26,7 +26,7 @@ fun parsePageError(json: String): PageError? {
         message = report.message,
         line = line,
         column = report.column.takeIf { line != null },
-        stack = report.stack?.let { frames(it, report.message, report.firstLine) },
+        stack = report.stack?.let { frames(it, report.message) },
     )
 }
 
@@ -34,24 +34,25 @@ fun parsePageError(json: String): PageError? {
 private fun appLine(pageLine: Int, firstLine: Int) = (pageLine - firstLine + 1).takeIf { it > 0 }
 
 /**
- * The stack without its first line when that only repeats the message, as V8's does, and with each
- * place in the page as a place in `app.html`.
+ * The chain of calls that led to the error: the stack's frames, without their places, which the
+ * error's line already gives. Leaves out the first line when it only repeats the message, as V8's
+ * does, and frames with no name, which hold only a place.
  */
-private fun frames(stack: String, message: String, firstLine: Int): String? {
+private fun frames(stack: String, message: String): String? {
     val lines = stack.lines().map { it.trim() }.filter { it.isNotEmpty() }
     val repeatsMessage = lines.firstOrNull()?.let { message.endsWith(it) } == true
     return (if (repeatsMessage) lines.drop(1) else lines)
-        .joinToString("\n") { frame ->
-            frame.replace(PAGE_PLACE) { place ->
-                val (pageLine, column) = place.destructured
-                appLine(pageLine.toInt(), firstLine)?.let { "app.html:$it:$column" } ?: place.value
-            }
-        }
+        .filterNot { UNNAMED_FRAME.matches(it) }
+        .joinToString("\n") { it.replace(FRAME_PLACE, "") }
         .ifEmpty { null }
 }
 
 /** A place in the app's page, such as `https://<id>.apps.any.stungeye.com/:12:5`. */
-private val PAGE_PLACE = Regex("""https://\S+?/:(\d+):(\d+)""")
+private const val PAGE_PLACE = """https://\S+?/:\d+:\d+"""
+
+private val FRAME_PLACE = Regex(""" \($PAGE_PLACE\)""")
+
+private val UNNAMED_FRAME = Regex("""at $PAGE_PLACE""")
 
 private val reportFormat = Json { ignoreUnknownKeys = true }
 

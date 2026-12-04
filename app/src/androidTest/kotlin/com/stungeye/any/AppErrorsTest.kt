@@ -32,7 +32,7 @@ class AppErrorsTest {
             """<main><p>Failing</p></main>
 <script>
   window.ready = true;
-  window.fail = () => setTimeout(() => { throw new Error("boom"); });
+  window.fail = () => setTimeout(function explode() { throw new Error("boom"); });
   window.reject = () => setTimeout(() => Promise.reject(new Error("nope")));
 </script>""",
         )
@@ -48,7 +48,7 @@ class AppErrorsTest {
     }
 
     @Test
-    fun anUncaughtError_showsTheBar_withItsMessageLineAndStackInAppHtml() {
+    fun anUncaughtError_showsTheBar_withItsMessageLineAndCalls() {
         withFailingOpen { scenario ->
             scenario.evaluateInApp(failing.info.id, "fail()")
 
@@ -57,7 +57,7 @@ class AppErrorsTest {
 
             composeTestRule.onNodeWithText("Uncaught Error: boom").assertIsDisplayed()
             composeTestRule.onNodeWithText("Line 4, column", substring = true).assertIsDisplayed()
-            composeTestRule.onNodeWithText("app.html:4:", substring = true).assertIsDisplayed()
+            composeTestRule.onNodeWithText("at explode").assertIsDisplayed()
         }
     }
 

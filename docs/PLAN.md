@@ -154,7 +154,7 @@ Core rules: none.
 Findings:
 
 - Dialogs, errors, and crashes reach the ViewModel through `PageListener`. Its state lives only as long as the WebView: `onClosed` cancels an open dialog and clears the errors.
-- Errors show lines in `app.html`, not in the page, in both the line and the stack. The hook sends the fragment's first line, which `buildAppPage` writes into it once the head is built, and `parsePageError` does the mapping.
+- Errors show their line in `app.html`, not in the page. The hook sends the fragment's first line, which `buildAppPage` writes into it once the head is built, and `parsePageError` does the mapping. The stack shown keeps only function names; the generator's fix loop may want the stack's places back.
 - Errors reach Any through a `WebMessageListener` named `anyErrors`, limited to the app's origin. The bridge can use the same mechanism.
 - Each device test was checked to fail when its behaviour is broken: a crash handler returning `false` took the test run down, and a line count off by one failed the line test.
 - The compiler warns that `MainScreen` uses a deprecated `ListItem`. It was there before this phase; logged as issue 21.
@@ -195,7 +195,7 @@ Core rules: none.
 - 2026-12-03: Phase 3 approved by the human.
 - 2026-12-03: Phase 4 started. Error bar wording from the human. Issue 19 joins Phase 4.
 - 2026-12-03: Phase 4 built: Material dialogs, the error bar, and a crashed page no longer takes Any down (issue 19 fixed).
-- 2026-12-03: from the human's review, the error bar became a floating card in a banner layout, with clearer details and a stack in `app.html` places. Sending errors to an LLM for repair is noted under the Generator in the roadmap.
+- 2026-12-03: from the human's review, the error bar became a floating card in a banner layout, with clearer details. A second pass dropped the stack's places, the Hide details button, and centred the headline on its icon. Sending errors to an LLM for repair is noted under the Generator in the roadmap.
 
 ## Handoff
 

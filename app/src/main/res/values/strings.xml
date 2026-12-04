@@ -23,7 +23,6 @@
         <item quantity="other">Something went wrong in this app (%d errors).</item>
     </plurals>
     <string name="app_error_details">Details</string>
-    <string name="app_error_hide_details">Hide details</string>
     <string name="app_error_dismiss">Dismiss</string>
     <string name="app_error_place">Line %1$d, column %2$d</string>
 

@@ -38,7 +38,7 @@ import com.stungeye.any.ui.theme.AnyTheme
 
 /**
  * Says the page hit errors, as a card that floats over the page. Details shows the first one: its
- * message, its place in `app.html`, and its stack.
+ * message, its line in `app.html`, and the named functions that led to it.
  */
 @Composable
 fun ErrorBar(errors: PageErrors, onDismiss: () -> Unit, modifier: Modifier = Modifier) {
@@ -51,7 +51,7 @@ fun ErrorBar(errors: PageErrors, onDismiss: () -> Unit, modifier: Modifier = Mod
         shadowElevation = 6.dp,
     ) {
         Column(Modifier.padding(start = 16.dp, top = 16.dp, end = 8.dp, bottom = 4.dp)) {
-            Row(Modifier.padding(end = 8.dp)) {
+            Row(Modifier.padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(painterResource(R.drawable.ic_error), contentDescription = null)
                 Text(
                     pluralStringResource(R.plurals.app_error_headline, errors.count, errors.count),
@@ -72,17 +72,16 @@ fun ErrorBar(errors: PageErrors, onDismiss: () -> Unit, modifier: Modifier = Mod
                 )
             }
             Row(Modifier.align(Alignment.End), verticalAlignment = Alignment.CenterVertically) {
-                TextButton(
-                    onClick = { expanded = !expanded },
-                    colors =
-                        ButtonDefaults.textButtonColors(contentColor = LocalContentColor.current),
-                ) {
-                    Text(
-                        stringResource(
-                            if (expanded) R.string.app_error_hide_details
-                            else R.string.app_error_details
-                        )
-                    )
+                if (!expanded) {
+                    TextButton(
+                        onClick = { expanded = true },
+                        colors =
+                            ButtonDefaults.textButtonColors(
+                                contentColor = LocalContentColor.current
+                            ),
+                    ) {
+                        Text(stringResource(R.string.app_error_details))
+                    }
                 }
                 IconButton(onClick = onDismiss) {
                     Icon(
@@ -137,7 +136,7 @@ private fun ErrorBarPreview() {
             "Uncaught TypeError: Cannot read properties of null (reading 'boom')",
             10,
             58,
-            "at document.getElementById.onclick (app.html:10:58)",
+            "at document.getElementById.onclick",
         )
     AnyTheme { ErrorBar(PageErrors(error, count = 2), {}) }
 }

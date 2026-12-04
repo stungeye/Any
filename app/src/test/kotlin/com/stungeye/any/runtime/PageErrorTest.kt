@@ -7,7 +7,7 @@ import org.junit.Test
 class PageErrorTest {
 
     @Test
-    fun parsePageError_readsTheMessagePlaceAndStack_inAppHtmlLines() {
+    fun parsePageError_readsTheMessagePlaceInAppHtml_andStack() {
         val error =
             parsePageError(
                 """{"message":"Uncaught TypeError: x is undefined","line":12,"column":5,"firstLine":10,"stack":"TypeError: x is undefined\n    at add (https://a1.apps.any.stungeye.com/:12:5)"}"""
@@ -18,20 +18,30 @@ class PageErrorTest {
                 message = "Uncaught TypeError: x is undefined",
                 line = 3,
                 column = 5,
-                stack = "at add (app.html:3:5)",
+                stack = "at add",
             ),
             error,
         )
     }
 
     @Test
-    fun parsePageError_mapsEveryFrameInTheStack() {
+    fun parsePageError_keepsTheStacksNamedFrames_withoutTheirPlaces() {
         val error =
             parsePageError(
-                """{"message":"Uncaught Error: boom","firstLine":10,"stack":"Error: boom\n    at inner (https://a1.apps.any.stungeye.com/:14:9)\n    at https://a1.apps.any.stungeye.com/:20:3"}"""
+                """{"message":"Uncaught Error: boom","firstLine":10,"stack":"Error: boom\n    at inner (https://a1.apps.any.stungeye.com/:14:9)\n    at https://a1.apps.any.stungeye.com/:20:3\n    at outer (https://a1.apps.any.stungeye.com/:30:1)"}"""
             )
 
-        assertEquals("at inner (app.html:5:9)\nat app.html:11:3", error?.stack)
+        assertEquals("at inner\nat outer", error?.stack)
+    }
+
+    @Test
+    fun parsePageError_withOnlyUnnamedFrames_hasNoStack() {
+        val error =
+            parsePageError(
+                """{"message":"Uncaught Error: boom","stack":"Error: boom\n    at https://a1.apps.any.stungeye.com/:4:46"}"""
+            )
+
+        assertNull(error?.stack)
     }
 
     @Test
@@ -41,7 +51,7 @@ class PageErrorTest {
                 """{"message":"Uncaught (in promise) nope","firstLine":10,"stack":"Error: other\n    at f (https://a1.apps.any.stungeye.com/:11:1)"}"""
             )
 
-        assertEquals("Error: other\nat f (app.html:2:1)", error?.stack)
+        assertEquals("Error: other\nat f", error?.stack)
     }
 
     @Test
@@ -49,16 +59,6 @@ class PageErrorTest {
         val error = parsePageError("""{"message":"Uncaught Error: boom","stack":"Error: boom"}""")
 
         assertNull(error?.stack)
-    }
-
-    @Test
-    fun parsePageError_leavesAFrameInAnysShellAsItIs() {
-        val error =
-            parsePageError(
-                """{"message":"m","firstLine":10,"stack":"at hook (https://a1.apps.any.stungeye.com/:4:2)"}"""
-            )
-
-        assertEquals("at hook (https://a1.apps.any.stungeye.com/:4:2)", error?.stack)
     }
 
     @Test
