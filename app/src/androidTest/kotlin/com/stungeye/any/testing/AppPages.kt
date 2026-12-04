@@ -4,7 +4,10 @@ import android.app.Activity
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.WebView
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.ComposeTestRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ActivityScenario
 import com.stungeye.any.apps.App
 import com.stungeye.any.apps.AppId
@@ -29,6 +32,14 @@ fun deviceTestApp(name: String, html: String, id: AppId = AppId.random()): App {
         ),
         html,
     )
+}
+
+/** Waits for the app [name] in the list, then taps it. */
+fun ComposeTestRule.tapAppInList(name: String) {
+    waitUntil("$name in the list", timeoutMillis = 10_000) {
+        onAllNodes(hasText(name)).fetchSemanticsNodes().isNotEmpty()
+    }
+    onNodeWithText(name).performClick()
 }
 
 /**

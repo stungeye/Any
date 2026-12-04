@@ -3,7 +3,6 @@ package com.stungeye.any
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -13,6 +12,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.stungeye.any.testing.awaitInApp
 import com.stungeye.any.testing.deviceTestApp
 import com.stungeye.any.testing.evaluateInApp
+import com.stungeye.any.testing.tapAppInList
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -79,10 +79,7 @@ class RunAppTest {
     }
 
     private fun openCounter(scenario: ActivityScenario<MainActivity>) {
-        composeTestRule.waitUntil(WAIT_MILLIS) {
-            composeTestRule.onAllNodes(hasText("Counter")).fetchSemanticsNodes().isNotEmpty()
-        }
-        composeTestRule.onNodeWithText("Counter").performClick()
+        composeTestRule.tapAppInList("Counter")
         composeTestRule.awaitInApp(scenario, counter.info.id, "window.ready")
     }
 

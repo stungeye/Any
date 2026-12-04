@@ -1,6 +1,5 @@
 package com.stungeye.any
 
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -10,6 +9,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.stungeye.any.apps.App
 import com.stungeye.any.testing.awaitInApp
 import com.stungeye.any.testing.deviceTestApp
+import com.stungeye.any.testing.tapAppInList
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -61,10 +61,7 @@ class AppOriginTest {
 
     /** Opens [app] from the list, and returns what its page found before it wrote. */
     private fun readThenWrite(scenario: ActivityScenario<MainActivity>, app: App): String {
-        composeTestRule.waitUntil(WAIT_MILLIS) {
-            composeTestRule.onAllNodes(hasText(app.info.name)).fetchSemanticsNodes().isNotEmpty()
-        }
-        composeTestRule.onNodeWithText(app.info.name).performClick()
+        composeTestRule.tapAppInList(app.info.name)
         val found = composeTestRule.awaitInApp(scenario, app.info.id, "window.found")
         composeTestRule.onNodeWithContentDescription("Back").performClick()
         return found
