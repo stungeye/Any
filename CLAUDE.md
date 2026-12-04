@@ -55,7 +55,7 @@ Before calling work done, run the focused tests, then the standard check in `doc
 
 ## Commits
 
-Commit each step locally as soon as it is green, so tidyings and behaviour changes stay in separate commits. A step is one tidying, or the behaviour change for a phase or brief together with its tests, docs, and plan updates. Never push. The human's OK at the end of a phase or brief covers all of its commits, and pushing is their call. If they ask for changes, make them before going on. Start each message with a prefix:
+Commit each step locally as soon as it is green, so tidyings and behaviour changes stay in separate commits. A step is one tidying, or the behaviour change for a phase, checkpoint, or brief together with its tests, docs, and plan updates. Never push. The human's OK at the end of a phase or brief covers all of its commits, and pushing is their call. If they ask for changes, make them before going on. Start each message with a prefix:
 
 - `[feature]` new behaviour, for example `[feature] Phase 2: Item list screen`
 - `[fix]` an issue repair, for example `[fix] Issue 4: Crash on empty list`

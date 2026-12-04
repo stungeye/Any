@@ -40,6 +40,8 @@ Log new bugs or debt you find in `docs/issues-and-fixes.md`. Do not fix them unl
 
 Run the tidy-after check in `docs/tidying-code.md` on the committed change. Tidy only what it finds, run the standard check again, and commit it as `[tidy]`, with the Handoff updated if the tidying changed anything it describes. If the check finds nothing, edit nothing and say so in the review. For a brief, one line in the report is enough.
 
+**If the phase has checkpoints**, run steps 3 to 5 at the end of each one, on that checkpoint's change. Before the last checkpoint, keep the status at `Phase N in progress`, rewrite the Handoff for the next checkpoint, then stop and suggest a fresh session for it. Step 6 comes after the last checkpoint.
+
 ## 6. Review
 
 1. **Report:** the commits, what changed, the spec diff, the tests added, the result of both tidy checks, any code review findings, the commands run and their results, what could not be checked, and any remaining risk. For a brief, a few lines: the commits, the tests added, the checks run, the tidy result, and what could not be checked.

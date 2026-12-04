@@ -93,6 +93,7 @@ Current state, decisions so far and why, gotchas, and the exact first step of th
 Phase rules:
 
 - Each phase ends in a working, tested state that can be committed and reviewed in one sitting. A small plan can be one phase.
+- Each phase fits in one agent session, end-of-phase steps included. As a guide, nine tasks with screens, device tests, and a sample nearly filled a 400K-token session. When a phase is bigger but the human has nothing to review partway through, split it with checkpoints, not more phases: `#### Checkpoint 2a: <name>` headings over its tasks. Each checkpoint ends green and committed, and a fresh session takes the next one (`docs/feature-forge.md`).
 - Do not plan tidying inside a phase. The build runs those checks on the code as it is then. Plan tidying only as a phase of its own.
 - Each issue a phase fixes is named in the phase and marked `PLANNED (Phase N)` in `docs/issues-and-fixes.md`.
 

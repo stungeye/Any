@@ -94,7 +94,8 @@ Goal: an app reads a public API through Any, on hosts the user allowed.
 Needs from the human: at the end, try the weather sample on the phone.
 Core rules: *Apps reach the network only through Any …* (the user approves each host; private addresses and loopback blocked; no cookies). Tests named below.
 
-- [ ] `docs/spec/bridge.md`: the Phase 2 rules lose *(planned)*, and so do runtime's bridge line and the network core rule in `overview.md`, except the home-network mark.
+#### Checkpoint 2a: The network layer
+
 - [ ] `runtime/BridgeHttp.kt`: makes one `fetch`. Its own `OkHttpClient`: `Proxy.NO_PROXY`, no cookie jar, redirects off, 15 s to connect, 30 s in all, no retries. A `Dns` that drops calls whose addresses are private or loopback (`private-address`). JVM tests first, over HTTPS with `mockwebserver3` and `okhttp-tls`, and a fake `Dns`:
   - Method, headers, and body reach the server; status, headers, and text come back.
   - `http:`, a bad URL, a method not in the list, or a `Cookie` or `Host` header is `bad-request` before any connection.
@@ -103,10 +104,18 @@ Core rules: *Apps reach the network only through Any …* (the user approves eac
   - Body over 1 MB or reply over 5 MB is `too-big`; a slow reply is `timeout`; no route is `offline`.
   - A host resolving to `10/8`, `172.16/12`, `192.168/16`, `100.64/10`, `169.254/16`, `fc00::/7`, `fe80::/10`, IPv4-mapped forms, or loopback is `private-address`, with no connection made.
   - A certificate the phone does not trust fails, with no way around it.
+
+#### Checkpoint 2b: Wiring and the host question
+
+- [ ] `runtime/BridgeMessages.kt` and the shell in `runtime/AppPage.kt`: a `fetch` kind with its URL and options, and `any.fetch` posting to `anyBridge` like `any.llm`. JVM tests first: a `fetch` call and its answer round-trip; a malformed `fetch` call reads as `bad-request`.
 - [ ] `runtime/BridgeCalls.kt`: `fetch` asks "Let *name* reach *host*?" for a new host, saves Allow or Deny in the grants, and fails a denied host with `denied` without asking again. Calls waiting on the same host share one question. JVM tests first.
 - [ ] `ui/app/`: the host dialog (Allow / Deny), and the app settings sheet's host list: Allowed or Denied, each removable. Robolectric tests first.
+
+#### Checkpoint 2c: Device tests, sample, and specs
+
 - [ ] Device tests, the core rule on the real device: a page whose host is denied makes no connection (`OutsideServer` counts zero); a page whose host is allowed but resolves to loopback gets `private-address` and makes no connection.
 - [ ] Sample `weather`: search a place on `geocoding-api.open-meteo.com`, then show the current weather and a few days ahead from `api.open-meteo.com`. Saves the last place.
+- [ ] `docs/spec/bridge.md`: the Phase 2 rules lose *(planned)*, and so do runtime's bridge line and the network core rule in `overview.md`, except the home-network mark.
 
 ### Phase 3: Home-network hosts
 
@@ -146,9 +155,12 @@ Core rules: the network rule's home-network mark and its loopback block. Tests n
 - 2026-12-04: plan accepted. `bridge.md` written, and `overview.md` and `runtime.md` changed, all marked *(planned)*.
 - 2026-12-04: Phase 1 built: `any.llm`, the model question, App settings, and the chat sample. Changes in how: `any.fetch` rejects in the shell for now; `:llm` gained test fixtures for the key-rule test. Code review fixes made. Awaiting the owner's review.
 - 2026-12-04: Phase 1 approved. The owner tried the chat sample on the phone with an OpenAI and a Gemini model; both worked.
+- 2026-12-04: Phase 1 nearly filled a 400K-token session, so Phase 2 is split into three checkpoints, each its own session. The `fetch` kind in `BridgeMessages` and the shell, until now only in the Handoff, is a task of its own in 2b. The spec task moves to 2c, once the rules are built.
 
 ## Handoff
 
-Phase 1 is approved. Start Phase 2 in a fresh session with `docs/feature-forge.md`: set the status to `Phase 2 in progress`, then the tidy-first step. The ViewModel's question queue (`OpenQuestion` in `ui/app/AppViewModel.kt`) answers only with a model ID; host questions need Allow or Deny and the home-network mark, so widen its answer type first, in a `[tidy]` commit.
+Phase 1 is approved. Start Phase 2 in a fresh session with `docs/feature-forge.md`: set the status to `Phase 2 in progress` and build Checkpoint 2a only. At its end, run steps 3 to 5 of `feature-forge.md`, rewrite this Handoff for 2b, and stop.
 
-Then Phase 2 adds `fetch`: a `fetch` kind in `BridgeMessages` and the shell, new error codes in `BridgeError`, hosts in `AppGrants` (whose JSON already ignores unknown fields), and a host question beside `BridgeQuestion.Model`. `BridgeCalls`' shared model lookup is the pattern for sharing one host question. `FakeAppStore` keeps grants for tests. The first test: `BridgeHttp` making one HTTPS request to `mockwebserver3`, with method, headers, and body reaching the server.
+2a is `BridgeHttp` alone, in plain Kotlin, not yet wired to anything. Its failures use `BridgeError`; add the new codes there. The first test: `BridgeHttp` making one HTTPS request to `mockwebserver3`, with method, headers, and body reaching the server.
+
+Notes for 2b: start with a `[tidy]` commit. The ViewModel's question queue (`OpenQuestion` in `ui/app/AppViewModel.kt`) answers only with a model ID; host questions need Allow or Deny and the home-network mark, so widen its answer type first. Hosts go in `AppGrants` (whose JSON already ignores unknown fields), and a host question goes beside `BridgeQuestion.Model`. `BridgeCalls`' shared model lookup is the pattern for sharing one host question. `FakeAppStore` keeps grants for tests.
