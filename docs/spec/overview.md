@@ -17,8 +17,8 @@ Any is for its owner's personal use first. If it is ever released, each user bri
 
 ## Core rules
 
-- Generated apps never see API keys. Any makes LLM calls on their behalf. *(planned)*
-- Each app that needs an LLM uses one saved model, which the user assigns. Apps do not suggest models. *(planned)*
+- Generated apps never see API keys. Any makes LLM calls on their behalf.
+- Each app that needs an LLM uses one saved model, which the user assigns. Apps do not suggest models.
 - Each app runs in its own origin, so apps cannot read each other's data.
 - Apps reach the network only through Any. The user approves each host. Private addresses are blocked unless the user marks the host as on their home network, and loopback always is. No cookies are sent. *(planned)* Until the bridge, apps have no network at all, except the WebRTC gap in `docs/no-fix-issues.md`.
 - Keys and tokens are stored encrypted and never committed to a repo. Built for provider keys. Repo tokens are *(planned)*.

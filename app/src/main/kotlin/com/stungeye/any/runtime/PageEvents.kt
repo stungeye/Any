@@ -21,9 +21,12 @@ interface PageListener {
 
     fun onError(error: PageError)
 
+    /** A call through `any`, as JSON. Each answer goes to [reply], as JSON. */
+    fun onBridgeCall(call: String, reply: (String) -> Unit)
+
     /** The page's renderer is gone. The WebView cannot be used again. */
     fun onCrash()
 
-    /** The page's WebView was destroyed, so nothing it waited on can be answered. */
+    /** The page's WebView was destroyed, so nothing it waited on can be answered or replied to. */
     fun onClosed()
 }

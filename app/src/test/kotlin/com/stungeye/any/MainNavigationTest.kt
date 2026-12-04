@@ -27,6 +27,7 @@ class MainNavigationTest {
     @get:Rule val composeTestRule = createAndroidComposeRule<ComponentActivity>()
 
     private val llm = FakeLlm()
+    private val apps = FakeAppStore()
 
     // Leaving would cancel the save, and Settings could show the key as it was before.
     @Test
@@ -37,7 +38,8 @@ class MainNavigationTest {
                     llm.settings,
                     llm.keys,
                     llm.client,
-                    FakeAppStore(),
+                    apps,
+                    apps,
                     copySamples = {},
                     wipeAppData = {},
                     importApp = { error("Not expected") },

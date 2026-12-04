@@ -20,9 +20,9 @@ import kotlin.math.roundToInt
 
 /**
  * A WebView set up to run one app. [requests] answers everything it asks for, and [listener] hears
- * the page's dialogs, errors, and crashes. [fontScale] is the phone's font size, which the app's
- * text follows. Open an app only once [NetworkLock.lock] is true, which also means this WebView can
- * run the script that removes WebRTC.
+ * the page's dialogs, errors, calls through the bridge, and crashes. [fontScale] is the phone's
+ * font size, which the app's text follows. Open an app only once [NetworkLock.lock] is true, which
+ * also means this WebView can run the script that removes WebRTC.
  */
 // JavaScript is what apps are written in.
 @SuppressLint("SetJavaScriptEnabled")
@@ -57,6 +57,14 @@ fun newAppWebView(
                 _,
                 _ ->
                 message.data?.let(::parsePageError)?.let(listener::onError)
+            }
+            WebViewCompat.addWebMessageListener(this, BRIDGE_OBJECT, setOf(requests.origin)) {
+                _,
+                message,
+                _,
+                _,
+                replyProxy ->
+                message.data?.let { call -> listener.onBridgeCall(call, replyProxy::postMessage) }
             }
         }
         webViewClient = AppWebViewClient(requests, listener)

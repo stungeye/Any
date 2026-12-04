@@ -177,7 +177,7 @@ An agent never uploads or publishes.
 
 Grows with the app. Run on a device before each release. `tools/screen.ps1` can drive it (see Driving the screens).
 
-1. Launch the app on a fresh install: the main screen shows "Any" in the top bar, and lists Grid Flip, Tally, and To-do, each with a description.
+1. Launch the app on a fresh install: the main screen shows "Any" in the top bar, and lists Chat, Grid Flip, Tally, and To-do, each with a description.
 2. Tap Tally: it opens under a top bar that says "Tally", in Any's colours. Tap the count twice, go back, and open it again: it shows 2. Rotate the phone: it still shows 2.
 3. Open a sample's row menu and tap Delete: the confirm names it. Delete removes it from the list.
 4. Tap the import button and paste `https://github.com/stungeye/Any/tree/main/app/src/main/assets/samples/tally`: "Imported Tally." shows, and a new Tally row is listed. Open it: it counts. Import the same URL again: "Updated Tally." shows, and no row is added. Delete the imported Tally.

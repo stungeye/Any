@@ -8,6 +8,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -19,6 +23,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -35,6 +40,7 @@ import com.stungeye.any.runtime.newAppWebView
 import com.stungeye.any.runtime.pauseApp
 import com.stungeye.any.runtime.resumeApp
 import com.stungeye.any.ui.common.BackTopBar
+import com.stungeye.llm.SavedModelId
 
 @Composable
 fun AppRoute(
@@ -51,13 +57,17 @@ fun AppRoute(
         onBack = onBack,
         onAnswerDialog = viewModel::answerDialog,
         onDismissErrors = viewModel::dismissErrors,
+        onAnswerQuestion = viewModel::answerQuestion,
+        onOpenAppSettings = viewModel::openAppSettings,
+        onChooseModel = viewModel::chooseModel,
+        onCloseAppSettings = viewModel::closeAppSettings,
         modifier = modifier,
     )
 }
 
 /**
- * The app's page, full-screen under a thin top bar with its name. [page] hears what the page tells
- * Any.
+ * The app's page, full-screen under a thin top bar with its name and a menu. [page] hears what the
+ * page tells Any.
  */
 @Composable
 fun AppScreen(
@@ -67,6 +77,10 @@ fun AppScreen(
     onBack: () -> Unit,
     onAnswerDialog: (String?) -> Unit,
     onDismissErrors: () -> Unit,
+    onAnswerQuestion: (SavedModelId?) -> Unit,
+    onOpenAppSettings: () -> Unit,
+    onChooseModel: (SavedModelId) -> Unit,
+    onCloseAppSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Scaffold(
@@ -76,6 +90,7 @@ fun AppScreen(
                 title = (state as? AppUiState.Running)?.app?.info?.name.orEmpty(),
                 onBack = onBack,
                 expandedHeight = 48.dp,
+                actions = { if (state is AppUiState.Running) AppMenu(onOpenAppSettings) },
             )
         },
     ) { innerPadding ->
@@ -97,12 +112,36 @@ fun AppScreen(
                         )
                     }
                     state.dialog?.let { JsDialog(it, onAnswerDialog) }
+                    val name = state.app.info.name
+                    state.question?.let { BridgeQuestionDialog(it, name, onAnswerQuestion) }
+                    state.settings?.let {
+                        AppSettingsSheet(it, name, onChooseModel, onCloseAppSettings)
+                    }
                 }
             AppUiState.CouldNotOpen ->
                 Message(stringResource(R.string.app_could_not_open), contentModifier)
             AppUiState.CannotKeepOffline ->
                 Message(stringResource(R.string.app_cannot_keep_offline), contentModifier)
             AppUiState.Stopped -> Message(stringResource(R.string.app_stopped), contentModifier)
+        }
+    }
+}
+
+@Composable
+private fun AppMenu(onOpenAppSettings: () -> Unit, modifier: Modifier = Modifier) {
+    var open by remember { mutableStateOf(false) }
+    Box(modifier) {
+        IconButton(onClick = { open = true }) {
+            Icon(painterResource(R.drawable.ic_more), stringResource(R.string.app_more_options))
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.app_settings)) },
+                onClick = {
+                    open = false
+                    onOpenAppSettings()
+                },
+            )
         }
     }
 }

@@ -42,14 +42,14 @@ class SampleAppsTest {
     }
 
     @Test
-    fun copyOnFirstLaunch_savesTheThreeSamples_eachWithItsOwnId() = runTest {
+    fun copyOnFirstLaunch_savesEverySample_eachWithItsOwnId() = runTest {
         sampleApps().copyOnFirstLaunch()
 
         assertEquals(
-            setOf("tally", "todo", "grid-game"),
+            setOf("tally", "todo", "grid-game", "chat"),
             store.apps.values.map { it.info.name }.toSet(),
         )
-        assertEquals(3, store.apps.keys.size)
+        assertEquals(4, store.apps.keys.size)
     }
 
     @Test
@@ -60,7 +60,10 @@ class SampleAppsTest {
 
         sampleApps().copyOnFirstLaunch()
 
-        assertEquals(setOf("todo", "grid-game"), store.apps.values.map { it.info.name }.toSet())
+        assertEquals(
+            setOf("todo", "grid-game", "chat"),
+            store.apps.values.map { it.info.name }.toSet(),
+        )
     }
 
     private companion object {

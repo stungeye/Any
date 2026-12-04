@@ -31,6 +31,9 @@ fun buildAppPage(app: App, theme: PageTheme): String {
         appendLine("<script>")
         appendLine(ERROR_HOOK)
         appendLine("</script>")
+        appendLine("<script>")
+        appendLine(BRIDGE)
+        appendLine("</script>")
         appendLine("</head>")
         appendLine("<body>")
     }
@@ -81,6 +84,61 @@ private const val ERROR_HOOK =
     stack: text(event.reason?.stack),
     firstLine,
   }));
+})();"""
+
+/** The name of the object the bridge posts calls to and hears answers from. Any adds it. */
+const val BRIDGE_OBJECT = "anyBridge"
+
+/**
+ * Defines the frozen `any`, which the app calls Any through. Each call posts to Any as
+ * [readBridgeCall] reads it, and settles from the answers [BridgeAnswer] sends. A part for `onText`
+ * that throws is the app's own error, so it is not caught.
+ */
+private const val BRIDGE =
+    """(() => {
+  const bridge = globalThis.$BRIDGE_OBJECT;
+  const calls = new Map();
+  let lastId = 0;
+  const failure = (code, message) => Object.assign(new Error(message), { code });
+  if (bridge) {
+    bridge.onmessage = (event) => {
+      let answer;
+      try {
+        answer = JSON.parse(event.data);
+      } catch {
+        return;
+      }
+      const call = calls.get(answer.id);
+      if (!call) return;
+      if (answer.type === "text") {
+        call.onText?.(answer.text);
+        return;
+      }
+      calls.delete(answer.id);
+      if (answer.type === "done") call.resolve(answer.value);
+      else call.reject(failure(answer.code, answer.message));
+    };
+  }
+  const send = (call, onText) =>
+    new Promise((resolve, reject) => {
+      const id = ++lastId;
+      try {
+        bridge.postMessage(JSON.stringify({ ...call, id }));
+        calls.set(id, { resolve, reject, onText });
+      } catch {
+        reject(failure("failed", "Any could not take the call."));
+      }
+    });
+  const any = Object.freeze({
+    llm: (call) => {
+      const { system, messages, onText } = call ?? {};
+      return send({ kind: "llm", system, messages }, onText);
+    },
+    fetch: async () => {
+      throw failure("failed", "any.fetch is not built yet.");
+    },
+  });
+  Object.defineProperty(globalThis, "any", { value: any, enumerable: true });
 })();"""
 
 private fun escapeHtml(text: String) =

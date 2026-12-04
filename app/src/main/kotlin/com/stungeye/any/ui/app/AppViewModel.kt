@@ -2,23 +2,46 @@ package com.stungeye.any.ui.app
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.stungeye.any.apps.AppGrantsStore
 import com.stungeye.any.apps.AppId
 import com.stungeye.any.apps.AppStore
+import com.stungeye.any.runtime.BridgeCalls
+import com.stungeye.any.runtime.BridgeQuestions
 import com.stungeye.any.runtime.NetworkLock
 import com.stungeye.any.runtime.PageDialog
 import com.stungeye.any.runtime.PageError
 import com.stungeye.any.runtime.PageListener
+import com.stungeye.llm.LlmClient
+import com.stungeye.llm.LlmSettings
+import com.stungeye.llm.SavedModel
+import com.stungeye.llm.SavedModelId
+import java.io.IOException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-class AppViewModel(id: AppId, apps: AppStore, networkLock: NetworkLock) :
-    ViewModel(), PageListener {
+/**
+ * Runs one app: the page's listener, and what its calls through the bridge ask the user. Calls run
+ * in [viewModelScope], so they carry on while Any is in the background, and stop when the app is
+ * left.
+ */
+class AppViewModel(
+    private val id: AppId,
+    apps: AppStore,
+    private val grants: AppGrantsStore,
+    llm: LlmClient,
+    private val llmSettings: LlmSettings,
+    networkLock: NetworkLock,
+) : ViewModel(), PageListener, BridgeQuestions {
 
     private val mutableState = MutableStateFlow<AppUiState>(AppUiState.Loading)
     val state: StateFlow<AppUiState> = mutableState.asStateFlow()
+
+    private val bridge = BridgeCalls(id, llm, llmSettings, grants, this, viewModelScope)
 
     init {
         viewModelScope.launch {
@@ -34,6 +57,9 @@ class AppViewModel(id: AppId, apps: AppStore, networkLock: NetworkLock) :
     /** Answers the open dialog. Called once at most, and only from the main thread. */
     private var answerOpenDialog: ((String?) -> Unit)? = null
 
+    /** Questions from the bridge, in the order asked. The first is shown. Main thread only. */
+    private val questions = ArrayDeque<OpenQuestion>()
+
     override fun onDialog(dialog: PageDialog, answer: (String?) -> Unit) {
         answerOpenDialog?.invoke(null)
         answerOpenDialog = answer
@@ -47,8 +73,13 @@ class AppViewModel(id: AppId, apps: AppStore, networkLock: NetworkLock) :
         }
     }
 
+    override fun onBridgeCall(call: String, reply: (String) -> Unit) {
+        bridge.call(call, reply)
+    }
+
     override fun onCrash() {
         answerOpenDialog = null
+        bridge.cancelAll()
         mutableState.value = AppUiState.Stopped
     }
 
@@ -63,13 +94,79 @@ class AppViewModel(id: AppId, apps: AppStore, networkLock: NetworkLock) :
         updateRunning { it.copy(errors = null) }
     }
 
+    override suspend fun askForModel(models: List<SavedModel>, picked: SavedModelId?) =
+        ask(BridgeQuestion.Model(models, picked))
+
+    override suspend fun tellNoModels() {
+        ask(BridgeQuestion.NoModels)
+    }
+
+    /** Answers the question shown: with the model picked, or null for Cancel or OK. */
+    fun answerQuestion(model: SavedModelId?) {
+        val open = questions.removeFirstOrNull() ?: return
+        showFirstQuestion()
+        if (model != null) updateRunning { it.copy(settings = it.settings?.copy(model = model)) }
+        open.answer.complete(model)
+    }
+
+    fun openAppSettings() {
+        viewModelScope.launch {
+            val settings =
+                try {
+                    AppSettings(llmSettings.snapshots.first().models, grants.readGrants(id).model)
+                } catch (_: IOException) {
+                    return@launch
+                }
+            updateRunning { it.copy(settings = settings) }
+        }
+    }
+
+    /** Saves [model] as the app's. If it cannot be saved, the sheet shows the one kept. */
+    fun chooseModel(model: SavedModelId) {
+        viewModelScope.launch {
+            try {
+                grants.saveGrants(id, grants.readGrants(id).copy(model = model))
+            } catch (_: IOException) {
+                return@launch
+            }
+            updateRunning { it.copy(settings = it.settings?.copy(model = model)) }
+        }
+    }
+
+    fun closeAppSettings() {
+        updateRunning { it.copy(settings = null) }
+    }
+
     override fun onClosed() {
         answerOpenDialog?.invoke(null)
         answerOpenDialog = null
+        bridge.cancelAll()
         updateRunning { it.copy(dialog = null, errors = null) }
+    }
+
+    /**
+     * Waits in turn, then until the user answers. A call that is cancelled takes its question away.
+     */
+    private suspend fun ask(question: BridgeQuestion): SavedModelId? {
+        val open = OpenQuestion(question)
+        questions.addLast(open)
+        showFirstQuestion()
+        try {
+            return open.answer.await()
+        } finally {
+            if (questions.remove(open)) showFirstQuestion()
+        }
+    }
+
+    private fun showFirstQuestion() {
+        updateRunning { it.copy(question = questions.firstOrNull()?.question) }
     }
 
     private fun updateRunning(change: (AppUiState.Running) -> AppUiState.Running) {
         mutableState.update { if (it is AppUiState.Running) change(it) else it }
+    }
+
+    private class OpenQuestion(val question: BridgeQuestion) {
+        val answer = CompletableDeferred<SavedModelId?>()
     }
 }

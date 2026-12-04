@@ -3,17 +3,23 @@ package com.stungeye.any.ui.app
 import com.stungeye.any.apps.App
 import com.stungeye.any.runtime.PageDialog
 import com.stungeye.any.runtime.PageError
+import com.stungeye.llm.SavedModel
+import com.stungeye.llm.SavedModelId
 
 sealed interface AppUiState {
     data object Loading : AppUiState
 
     /**
      * [dialog] is a JavaScript dialog the page waits on. [errors] are the page's, until dismissed.
+     * [question] is the first that a call through the bridge waits on. [settings] is the App
+     * settings sheet, when open.
      */
     data class Running(
         val app: App,
         val dialog: PageDialog? = null,
         val errors: PageErrors? = null,
+        val question: BridgeQuestion? = null,
+        val settings: AppSettings? = null,
     ) : AppUiState
 
     /** The app is gone, or its files cannot be read. */
@@ -28,3 +34,15 @@ sealed interface AppUiState {
 
 /** The first error since the bar was last dismissed, and how many there have been. */
 data class PageErrors(val first: PageError, val count: Int)
+
+/** What a call through the bridge asks the user. */
+sealed interface BridgeQuestion {
+    /** Which of [models] the app should use, with [picked] chosen at first. */
+    data class Model(val models: List<SavedModel>, val picked: SavedModelId?) : BridgeQuestion
+
+    /** The app needs a model, and none are saved. */
+    data object NoModels : BridgeQuestion
+}
+
+/** The App settings sheet: the saved [models], and the app's [model], if it has one. */
+data class AppSettings(val models: List<SavedModel>, val model: SavedModelId?)

@@ -1,6 +1,7 @@
 package com.stungeye.any.apps
 
 import com.stungeye.any.testing.testApp
+import com.stungeye.llm.SavedModelId
 import java.io.File
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -98,6 +99,71 @@ class FileAppStoreTest {
 
         assertEquals(listOf(AppId("a2")), store.list().map { it.id })
         assertFalse(File(temp.root, "a1").exists())
+    }
+
+    @Test
+    fun readGrants_ofAnAppWithNone_isEmpty() = runTest {
+        store.save(testApp(id = "a1"))
+
+        assertEquals(AppGrants(), store.readGrants(AppId("a1")))
+    }
+
+    @Test
+    fun saveGrants_thenRead_givesThemBack() = runTest {
+        store.save(testApp(id = "a1"))
+
+        store.saveGrants(AppId("a1"), AppGrants(model = SavedModelId("m1")))
+
+        assertEquals(AppGrants(model = SavedModelId("m1")), store.readGrants(AppId("a1")))
+    }
+
+    @Test
+    fun readGrants_ofADamagedFile_isEmpty_andTheNextSaveReplacesIt() = runTest {
+        store.save(testApp(id = "a1"))
+        File(temp.root, "a1/grants.json").writeText("{ not json")
+
+        assertEquals(AppGrants(), store.readGrants(AppId("a1")))
+
+        store.saveGrants(AppId("a1"), AppGrants(model = SavedModelId("m1")))
+        assertEquals(AppGrants(model = SavedModelId("m1")), store.readGrants(AppId("a1")))
+    }
+
+    // Such as a grant from a newer version, restored from a backup.
+    @Test
+    fun readGrants_withAFieldItDoesNotKnow_stillReadsTheRest() = runTest {
+        store.save(testApp(id = "a1"))
+        File(temp.root, "a1/grants.json").writeText("""{"model":"m1","later":true}""")
+
+        assertEquals(AppGrants(model = SavedModelId("m1")), store.readGrants(AppId("a1")))
+    }
+
+    @Test
+    fun saveGrants_areKept_whenTheAppIsSavedAgain() = runTest {
+        store.save(testApp(id = "a1"))
+        store.saveGrants(AppId("a1"), AppGrants(model = SavedModelId("m1")))
+
+        store.save(testApp(id = "a1", html = "<main>new</main>"))
+
+        assertEquals(AppGrants(model = SavedModelId("m1")), store.readGrants(AppId("a1")))
+    }
+
+    @Test
+    fun delete_deletesTheGrantsToo() = runTest {
+        store.save(testApp(id = "a1"))
+        store.saveGrants(AppId("a1"), AppGrants(model = SavedModelId("m1")))
+
+        store.delete(AppId("a1"))
+
+        assertEquals(AppGrants(), store.readGrants(AppId("a1")))
+        assertFalse(File(temp.root, "a1").exists())
+    }
+
+    // A call can end after its app was deleted. Its folder must not come back.
+    @Test
+    fun saveGrants_forAnUnknownApp_doesNothing() = runTest {
+        store.saveGrants(AppId("nope"), AppGrants(model = SavedModelId("m1")))
+
+        assertFalse(File(temp.root, "nope").exists())
     }
 
     @Test

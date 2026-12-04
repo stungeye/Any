@@ -102,6 +102,20 @@ class AppPageTest {
     }
 
     @Test
+    fun buildAppPage_definesAny_afterTheErrorHook_andBeforeTheAppsCode() {
+        val page = buildAppPage(testApp(html = "<main id=\"first\"></main>"), light)
+
+        val bridge = page.indexOf("globalThis.$BRIDGE_OBJECT")
+        assertTrue(page, bridge > page.indexOf("addEventListener(\"unhandledrejection\""))
+        assertTrue(
+            page,
+            page.indexOf("Object.freeze") in bridge..page.indexOf("<main id=\"first\">"),
+        )
+        assertTrue(page, page.contains("llm:"))
+        assertTrue(page, page.contains("fetch:"))
+    }
+
+    @Test
     fun buildAppPage_errorHook_countsLinesFromTheFragmentsFirstLine() {
         val theme =
             PageTheme(

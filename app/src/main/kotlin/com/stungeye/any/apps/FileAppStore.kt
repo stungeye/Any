@@ -12,11 +12,14 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 
-/** Keeps each app in `<folder>/<id>/` as `app.json` and `app.html`. */
+/**
+ * Keeps each app in `<folder>/<id>/` as `app.json` and `app.html`, and its grants in `grants.json`.
+ * Saving the app leaves its grants alone.
+ */
 class FileAppStore(
     private val folder: File,
     private val dispatcher: CoroutineDispatcher = Dispatchers.IO,
-) : AppStore {
+) : AppStore, AppGrantsStore {
 
     override suspend fun list(): List<AppInfo> =
         withContext(dispatcher) {
@@ -50,6 +53,26 @@ class FileAppStore(
         withContext(dispatcher) { folderOf(id).deleteRecursively() }
     }
 
+    override suspend fun readGrants(id: AppId): AppGrants =
+        withContext(dispatcher) {
+            try {
+                grantsFormat.decodeFromString<AppGrants>(File(folderOf(id), GRANTS).readText())
+            } catch (_: IOException) {
+                AppGrants()
+            } catch (_: SerializationException) {
+                AppGrants()
+            }
+        }
+
+    override suspend fun saveGrants(id: AppId, grants: AppGrants) {
+        withContext(dispatcher) {
+            val appFolder = folderOf(id)
+            if (appFolder.isDirectory) {
+                replaceFile(File(appFolder, GRANTS), Json.encodeToString(grants).toByteArray())
+            }
+        }
+    }
+
     private fun folderOf(id: AppId) = File(folder, id.value)
 
     /** Null if the folder holds no readable `app.json` for itself. */
@@ -79,5 +102,9 @@ class FileAppStore(
     private companion object {
         const val INFO = "app.json"
         const val HTML = "app.html"
+        const val GRANTS = "grants.json"
+
+        /** A newer version may add grants, which a restore can bring back to this one. */
+        val grantsFormat = Json { ignoreUnknownKeys = true }
     }
 }

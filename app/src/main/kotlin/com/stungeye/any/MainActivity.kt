@@ -28,6 +28,7 @@ class MainActivity : ComponentActivity() {
                         llm.keys,
                         llm.client,
                         app.apps,
+                        app.appGrants,
                         app.sampleApps::copyOnFirstLaunch,
                         app.appDataWiper::wipe,
                         app.appImporter::import,

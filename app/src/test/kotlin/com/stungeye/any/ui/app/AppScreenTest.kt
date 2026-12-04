@@ -1,10 +1,17 @@
 package com.stungeye.any.ui.app
 
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.test.DeviceConfigurationOverride
+import androidx.compose.ui.test.FontScale
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.stungeye.any.apps.AssetReader
@@ -12,7 +19,9 @@ import com.stungeye.any.runtime.PageDialog
 import com.stungeye.any.runtime.PageError
 import com.stungeye.any.runtime.PageListener
 import com.stungeye.any.testing.testApp
+import com.stungeye.any.testing.testModel
 import com.stungeye.any.ui.theme.AnyTheme
+import com.stungeye.llm.SavedModelId
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -26,6 +35,10 @@ class AppScreenTest {
     private var backs = 0
     private val answers = mutableListOf<String?>()
     private var dismissals = 0
+    private val questionAnswers = mutableListOf<SavedModelId?>()
+    private var settingsOpened = 0
+    private val modelsChosen = mutableListOf<SavedModelId>()
+    private var settingsClosed = 0
 
     @Test
     fun appScreen_running_showsTheAppsNameInTheTopBar() {
@@ -170,23 +183,153 @@ class AppScreenTest {
         assertEquals(1, dismissals)
     }
 
-    private fun show(state: AppUiState) {
+    @Test
+    fun modelQuestion_asksWhichModelTheAppShouldUse_withThePickedOneSelected() {
+        show(running(BridgeQuestion.Model(listOf(FAST, SMART), SMART.id)))
+
+        composeTestRule.onNodeWithText("Which model should Tally use?").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Smart").assertIsSelected()
+        composeTestRule.onNodeWithText("Fast").assertIsNotSelected()
+    }
+
+    @Test
+    fun modelQuestion_use_answersWithThePickedModel() {
+        show(running(BridgeQuestion.Model(listOf(FAST, SMART), SMART.id)))
+
+        composeTestRule.onNodeWithText("Fast").performClick()
+        composeTestRule.onNodeWithText("Use").performClick()
+
+        assertEquals(listOf<SavedModelId?>(FAST.id), questionAnswers)
+    }
+
+    @Test
+    fun modelQuestion_cancel_answersWithNull() {
+        show(running(BridgeQuestion.Model(listOf(FAST, SMART), SMART.id)))
+
+        composeTestRule.onNodeWithText("Cancel").performClick()
+
+        assertEquals(listOf<SavedModelId?>(null), questionAnswers)
+    }
+
+    @Test
+    fun modelQuestion_withNoneSelected_cannotBeUsed_untilOneIs() {
+        show(running(BridgeQuestion.Model(listOf(FAST, SMART), picked = null)))
+
+        composeTestRule.onNodeWithText("Use").assertIsNotEnabled()
+        composeTestRule.onNodeWithText("Smart").performClick()
+        composeTestRule.onNodeWithText("Use").performClick()
+
+        assertEquals(listOf<SavedModelId?>(SMART.id), questionAnswers)
+    }
+
+    @Test
+    fun modelQuestion_atTheLargestFont_withManyModels_canReachEachOne_andUse() {
+        val models = (1..12).map { testModel(id = "m$it", name = "Model $it") }
         composeTestRule.setContent {
-            AnyTheme {
-                AppScreen(
-                    state,
-                    NO_ASSETS,
-                    IGNORED_PAGE,
-                    onBack = { backs++ },
-                    onAnswerDialog = { answers += it },
-                    onDismissErrors = { dismissals++ },
-                )
+            DeviceConfigurationOverride(DeviceConfigurationOverride.FontScale(2f)) {
+                AnyTheme { Screen(running(BridgeQuestion.Model(models, models.first().id))) }
             }
         }
+
+        composeTestRule.onNodeWithText("Model 12").performScrollTo().performClick()
+        composeTestRule.onNodeWithText("Use").assertIsDisplayed().performClick()
+
+        assertEquals(listOf<SavedModelId?>(models.last().id), questionAnswers)
+    }
+
+    @Test
+    fun noModels_saysTheAppNeedsOne_andOkAnswers() {
+        show(running(BridgeQuestion.NoModels))
+
+        composeTestRule
+            .onNodeWithText("Tally needs a model. Add one in Settings.")
+            .assertIsDisplayed()
+        composeTestRule.onNodeWithText("OK").performClick()
+
+        assertEquals(listOf<SavedModelId?>(null), questionAnswers)
+    }
+
+    @Test
+    fun topBarMenu_appSettings_opensThem() {
+        show(AppUiState.Running(testApp()))
+
+        composeTestRule.onNodeWithContentDescription("More options").performClick()
+        composeTestRule.onNodeWithText("App settings").performClick()
+
+        assertEquals(1, settingsOpened)
+    }
+
+    @Test
+    fun topBarMenu_whenTheAppIsNotRunning_isNotShown() {
+        show(AppUiState.CouldNotOpen)
+
+        composeTestRule.onNodeWithContentDescription("More options").assertDoesNotExist()
+    }
+
+    @Test
+    fun appSettings_showTheAppsModel() {
+        show(AppUiState.Running(testApp(), settings = AppSettings(listOf(FAST, SMART), SMART.id)))
+
+        composeTestRule.onNodeWithText("App settings").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Smart").assertIsSelected()
+        composeTestRule.onNodeWithText("Fast").assertIsNotSelected()
+    }
+
+    @Test
+    fun appSettings_pickingAModel_choosesIt() {
+        show(AppUiState.Running(testApp(), settings = AppSettings(listOf(FAST, SMART), SMART.id)))
+
+        composeTestRule.onNodeWithText("Fast").performClick()
+
+        assertEquals(listOf(FAST.id), modelsChosen)
+    }
+
+    @Test
+    fun appSettings_withNoModelYet_saysTheAppAsksFirst() {
+        show(AppUiState.Running(testApp(), settings = AppSettings(listOf(FAST), model = null)))
+
+        composeTestRule
+            .onNodeWithText("None yet. Tally asks the first time it needs one.")
+            .assertIsDisplayed()
+        composeTestRule.onNodeWithText("Fast").assertIsNotSelected()
+    }
+
+    @Test
+    fun appSettings_withNoSavedModels_saysToAddOne() {
+        show(AppUiState.Running(testApp(), settings = AppSettings(emptyList(), model = null)))
+
+        composeTestRule
+            .onNodeWithText("No models are saved. Add one in Settings.")
+            .assertIsDisplayed()
+    }
+
+    private fun running(question: BridgeQuestion) =
+        AppUiState.Running(testApp(name = "Tally"), question = question)
+
+    private fun show(state: AppUiState) {
+        composeTestRule.setContent { AnyTheme { Screen(state) } }
+    }
+
+    @Composable
+    private fun Screen(state: AppUiState) {
+        AppScreen(
+            state,
+            NO_ASSETS,
+            IGNORED_PAGE,
+            onBack = { backs++ },
+            onAnswerDialog = { answers += it },
+            onDismissErrors = { dismissals++ },
+            onAnswerQuestion = { questionAnswers += it },
+            onOpenAppSettings = { settingsOpened++ },
+            onChooseModel = { modelsChosen += it },
+            onCloseAppSettings = { settingsClosed++ },
+        )
     }
 
     private companion object {
         val NO_ASSETS = AssetReader { "" }
+        val FAST = testModel(id = "m1", name = "Fast")
+        val SMART = testModel(id = "m2", name = "Smart")
         val ERROR =
             PageError(
                 "Uncaught Error: boom",
@@ -199,6 +342,8 @@ class AppScreenTest {
                 override fun onDialog(dialog: PageDialog, answer: (String?) -> Unit) {}
 
                 override fun onError(error: PageError) {}
+
+                override fun onBridgeCall(call: String, reply: (String) -> Unit) {}
 
                 override fun onCrash() {}
 

@@ -10,10 +10,11 @@
 
 LLM calls:
 
-- `any.llm` streams a reply from the app's model. Parts go to `onText` as they come; the promise gives the full text. *(planned)*
-- An app's first LLM call asks "Which model should *name* use?", listing saved models with the default picked. Use saves it; Cancel fails the call with `no-model`, and the next call asks again. *(planned)*
-- With no saved models, the call says "*name* needs a model. Add one in Settings." and fails with `no-model`. *(planned)*
-- An app's model that was deleted counts as none, so the next call asks again. *(planned)*
+- `any.llm` streams a reply from the app's model. Parts go to `onText` as they come; the promise gives the full text.
+- An app's first LLM call asks "Which model should *name* use?", listing saved models with the default picked. Use saves it; Cancel fails the call with `no-model`, and the next call asks again.
+- With no saved models, the call says "*name* needs a model. Add one in Settings." and fails with `no-model` once it is dismissed.
+- An app's model that was deleted counts as none, so the next call asks again.
+- A failed call's message says what went wrong, with the provider's own words if it sent any, except for a bad key.
 
 Network calls:
 
@@ -29,11 +30,13 @@ Network calls:
 
 Both:
 
-- One question shows at a time; the rest wait in turn. Calls waiting on the same host, or on the model, share one answer. Rotation keeps an open question. *(planned)*
-- Calls carry on while Any is in the background. Leaving the app, reloading its page, or Android killing Any cancels them and any open question. *(planned)*
-- Nothing on screen shows that an app is calling. *(planned)*
-- "App settings", in the App screen's top-bar menu, shows the model, which can be changed, and each host as Allowed or Denied, with a "Home network" switch on allowed hosts. Removing a host means it is asked about again. *(planned)*
-- An app's model and hosts are backed up with it, kept when it is imported again, and deleted with it. *(planned)*
+- One question shows at a time; the rest wait in turn. Calls waiting on the model share one answer. Rotation keeps an open question.
+- Calls waiting on the same host share one answer. *(planned)*
+- Calls carry on while Any is in the background. Leaving the app, Any reloading its page (such as for a switch to dark), or Android killing Any cancels them and any open question. An app cannot reload its own page.
+- Nothing on screen shows that an app is calling.
+- "App settings", in the App screen's top-bar menu, shows the saved models with the app's picked, and picking another changes it. With none picked yet, it says the app asks the first time it needs one.
+- App settings also shows each host as Allowed or Denied, with a "Home network" switch on allowed hosts. Removing a host means it is asked about again. *(planned)*
+- An app's model is backed up with it, kept when it is imported again, and deleted with it. So are its hosts. *(planned for hosts)*
 
 ## Contracts
 
@@ -44,7 +47,7 @@ const text = await any.llm({ system, messages: [{ role: "user", text }], onText:
 const res = await any.fetch(url, { method, headers, body }); // { status, headers, text }
 ```
 
-`system`, `onText`, and `fetch`'s options are optional. Roles are `user` and `assistant`. A failure rejects with an `Error` whose `code` is one of:
+`any` is reserved: an app that declares its own `any` at the top level of a script fails to run that script. `system`, `onText`, and `fetch`'s options are optional. `any.fetch` is *(planned)*; until then it fails with `failed`. Roles are `user` and `assistant`. A failure rejects with an `Error` whose `code` is one of:
 
 | Code | When |
 | --- | --- |

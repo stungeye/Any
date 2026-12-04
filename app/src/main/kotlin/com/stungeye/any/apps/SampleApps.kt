@@ -43,6 +43,6 @@ class SampleApps(
     }
 
     private companion object {
-        val FOLDERS = listOf("tally", "todo", "grid-game")
+        val FOLDERS = listOf("tally", "todo", "grid-game", "chat")
     }
 }

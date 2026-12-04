@@ -1,6 +1,6 @@
 # Plan: Bridge
 
-Status: ACCEPTED 2026-12-04. Phase 1 is next.
+Status: Phase 1 awaiting review.
 
 ## Goal
 
@@ -63,11 +63,11 @@ Goal: an app streams an LLM reply through Any, from the model the user assigned 
 Needs from the human: none at the start. At the end, try the chat sample on the phone.
 Core rules: *Generated apps never see API keys* and *Each app that needs an LLM uses one saved model, which the user assigns.* Tests named below.
 
-- [ ] `docs/spec/bridge.md`: the Phase 1 rules (LLM calls, questions, App settings' model, what keeps grants) lose *(planned)*, and so do the key and model core rules in `overview.md`.
-- [ ] `runtime/BridgeMessages.kt`: the JSON between page and Any. A call has an ID, a kind, and its arguments. Any answers with text parts, then one end: the result or an error code and message. JVM tests first: each kind and answer round-trips; a malformed call, an unknown kind, or a missing field reads as `bad-request` with the call's ID if it has one, and never throws.
-- [ ] `runtime/AppPage.kt`: the shell defines `any.llm` and `any.fetch` on a frozen `any`, after the error hook. Each call posts to `anyBridge` and settles from the answers; `onText` gets each part. JVM test first: the page has the script, and the fragment's line numbers still match `app.html`. `any.fetch` answers `failed` ("not built yet") until Phase 2.
-- [ ] `apps/AppGrants.kt` and `FileAppStore`: an app's assigned model and hosts, in `grants.json` in its folder. Saving the app (a re-import) leaves it alone; deleting the app deletes it. JVM tests first: read, write, missing file reads as empty, damaged file reads as empty and is replaced on the next write, survives a save, gone after delete.
-- [ ] `runtime/BridgeCalls.kt`: runs calls for one open app. Takes `LlmClient`, `LlmSettings`, the grants store, and a `BridgeQuestions` interface that asks the user and suspends for the answer. JVM tests first, with fakes:
+- [x] `docs/spec/bridge.md`: the Phase 1 rules (LLM calls, questions, App settings' model, what keeps grants) lose *(planned)*, and so do the key and model core rules in `overview.md`.
+- [x] `runtime/BridgeMessages.kt`: the JSON between page and Any. A call has an ID, a kind, and its arguments. Any answers with text parts, then one end: the result or an error code and message. JVM tests first: each kind and answer round-trips; a malformed call, an unknown kind, or a missing field reads as `bad-request` with the call's ID if it has one, and never throws.
+- [x] `runtime/AppPage.kt`: the shell defines `any.llm` and `any.fetch` on a frozen `any`, after the error hook. Each call posts to `anyBridge` and settles from the answers; `onText` gets each part. JVM test first: the page has the script, and the fragment's line numbers still match `app.html`. `any.fetch` answers `failed` ("not built yet") until Phase 2.
+- [x] `apps/AppGrants.kt` and `FileAppStore`: an app's assigned model and hosts, in `grants.json` in its folder. Saving the app (a re-import) leaves it alone; deleting the app deletes it. JVM tests first: read, write, missing file reads as empty, damaged file reads as empty and is replaced on the next write, survives a save, gone after delete.
+- [x] `runtime/BridgeCalls.kt`: runs calls for one open app. Takes `LlmClient`, `LlmSettings`, the grants store, and a `BridgeQuestions` interface that asks the user and suspends for the answer. JVM tests first, with fakes:
   - The first `llm` call asks for a model, with the default picked. The answer is saved and later calls do not ask.
   - Cancel fails the call with `no-model`, and the next call asks again.
   - No saved models: a notice, then `no-model`.
@@ -75,11 +75,21 @@ Core rules: *Generated apps never see API keys* and *Each app that needs an LLM 
   - Two calls waiting on the model share one question.
   - Parts stream in order, then the full text. Each `LlmError` maps to its code. `BAD_KEY`'s message has no provider text.
   - Closing the page cancels every call and every open question.
-- [ ] Key rule test: run `BridgeCalls` with the real `HttpLlmClient` against a fake provider that echoes the key in text and errors, and check that no answer to the page holds it. Reuse `:llm`'s test harness through test fixtures, or copy the smallest part.
-- [ ] `runtime/AppWebView.kt` and `ui/app/AppViewModel.kt`: wire `anyBridge` (app's origin only) to `BridgeCalls`, with the ViewModel as `BridgeQuestions`. Its questions wait in a queue, one shown at a time, in `AppUiState.Running`. Calls run in `viewModelScope`, so they carry on in the background and stop when the app is left. JVM tests first for the queue and for `onClosed`.
-- [ ] `ui/app/`: the model dialog ("Which model should *name* use?", Use / Cancel, the list readable by TalkBack and at large fonts), the no-model notice, and a top-bar menu with "App settings", which opens a sheet showing and changing the model. Robolectric tests first for each, from the stateless screen. Rotation keeps an open question (device test, beside `AppDialogsTest`).
-- [ ] Device test: `any.llm` round-trips from a page with a fake `LlmClient`, the reply streams to `onText`, and the page's own network is still blocked (`AppNetworkTest` passes unchanged).
-- [ ] Sample `chat`: a short chat that keeps the conversation in `localStorage` and streams replies. `app/src/main/assets/samples/chat/`.
+- [x] Key rule test: run `BridgeCalls` with the real `HttpLlmClient` against a fake provider that echoes the key in text and errors, and check that no answer to the page holds it. Reuse `:llm`'s test harness through test fixtures, or copy the smallest part.
+- [x] `runtime/AppWebView.kt` and `ui/app/AppViewModel.kt`: wire `anyBridge` (app's origin only) to `BridgeCalls`, with the ViewModel as `BridgeQuestions`. Its questions wait in a queue, one shown at a time, in `AppUiState.Running`. Calls run in `viewModelScope`, so they carry on in the background and stop when the app is left. JVM tests first for the queue and for `onClosed`.
+- [x] `ui/app/`: the model dialog ("Which model should *name* use?", Use / Cancel, the list readable by TalkBack and at large fonts), the no-model notice, and a top-bar menu with "App settings", which opens a sheet showing and changing the model. Robolectric tests first for each, from the stateless screen. Rotation keeps an open question (device test, beside `AppDialogsTest`).
+- [x] Device test: `any.llm` round-trips from a page with a fake `LlmClient`, the reply streams to `onText`, and the page's own network is still blocked (`AppNetworkTest` passes unchanged).
+- [x] Sample `chat`: a short chat that keeps the conversation in `localStorage` and streams replies. `app/src/main/assets/samples/chat/`.
+
+Findings:
+
+- `any.fetch` rejects with `failed` in the shell script itself, so `BridgeMessages` reads only `llm` calls for now. Phase 2 adds the `fetch` kind on both sides.
+- "Round-trips" is tested across the boundary: calls as the shell writes them, answers as it reads them. There is no Kotlin writer for calls, since only the page writes them.
+- The no-model notice holds its call until OK, so calls that come meanwhile share it instead of stacking notices.
+- `BridgeCalls` keeps its calls in a `SupervisorJob` under the scope it is given. A scope that waits for its children (`runBlocking`) must cancel them at the end, or it waits forever.
+- An app cannot reload its own page: the navigation block stops `location.reload()` too (`AppBridgeTest` pins it). So only `onClosed` and `onCrash` need to cancel calls.
+- Code review found no key or model leaks. Fixed from it: a call that throws something unexpected answers `failed` instead of crashing Any; `system: null` reads as none; `any.llm(null)` rejects with `bad-request`; `grants.json` ignores fields it does not know; App settings shows a model picked through the question; the chat sample saves a turn only once answered. The spec now says `any` is reserved.
+- `:llm` now has test fixtures (`FakeProvider`). They reach `:llm`'s internals, so the key-rule test uses the real `HttpLlmClient`. The fixture copies the few lines of TLS setup and key vault that `ClientHarness` and `FakeKeyVault` hold in `:llm`'s tests.
 
 ### Phase 2: `fetch` with host approval
 
@@ -137,7 +147,10 @@ Core rules: the network rule's home-network mark and its loopback block. Tests n
 - 2026-12-04: round 1 answered; draft started.
 - 2026-12-04: rounds 2 and 3 answered, all as suggested. Phases written.
 - 2026-12-04: plan accepted. `bridge.md` written, and `overview.md` and `runtime.md` changed, all marked *(planned)*.
+- 2026-12-04: Phase 1 built: `any.llm`, the model question, App settings, and the chat sample. Changes in how: `any.fetch` rejects in the shell for now; `:llm` gained test fixtures for the key-rule test. Code review fixes made. Awaiting the owner's review.
 
 ## Handoff
 
-Accepted 2026-12-04; nothing is built. The spec is in `docs/spec/bridge.md`, every rule *(planned)*. Start Phase 1 in a fresh session with `docs/feature-forge.md`: set the status to `Phase 1 in progress`, run the tidy-first check on `runtime/AppPage.kt`, `runtime/AppWebView.kt`, and `ui/app/AppViewModel.kt`, then write the first test: `BridgeMessages` round-tripping a call and its answers.
+Phase 1 is built and awaiting the owner's review. To try it on the phone: import `https://github.com/stungeye/Any/tree/main/app/src/main/assets/samples/chat` once pushed (or install a fresh debug build, which copies it in), open Chat, send a message, pick a model, and watch the reply stream. App settings in the top-bar menu changes the model.
+
+After the OK, Phase 2 adds `fetch`: a `fetch` kind in `BridgeMessages` and the shell (which now rejects `any.fetch` itself), new error codes in `BridgeError`, hosts in `AppGrants` (whose JSON already ignores unknown fields), and a host question beside `BridgeQuestion.Model`. `BridgeCalls`' shared model lookup is the pattern for sharing one host question. `FakeAppStore` keeps grants for tests.

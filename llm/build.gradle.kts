@@ -19,6 +19,9 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    // FakeProvider, so :app can test what the real client lets through.
+    testFixtures { enable = true }
+
     lint {
         warningsAsErrors = true
         // The same list as in :app, for the same reason.
@@ -35,6 +38,9 @@ dependencies {
     api(libs.kotlinx.coroutines.core)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.okhttp)
+
+    testFixturesApi(libs.okhttp.mockwebserver3)
+    testFixturesImplementation(libs.okhttp.tls)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)

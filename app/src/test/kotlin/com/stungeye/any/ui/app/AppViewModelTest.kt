@@ -1,19 +1,30 @@
 package com.stungeye.any.ui.app
 
+import com.stungeye.any.apps.AppGrants
 import com.stungeye.any.apps.AppId
+import com.stungeye.any.runtime.BridgeAnswer
 import com.stungeye.any.runtime.NetworkLock
 import com.stungeye.any.runtime.PageDialog
 import com.stungeye.any.runtime.PageError
 import com.stungeye.any.testing.FakeAppStore
+import com.stungeye.any.testing.FakeLlm
 import com.stungeye.any.testing.MainDispatcherRule
 import com.stungeye.any.testing.testApp
+import com.stungeye.any.testing.testModel
+import com.stungeye.any.testing.testProvider
+import com.stungeye.llm.LlmEvent
+import com.stungeye.llm.SavedModel
+import com.stungeye.llm.StopReason
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -23,12 +34,13 @@ class AppViewModelTest {
     @get:Rule val mainDispatcherRule = MainDispatcherRule()
 
     private val store = FakeAppStore()
+    private val llm = FakeLlm()
 
     @Test
     fun state_beforeTheAppIsRead_isLoading() = runTest {
         store.save(testApp(id = "a1"))
 
-        assertEquals(AppUiState.Loading, AppViewModel(AppId("a1"), store, LOCKED).state.value)
+        assertEquals(AppUiState.Loading, viewModel().state.value)
     }
 
     @Test
@@ -36,7 +48,7 @@ class AppViewModelTest {
         val app = testApp(id = "a1")
         store.save(app)
 
-        val viewModel = AppViewModel(AppId("a1"), store, LOCKED)
+        val viewModel = viewModel()
         runCurrent()
 
         assertEquals(AppUiState.Running(app), viewModel.state.value)
@@ -44,7 +56,7 @@ class AppViewModelTest {
 
     @Test
     fun state_whenTheAppCannotBeRead_saysSo() = runTest {
-        val viewModel = AppViewModel(AppId("missing"), store, LOCKED)
+        val viewModel = viewModel(id = "missing")
         runCurrent()
 
         assertEquals(AppUiState.CouldNotOpen, viewModel.state.value)
@@ -55,7 +67,7 @@ class AppViewModelTest {
         store.save(testApp(id = "a1"))
         val lock = CompletableDeferred<Boolean>()
 
-        val viewModel = AppViewModel(AppId("a1"), store) { lock.await() }
+        val viewModel = viewModel { lock.await() }
         runCurrent()
 
         assertEquals(AppUiState.Loading, viewModel.state.value)
@@ -65,7 +77,7 @@ class AppViewModelTest {
     fun state_whenTheNetworkCannotBeLocked_saysSo() = runTest {
         store.save(testApp(id = "a1"))
 
-        val viewModel = AppViewModel(AppId("a1"), store) { false }
+        val viewModel = viewModel { false }
         runCurrent()
 
         assertEquals(AppUiState.CannotKeepOffline, viewModel.state.value)
@@ -154,7 +166,7 @@ class AppViewModelTest {
     fun onError_beforeTheAppRuns_isIgnored() = runTest {
         val app = testApp(id = "a1")
         store.save(app)
-        val viewModel = AppViewModel(AppId("a1"), store, LOCKED)
+        val viewModel = viewModel()
 
         viewModel.onError(ERROR)
         runCurrent()
@@ -197,17 +209,223 @@ class AppViewModelTest {
         assertEquals(emptyList<String?>(), answers)
     }
 
+    @Test
+    fun onBridgeCall_runsIt_andRepliesToThePage() = runTest {
+        val viewModel = withModels(assigned = FAST)
+        val replies = mutableListOf<String>()
+
+        viewModel.onBridgeCall(LLM_CALL) { replies += it }
+        llm.replies.send(LlmEvent.Text("Hi"))
+        llm.replies.send(LlmEvent.Done(StopReason.END, 1, 1))
+        runCurrent()
+
+        assertEquals(
+            listOf(BridgeAnswer.Text(1, "Hi").toJson(), BridgeAnswer.LlmDone(1, "Hi").toJson()),
+            replies,
+        )
+    }
+
+    @Test
+    fun askForModel_showsTheQuestion_andAnswerQuestionAnswersIt() = runTest {
+        val viewModel = running()
+        val answer = async { viewModel.askForModel(listOf(FAST, SMART), SMART.id) }
+        runCurrent()
+
+        assertEquals(
+            BridgeQuestion.Model(listOf(FAST, SMART), SMART.id),
+            viewModel.running().question,
+        )
+
+        viewModel.answerQuestion(FAST.id)
+        runCurrent()
+
+        assertEquals(FAST.id, answer.await())
+        assertNull(viewModel.running().question)
+    }
+
+    @Test
+    fun tellNoModels_showsTheNotice_untilItIsDismissed() = runTest {
+        val viewModel = running()
+        val told = async { viewModel.tellNoModels() }
+        runCurrent()
+
+        assertEquals(BridgeQuestion.NoModels, viewModel.running().question)
+        assertFalse(told.isCompleted)
+
+        viewModel.answerQuestion(null)
+        runCurrent()
+
+        assertTrue(told.isCompleted)
+        assertNull(viewModel.running().question)
+    }
+
+    @Test
+    fun questions_showOneAtATime_inTheOrderAsked() = runTest {
+        val viewModel = running()
+        val first = async { viewModel.askForModel(listOf(FAST), FAST.id) }
+        val second = async { viewModel.tellNoModels() }
+        runCurrent()
+
+        assertEquals(BridgeQuestion.Model(listOf(FAST), FAST.id), viewModel.running().question)
+
+        viewModel.answerQuestion(FAST.id)
+        runCurrent()
+
+        assertEquals(FAST.id, first.await())
+        assertEquals(BridgeQuestion.NoModels, viewModel.running().question)
+        assertFalse(second.isCompleted)
+
+        viewModel.answerQuestion(null)
+        runCurrent()
+        assertTrue(second.isCompleted)
+    }
+
+    @Test
+    fun answerQuestion_withNoneOpen_doesNothing() = runTest {
+        val viewModel = running()
+
+        viewModel.answerQuestion(FAST.id)
+
+        assertNull(viewModel.running().question)
+    }
+
+    @Test
+    fun onClosed_cancelsEveryCallAndQuestion() = runTest {
+        val viewModel = withModels()
+        val replies = mutableListOf<String>()
+        viewModel.onBridgeCall(LLM_CALL) { replies += it }
+        runCurrent()
+        assertTrue(viewModel.running().question is BridgeQuestion.Model)
+
+        viewModel.onClosed()
+        runCurrent()
+
+        assertNull(viewModel.running().question)
+        assertEquals(emptyList<String>(), replies)
+    }
+
+    @Test
+    fun onClosed_cancelsACallUnderWay() = runTest {
+        val viewModel = withModels(assigned = FAST)
+        viewModel.onBridgeCall(LLM_CALL) {}
+        runCurrent()
+        assertEquals(1, llm.openCalls)
+
+        viewModel.onClosed()
+        runCurrent()
+
+        assertEquals(0, llm.openCalls)
+    }
+
+    @Test
+    fun onBridgeCall_afterThePageReloads_stillRuns() = runTest {
+        val viewModel = withModels(assigned = FAST)
+        viewModel.onClosed()
+        val replies = mutableListOf<String>()
+
+        viewModel.onBridgeCall(LLM_CALL) { replies += it }
+        llm.replies.send(LlmEvent.Done(StopReason.END, 1, 1))
+        runCurrent()
+
+        assertEquals(listOf(BridgeAnswer.LlmDone(1, "").toJson()), replies)
+    }
+
+    @Test
+    fun answerQuestion_withAModel_showsItInAppSettings() = runTest {
+        val viewModel = withModels()
+        viewModel.openAppSettings()
+        viewModel.onBridgeCall(LLM_CALL) {}
+        runCurrent()
+
+        viewModel.answerQuestion(SMART.id)
+        runCurrent()
+
+        assertEquals(AppSettings(listOf(FAST, SMART), SMART.id), viewModel.running().settings)
+    }
+
+    @Test
+    fun onCrash_cancelsEveryCall() = runTest {
+        val viewModel = withModels(assigned = FAST)
+        viewModel.onBridgeCall(LLM_CALL) {}
+        runCurrent()
+
+        viewModel.onCrash()
+        runCurrent()
+
+        assertEquals(0, llm.openCalls)
+    }
+
+    @Test
+    fun openAppSettings_showsTheSavedModels_andTheAppsModel() = runTest {
+        val viewModel = withModels(assigned = SMART)
+
+        viewModel.openAppSettings()
+        runCurrent()
+
+        assertEquals(AppSettings(listOf(FAST, SMART), SMART.id), viewModel.running().settings)
+    }
+
+    @Test
+    fun chooseModel_savesIt_andShowsIt() = runTest {
+        val viewModel = withModels()
+        viewModel.openAppSettings()
+        runCurrent()
+
+        viewModel.chooseModel(FAST.id)
+        runCurrent()
+
+        assertEquals(AppGrants(model = FAST.id), store.readGrants(AppId("a1")))
+        assertEquals(AppSettings(listOf(FAST, SMART), FAST.id), viewModel.running().settings)
+    }
+
+    @Test
+    fun closeAppSettings_hidesThem() = runTest {
+        val viewModel = withModels()
+        viewModel.openAppSettings()
+        runCurrent()
+
+        viewModel.closeAppSettings()
+
+        assertNull(viewModel.running().settings)
+    }
+
+    @Test
+    fun openAppSettings_whenTheSettingsCannotBeRead_staysClosed() = runTest {
+        val viewModel = withModels()
+        llm.readFails = true
+
+        viewModel.openAppSettings()
+        runCurrent()
+
+        assertNull(viewModel.running().settings)
+    }
+
+    private suspend fun TestScope.withModels(assigned: SavedModel? = null): AppViewModel {
+        llm.add(testProvider())
+        llm.addModel(FAST)
+        llm.addModel(SMART)
+        val viewModel = running()
+        if (assigned != null) store.saveGrants(AppId("a1"), AppGrants(model = assigned.id))
+        return viewModel
+    }
+
     private suspend fun TestScope.running(): AppViewModel {
         store.save(testApp(id = "a1"))
-        val viewModel = AppViewModel(AppId("a1"), store, LOCKED)
+        val viewModel = viewModel()
         runCurrent()
         return viewModel
     }
 
     private fun AppViewModel.running() = state.value as AppUiState.Running
 
+    private fun viewModel(id: String = "a1", lock: NetworkLock = LOCKED) =
+        AppViewModel(AppId(id), store, store, llm.client, llm.settings, lock)
+
     private companion object {
         val LOCKED = NetworkLock { true }
         val ERROR = PageError("Uncaught Error: boom", line = 3, column = 5, stack = null)
+        val FAST = testModel(id = "m1", name = "Fast")
+        val SMART = testModel(id = "m2", name = "Smart")
+        const val LLM_CALL = """{"id":1,"kind":"llm","messages":[{"role":"user","text":"Hi"}]}"""
     }
 }

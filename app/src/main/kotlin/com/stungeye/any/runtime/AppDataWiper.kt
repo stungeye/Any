@@ -42,11 +42,16 @@ class AppDataWiper(private val context: Context, private val assets: AssetReader
             }
         }
 
-    /** The wipe page opens no dialogs. If its renderer crashes, the wipe times out. */
+    /**
+     * The wipe page opens no dialogs and makes no calls. If its renderer crashes, the wipe times
+     * out.
+     */
     private object WipePage : PageListener {
         override fun onDialog(dialog: PageDialog, answer: (String?) -> Unit) = answer(null)
 
         override fun onError(error: PageError) {}
+
+        override fun onBridgeCall(call: String, reply: (String) -> Unit) {}
 
         override fun onCrash() {}
 

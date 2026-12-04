@@ -1,0 +1,95 @@
+<style>
+  main { display: flex; flex-direction: column; gap: 0.75rem; }
+  #empty { color: var(--pico-muted-color); text-align: center; margin: auto; }
+  .message { max-width: 85%; margin: 0; padding: 0.5rem 0.75rem; border-radius: var(--pico-border-radius); white-space: pre-wrap; }
+  .user { align-self: flex-end; background: var(--any-secondary-container); color: var(--any-on-secondary-container); }
+  .assistant { align-self: flex-start; background: var(--any-surface-container-high); color: var(--any-on-surface); }
+  .problem { align-self: center; color: var(--any-error); }
+  footer form { margin: 0; }
+  footer button { width: auto; }
+</style>
+<main id="log"><p id="empty">Ask anything.</p></main>
+<footer>
+  <form id="ask" role="group">
+    <input id="text" placeholder="Message" aria-label="Message" autocomplete="off" required>
+    <button id="send">Send</button>
+    <button id="clear" type="reset">New</button>
+  </form>
+</footer>
+<script>
+  const log = document.getElementById("log");
+  const empty = document.getElementById("empty");
+  const text = document.getElementById("text");
+  const send = document.getElementById("send");
+  let messages = JSON.parse(localStorage.getItem("messages") ?? "[]");
+  const save = () => localStorage.setItem("messages", JSON.stringify(messages));
+
+  function bubble(role, words) {
+    const message = document.createElement("p");
+    message.className = `message ${role}`;
+    message.textContent = words;
+    log.append(message);
+    message.scrollIntoView({ block: "end" });
+    return message;
+  }
+
+  function show() {
+    log.replaceChildren(empty);
+    empty.hidden = messages.length > 0;
+    for (const message of messages) bubble(message.role, message.text);
+  }
+
+  const problems = {
+    "no-model": "No model yet. Send again to pick one.",
+    offline: "Could not reach the model. Check the connection.",
+    timeout: "The model took too long. Try again.",
+    "rate-limit": "The model says to slow down. Try again later.",
+  };
+
+  document.getElementById("ask").onsubmit = async (event) => {
+    event.preventDefault();
+    const words = text.value.trim();
+    if (!words) return;
+    text.value = "";
+    // Saved only once answered, and only if New was not tapped meanwhile.
+    const conversation = messages;
+    const asking = [...conversation, { role: "user", text: words }];
+    empty.hidden = true;
+    const asked = bubble("user", words);
+    const reply = bubble("assistant", "…");
+    send.disabled = true;
+    let written = "";
+    try {
+      const whole = await any.llm({
+        system: "You are a helpful assistant in a small chat app on a phone. Keep replies short.",
+        messages: asking,
+        onText: (part) => {
+          written += part;
+          reply.textContent = written;
+          reply.scrollIntoView({ block: "end" });
+        },
+      });
+      if (messages !== conversation) return;
+      reply.textContent = whole;
+      messages = [...asking, { role: "assistant", text: whole }];
+      save();
+    } catch (error) {
+      if (messages !== conversation) return;
+      // The message goes back in the box, to send again.
+      asked.remove();
+      reply.remove();
+      text.value = words;
+      bubble("problem", problems[error.code] ?? error.message);
+    } finally {
+      send.disabled = false;
+    }
+  };
+
+  document.getElementById("clear").onclick = () => {
+    messages = [];
+    save();
+    show();
+  };
+
+  show();
+</script>

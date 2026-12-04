@@ -1,11 +1,11 @@
 # Any
 
-Any is a Kotlin Android app that makes small personal apps from a text description. What it does and why is in `docs/spec/overview.md`. Today it lists stored apps, with three samples on first launch, imports apps from public GitHub folders, runs each in its own WebView origin, and has the LLM provider and model settings. Apps cannot reach the network or LLMs yet.
+Any is a Kotlin Android app that makes small personal apps from a text description. What it does and why is in `docs/spec/overview.md`. Today it lists stored apps, with four samples on first launch, imports apps from public GitHub folders, runs each in its own WebView origin, and has the LLM provider and model settings. Apps can call an LLM through Any, from the model the user picks for each. They cannot reach the network yet.
 
 ## Screens
 
 - **Main:** lists apps by name, with each one's description. Tapping a row opens the app. A row's menu deletes the app and its saved data after a confirm. The import button imports an app from a public GitHub folder. The gear opens Settings.
-- **App:** runs one app full-screen in a WebView, under a thin bar with its name and a back arrow.
+- **App:** runs one app full-screen in a WebView, under a thin bar with its name, a back arrow, and a menu. The menu's App settings changes the app's model.
 - **Settings:** lists LLM providers and whether each has a key, then saved models. A radio button picks the default model.
 - **Provider:** adds, edits, or deletes a provider and its key.
 - **Model:** adds, edits, or deletes a saved model: its provider, model ID, effort, and token limit. Test streams a short reply from a saved model.
@@ -31,16 +31,16 @@ Any is a Kotlin Android app that makes small personal apps from a text descripti
 3. `docs/technical-details.md`: constraints, architecture, and conventions.
 4. `CLAUDE.md`: how we work, and a map of the other docs.
 
-There are two modules. `:app` is the app. `:llm` is a library that talks to LLM providers. It stores their settings and keys, and streams replies from OpenAI-compatible, OpenRouter, Claude, OpenAI, and Gemini providers. Only the Settings screens use it so far.
+There are two modules. `:app` is the app. `:llm` is a library that talks to LLM providers. It stores their settings and keys, and streams replies from OpenAI-compatible, OpenRouter, Claude, OpenAI, and Gemini providers. The Settings screens and the bridge use it.
 
 Kotlin source root: `app/src/main/kotlin/com/stungeye/any/`.
 
 - Entry point: `MainActivity.kt`, with `AnyApplication.kt` holding the `Llm` and the app store
 - Stored apps: `apps/` (the store, the samples, and import), with the samples in `app/src/main/assets/samples/`
-- Running apps: `runtime/` (the page, its requests, the WebView, the data wipe), with the base CSS in `app/src/main/assets/any/`
+- Running apps: `runtime/` (the page, its requests, the WebView, the bridge, the data wipe), with the base CSS in `app/src/main/assets/any/`
 - Navigation: `Navigation.kt` (back stack and destinations) and `NavigationKeys.kt` (one key per destination)
 - Screens: `ui/<feature>/`, with the theme in `ui/theme/`
-- Tests: `app/src/test/` (JVM: logic and screens) and `app/src/androidTest/` (on a device)
+- Tests: `app/src/test/` (JVM: logic and screens) and `app/src/androidTest/` (on a device). `llm/src/testFixtures/` holds a fake provider for `:app`'s tests
 
 ## How work happens
 

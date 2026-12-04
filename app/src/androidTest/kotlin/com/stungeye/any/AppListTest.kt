@@ -23,20 +23,21 @@ class AppListTest {
 
     private var deleted: App? = null
 
-    /** So other tests in the run still see all three samples. */
+    /** So other tests in the run still see every sample. */
     @After
     fun putBackTheDeletedSample() {
         runBlocking { deleted?.let { app.apps.save(it) } }
     }
 
     @Test
-    fun freshInstall_listsTheThreeSamples_andDeletingOneRemovesIt() {
+    fun freshInstall_listsTheSamples_andDeletingOneRemovesIt() {
         waitFor("Tally")
         composeTestRule
             .onNode(hasText("Tally") and hasText("Count things with one tap."))
             .assertIsDisplayed()
         composeTestRule.onNodeWithText("To-do").assertIsDisplayed()
         composeTestRule.onNodeWithText("Grid Flip").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Chat").assertIsDisplayed()
         val tally = runBlocking { app.apps.list().single { it.name == "Tally" }.id }
         deleted = runBlocking { app.apps.read(tally) }
 

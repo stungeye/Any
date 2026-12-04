@@ -15,24 +15,27 @@ The main screen lists apps from `AppStore`, and the App screen runs one in a Web
 
 | Piece              | File                    | Job                                              |
 | ------------------ | ----------------------- | ------------------------------------------------ |
-| `AnyApplication`   | `AnyApplication.kt`     | Builds the one `Llm`, the `AppStore`, `SampleApps`, `AppImporter`, the asset reader, `AppDataWiper`, and `NetworkLock` in the process |
+| `AnyApplication`   | `AnyApplication.kt`     | Builds the one `Llm`, the `AppStore` (also the `AppGrantsStore`), `SampleApps`, `AppImporter`, the asset reader, `AppDataWiper`, and `NetworkLock` in the process |
 | `MainActivity`     | `MainActivity.kt`       | Edge-to-edge, `AnyTheme`, hosts `MainNavigation` with the `Llm` settings, keys, and client, and the apps' pieces |
 | `MainNavigation`   | `Navigation.kt`         | Navigation 3 back stack, `NavDisplay` entries, a ViewModel store for each entry |
 | Navigation keys    | `NavigationKeys.kt`     | One `@Serializable` `NavKey` per destination     |
 | App types          | `apps/App.kt`           | `AppId`, `AppManifest` (the author's `app.json`), `AppInfo` (Any's copy), `App`, and `SHELL_VERSION` |
 | `AppStore`         | `apps/AppStore.kt`, `apps/FileAppStore.kt` | List, read, save, and delete apps in their folders |
+| `AppGrantsStore`   | `apps/AppGrants.kt`, `apps/FileAppStore.kt` | Read and save what each app may use: its model |
 | `SampleApps`       | `apps/SampleApps.kt`    | Copies the samples from `assets/samples/` on first launch |
 | `GitHubFolder`     | `apps/GitHubFolder.kt`  | Reads a GitHub folder URL, writes it one way, and gives its files' raw URLs |
 | `AppImporter`      | `apps/AppImporter.kt`   | Fetches a folder's `app.json` and `app.html`, checks them, and saves a new app or updates the one from the same folder |
 | App page           | `runtime/AppPage.kt`    | Builds the whole page: Any's shell, the theme's colours as `--any-*` CSS variables, and the app's fragment |
 | `AppRequests`      | `runtime/AppRequests.kt` | The app's origin, the answer to every request its page makes (the page, the base CSS, or 404), and the CSP header sent with each |
 | App WebView        | `runtime/AppWebView.kt` | Builds a WebView for one app: its settings, request interceptor, navigation block, the script that removes WebRTC, and the hooks for dialogs, errors, and crashes |
-| Page events        | `runtime/PageEvents.kt`, `runtime/PageError.kt` | `PageListener`: what the page tells Any (dialogs, errors, a crash, closing). `parsePageError` reads what the shell's error hook sends |
+| Page events        | `runtime/PageEvents.kt`, `runtime/PageError.kt` | `PageListener`: what the page tells Any (dialogs, errors, bridge calls, a crash, closing). `parsePageError` reads what the shell's error hook sends |
+| Bridge messages    | `runtime/BridgeMessages.kt` | The JSON between the shell's `any` and Any: calls in, answers out, and the error codes |
+| `BridgeCalls`      | `runtime/BridgeCalls.kt` | Runs one open app's calls: finds or asks for its model, streams the reply, and maps errors. Asks the user through `BridgeQuestions` |
 | `NetworkLock`      | `runtime/NetworkLock.kt` | Sets WebView's dead proxy once. No app opens until it has |
 | `AppDataWiper`     | `runtime/AppDataWiper.kt` | Deletes an app's WebView data: a wipe page at its origin, then `deleteOrigin` |
 | Base CSS           | `assets/any/`           | Pico 2.1.1's classless build (MIT, unmodified), and `any.css`: Any's colours over Pico's, and the app frame |
 | Main screen        | `ui/main/`              | Lists apps. A tap opens one; a row menu deletes one after a confirm. The import dialog (`ImportDialog.kt`) imports one. The gear opens Settings |
-| App screen         | `ui/app/`               | Runs one app under a thin top bar, with its dialogs (`JsDialog.kt`) and error bar (`ErrorBar.kt`). `PageThemes.kt` maps Material's colours to the page's |
+| App screen         | `ui/app/`               | Runs one app under a thin top bar, with its dialogs (`JsDialog.kt`), error bar (`ErrorBar.kt`), the bridge's questions (`BridgeDialogs.kt`), and App settings (`AppSettingsSheet.kt`). `PageThemes.kt` maps Material's colours to the page's |
 | Settings           | `ui/settings/`          | Lists providers and whether each has a key, and models with the default |
 | Provider form      | `ui/provider/`          | Adds, edits, and deletes a provider and its key  |
 | Model form         | `ui/model/`             | Adds, edits, deletes, and tests a saved model. Effort labels, and error words in `TestSection.kt` |
@@ -114,6 +117,7 @@ These are the target shape for all new code, and the one place they are written 
 - **Names** state the behaviour: `refresh_withNetworkError_showsError`. Backtick names with spaces work in `app/src/test/` only, not in `androidTest`.
 - **One behaviour per test.** No duplicate tests.
 - **Shared fakes and rules** live in one place, not copied into each test file.
+- **`:llm`'s test fixtures** (`llm/src/testFixtures/`): `FakeProvider`, a Chat Completions provider over HTTPS with a saved model and key, and the real client to call it. `:app`'s JVM tests use it to show what reaches a page.
 
 ### Formatting and lint
 
@@ -143,6 +147,7 @@ These are the target shape for all new code, and the one place they are written 
 - What the page tells Any goes to a `PageListener`, which is the App screen's ViewModel. It lives as long as the WebView: the screen calls `onClosed` when it destroys the WebView, which cancels an open dialog and clears the errors.
   - `alert`, `confirm`, and `prompt` come through `WebChromeClient`. The page's script waits until the answer callback runs, so the ViewModel calls it once, and cancels an open dialog when the page closes.
   - The shell's error hook, an inline script in `<head>` before the app's code, posts each `error` and `unhandledrejection` as JSON to `anyErrors`, a `WebMessageListener` limited to the app's origin. The hook sends page lines and the line the fragment starts on, which `buildAppPage` writes into it once the head is built. `parsePageError` turns the error's line into a line in `app.html`, and keeps only the names of the stack's frames.
+  - The shell's bridge script, after the error hook, defines a frozen `any`. Each call posts JSON to `anyBridge`, a second `WebMessageListener` limited to the app's origin, and the answers come back through its `JavaScriptReplyProxy`. The App screen's ViewModel runs them in `BridgeCalls`, in its `viewModelScope`, so they go on in the background and stop when the app is left. `onClosed` and `onCrash` cancel every call and question; the next page's calls still run. The ViewModel keeps the questions in a queue and shows the first. A call that throws anything but cancellation answers `failed`, and one that cannot even answer just ends, so no app can take Any down.
   - `onRenderProcessGone` returns `true`, so a crashed renderer does not take Any down. The WebView cannot be used after that, so the screen drops it and shows `Stopped`.
 - `AppDataWiper` runs its wipe page in a WebView that is never shown, with a JavaScript interface it calls when done. It waits at most 10 seconds, then calls `deleteOrigin` either way. An app's ID is never reused, so data a failed wipe leaves cannot be reached by any app.
 - `MainViewModel` takes an app off the list as soon as the delete is confirmed, so it cannot be opened or deleted again while its data is wiped. It wipes the data before deleting the folder, so if Any stops halfway the app is listed again on the next launch, and deleting it again finishes the job. A wipe that throws, such as with no WebView, still lets the folder be deleted.
@@ -164,5 +169,6 @@ These are the target shape for all new code, and the one place they are written 
 - Each provider's key is one file in `noBackupFilesDir/llm/`, named by a hash of the provider's ID. It holds the IV, then the encrypted key. The provider's host and ID are authenticated with it, so it decrypts only for that pair. The host is as OkHttp, which makes the calls, reads it: lower case, and an IPv6 address without brackets. Its AES key is in Keystore, under `com.stungeye.llm.api-key.` and the same hash. Changing any of these loses every saved key.
 - Every save makes a fresh AES key for that provider, so a broken one needs no special case. Deleting a key deletes the file, then the AES key. If the AES key cannot be deleted, it stays, unused.
 - Keys are saved, deleted, and checked under the same lock as settings changes, so a key is never tied to a host that is no longer saved.
+- An app's grants (its model) are `grants.json` in its folder. Saving the app leaves the file alone, so a re-import keeps them. Deleting the folder deletes them. A missing or damaged file reads as no grants, and the next save replaces it. A save for an app with no folder does nothing, so a call that ends after its app was deleted cannot bring the folder back.
 - An app's saved data (`localStorage`, IndexedDB, Cache Storage) is in WebView's own folder, `app_webview/`, keyed by the app's origin.
 - `allowBackup="true"`, with `data_extraction_rules.xml` wired in the manifest. It is still empty, so everything is backed up except the no-backup and cache folders. That includes the app folders and `app_webview/`, so apps keep their saved data through a restore (checked once on the emulator). Put anything sensitive or device-specific, such as tokens or device IDs, in the no-backup folder, or add excludes first.
