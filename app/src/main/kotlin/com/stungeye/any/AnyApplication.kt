@@ -8,6 +8,7 @@ import com.stungeye.any.apps.AssetReader
 import com.stungeye.any.apps.FileAppStore
 import com.stungeye.any.apps.SampleApps
 import com.stungeye.any.runtime.AppDataWiper
+import com.stungeye.any.runtime.BridgeHttp
 import com.stungeye.any.runtime.NetworkLock
 import com.stungeye.any.runtime.WebViewNetworkLock
 import com.stungeye.llm.Llm
@@ -39,6 +40,9 @@ class AnyApplication : Application() {
     }
 
     val appImporter: AppImporter by lazy { AppImporter(apps, OkHttpClient()) }
+
+    /** One for every app, so its connections are pooled. */
+    val bridgeHttp: BridgeHttp by lazy { BridgeHttp() }
 
     val appDataWiper: AppDataWiper by lazy { AppDataWiper(this, assetReader) }
 

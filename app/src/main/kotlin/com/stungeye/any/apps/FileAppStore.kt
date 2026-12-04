@@ -54,24 +54,31 @@ class FileAppStore(
     }
 
     override suspend fun readGrants(id: AppId): AppGrants =
-        withContext(dispatcher) {
-            try {
-                grantsFormat.decodeFromString<AppGrants>(File(folderOf(id), GRANTS).readText())
-            } catch (_: IOException) {
-                AppGrants()
-            } catch (_: SerializationException) {
-                AppGrants()
-            }
-        }
+        withContext(dispatcher) { readGrantsFile(id) }
 
-    override suspend fun saveGrants(id: AppId, grants: AppGrants) {
+    override suspend fun updateGrants(id: AppId, change: (AppGrants) -> AppGrants) {
         withContext(dispatcher) {
-            val appFolder = folderOf(id)
-            if (appFolder.isDirectory) {
-                replaceFile(File(appFolder, GRANTS), Json.encodeToString(grants).toByteArray())
+            synchronized(grantsLock) {
+                val appFolder = folderOf(id)
+                if (appFolder.isDirectory) {
+                    val grants = change(readGrantsFile(id))
+                    replaceFile(File(appFolder, GRANTS), Json.encodeToString(grants).toByteArray())
+                }
             }
         }
     }
+
+    /** One update at a time, for every app, so none reads grants another is about to replace. */
+    private val grantsLock = Any()
+
+    private fun readGrantsFile(id: AppId): AppGrants =
+        try {
+            grantsFormat.decodeFromString<AppGrants>(File(folderOf(id), GRANTS).readText())
+        } catch (_: IOException) {
+            AppGrants()
+        } catch (_: SerializationException) {
+            AppGrants()
+        }
 
     private fun folderOf(id: AppId) = File(folder, id.value)
 

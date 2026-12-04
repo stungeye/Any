@@ -92,7 +92,8 @@ const val BRIDGE_OBJECT = "anyBridge"
 /**
  * Defines the frozen `any`, which the app calls Any through. Each call posts to Any as
  * [readBridgeCall] reads it, and settles from the answers [BridgeAnswer] sends. A part for `onText`
- * that throws is the app's own error, so it is not caught.
+ * that throws is the app's own error, so it is not caught. `fetch` takes headers in any form the
+ * page's own `fetch` does, such as a `Headers` object, which JSON would turn into `{}`.
  */
 private const val BRIDGE =
     """(() => {
@@ -134,8 +135,15 @@ private const val BRIDGE =
       const { system, messages, onText } = call ?? {};
       return send({ kind: "llm", system, messages }, onText);
     },
-    fetch: async () => {
-      throw failure("failed", "any.fetch is not built yet.");
+    fetch: (url, options) => {
+      const { method, headers, body } = options ?? {};
+      let byName;
+      try {
+        byName = headers == null ? undefined : Object.fromEntries(new Headers(headers));
+      } catch {
+        return Promise.reject(failure("bad-request", "headers must be names and text values."));
+      }
+      return send({ kind: "fetch", url, method, headers: byName, body });
     },
   });
   Object.defineProperty(globalThis, "any", { value: any, enumerable: true });

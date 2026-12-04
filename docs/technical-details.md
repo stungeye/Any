@@ -15,13 +15,13 @@ The main screen lists apps from `AppStore`, and the App screen runs one in a Web
 
 | Piece              | File                    | Job                                              |
 | ------------------ | ----------------------- | ------------------------------------------------ |
-| `AnyApplication`   | `AnyApplication.kt`     | Builds the one `Llm`, the `AppStore` (also the `AppGrantsStore`), `SampleApps`, `AppImporter`, the asset reader, `AppDataWiper`, and `NetworkLock` in the process |
+| `AnyApplication`   | `AnyApplication.kt`     | Builds the one `Llm`, the `AppStore` (also the `AppGrantsStore`), `SampleApps`, `AppImporter`, the asset reader, `AppDataWiper`, `BridgeHttp`, and `NetworkLock` in the process |
 | `MainActivity`     | `MainActivity.kt`       | Edge-to-edge, `AnyTheme`, hosts `MainNavigation` with the `Llm` settings, keys, and client, and the apps' pieces |
 | `MainNavigation`   | `Navigation.kt`         | Navigation 3 back stack, `NavDisplay` entries, a ViewModel store for each entry |
 | Navigation keys    | `NavigationKeys.kt`     | One `@Serializable` `NavKey` per destination     |
 | App types          | `apps/App.kt`           | `AppId`, `AppManifest` (the author's `app.json`), `AppInfo` (Any's copy), `App`, and `SHELL_VERSION` |
 | `AppStore`         | `apps/AppStore.kt`, `apps/FileAppStore.kt` | List, read, save, and delete apps in their folders |
-| `AppGrantsStore`   | `apps/AppGrants.kt`, `apps/FileAppStore.kt` | Read and save what each app may use: its model |
+| `AppGrantsStore`   | `apps/AppGrants.kt`, `apps/FileAppStore.kt` | Read and change what each app may use: its model and hosts |
 | `SampleApps`       | `apps/SampleApps.kt`    | Copies the samples from `assets/samples/` on first launch |
 | `GitHubFolder`     | `apps/GitHubFolder.kt`  | Reads a GitHub folder URL, writes it one way, and gives its files' raw URLs |
 | `AppImporter`      | `apps/AppImporter.kt`   | Fetches a folder's `app.json` and `app.html`, checks them, and saves a new app or updates the one from the same folder |
@@ -30,8 +30,8 @@ The main screen lists apps from `AppStore`, and the App screen runs one in a Web
 | App WebView        | `runtime/AppWebView.kt` | Builds a WebView for one app: its settings, request interceptor, navigation block, the script that removes WebRTC, and the hooks for dialogs, errors, and crashes |
 | Page events        | `runtime/PageEvents.kt`, `runtime/PageError.kt` | `PageListener`: what the page tells Any (dialogs, errors, bridge calls, a crash, closing). `parsePageError` reads what the shell's error hook sends |
 | Bridge messages    | `runtime/BridgeMessages.kt` | The JSON between the shell's `any` and Any: calls in, answers out, and the error codes |
-| `BridgeCalls`      | `runtime/BridgeCalls.kt` | Runs one open app's calls: finds or asks for its model, streams the reply, and maps errors. Asks the user through `BridgeQuestions` |
-| `BridgeHttp`       | `runtime/BridgeHttp.kt` | Makes one `any.fetch` with its own `OkHttpClient` and rules. Its sockets check each address just before they connect |
+| `BridgeCalls`      | `runtime/BridgeCalls.kt` | Runs one open app's calls: finds or asks for its model and each host, streams the reply or makes the fetch, and maps errors. Asks the user through `BridgeQuestions` |
+| `BridgeHttp`       | `runtime/BridgeHttp.kt` | Makes one `any.fetch` with its own `OkHttpClient` and rules, behind `FetchClient`. Its sockets check each address just before they connect |
 | `NetworkLock`      | `runtime/NetworkLock.kt` | Sets WebView's dead proxy once. No app opens until it has |
 | `AppDataWiper`     | `runtime/AppDataWiper.kt` | Deletes an app's WebView data: a wipe page at its origin, then `deleteOrigin` |
 | Base CSS           | `assets/any/`           | Pico 2.1.1's classless build (MIT, unmodified), and `any.css`: Any's colours over Pico's, and the app frame |
@@ -171,6 +171,6 @@ These are the target shape for all new code, and the one place they are written 
 - Each provider's key is one file in `noBackupFilesDir/llm/`, named by a hash of the provider's ID. It holds the IV, then the encrypted key. The provider's host and ID are authenticated with it, so it decrypts only for that pair. The host is as OkHttp, which makes the calls, reads it: lower case, and an IPv6 address without brackets. Its AES key is in Keystore, under `com.stungeye.llm.api-key.` and the same hash. Changing any of these loses every saved key.
 - Every save makes a fresh AES key for that provider, so a broken one needs no special case. Deleting a key deletes the file, then the AES key. If the AES key cannot be deleted, it stays, unused.
 - Keys are saved, deleted, and checked under the same lock as settings changes, so a key is never tied to a host that is no longer saved.
-- An app's grants (its model) are `grants.json` in its folder. Saving the app leaves the file alone, so a re-import keeps them. Deleting the folder deletes them. A missing or damaged file reads as no grants, and the next save replaces it. A save for an app with no folder does nothing, so a call that ends after its app was deleted cannot bring the folder back.
+- An app's grants (its model and hosts) are `grants.json` in its folder. Each change reads, changes, and writes the file under one lock, so a call's answer and a change in App settings cannot undo each other. Saving the app leaves the file alone, so a re-import keeps them. Deleting the folder deletes them. A missing or damaged file reads as no grants, and the next save replaces it. A save for an app with no folder does nothing, so a call that ends after its app was deleted cannot bring the folder back.
 - An app's saved data (`localStorage`, IndexedDB, Cache Storage) is in WebView's own folder, `app_webview/`, keyed by the app's origin.
 - `allowBackup="true"`, with `data_extraction_rules.xml` wired in the manifest. It is still empty, so everything is backed up except the no-backup and cache folders. That includes the app folders and `app_webview/`, so apps keep their saved data through a restore (checked once on the emulator). Put anything sensitive or device-specific, such as tokens or device IDs, in the no-backup folder, or add excludes first.

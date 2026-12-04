@@ -16,6 +16,9 @@ class FakeAppStore : AppStore, AppGrantsStore {
     /** When set, [readGrants] throws it. */
     var readGrantsFailure: Exception? = null
 
+    /** When set, [updateGrants] throws it and saves nothing. */
+    var updateGrantsFailure: IOException? = null
+
     /** When set, [save] throws it and saves nothing. */
     var saveFailure: IOException? = null
 
@@ -38,7 +41,8 @@ class FakeAppStore : AppStore, AppGrantsStore {
         return grants[id] ?: AppGrants()
     }
 
-    override suspend fun saveGrants(id: AppId, grants: AppGrants) {
-        if (id in apps) this.grants[id] = grants
+    override suspend fun updateGrants(id: AppId, change: (AppGrants) -> AppGrants) {
+        updateGrantsFailure?.let { throw it }
+        if (id in apps) grants[id] = change(grants[id] ?: AppGrants())
     }
 }

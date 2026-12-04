@@ -42,7 +42,7 @@ class BridgeKeyLeakTest {
         provider = FakeProvider(temp.newFolder())
         runBlocking {
             store.save(testApp(id = app.value))
-            store.saveGrants(app, AppGrants(model = provider.model.id))
+            store.updateGrants(app) { AppGrants(model = provider.model.id) }
         }
     }
 
@@ -97,7 +97,15 @@ class BridgeKeyLeakTest {
         val ended = CompletableDeferred<Unit>()
         runBlocking {
             val bridge =
-                BridgeCalls(app, provider.client, provider.settings, store, NO_QUESTIONS, this)
+                BridgeCalls(
+                    app,
+                    provider.client,
+                    provider.settings,
+                    { error("No call reaches a host.") },
+                    store,
+                    NO_QUESTIONS,
+                    this,
+                )
             bridge.call(CALL) { answer ->
                 answers += answer
                 if (!answer.contains("\"type\":\"text\"")) ended.complete(Unit)
@@ -136,6 +144,8 @@ class BridgeKeyLeakTest {
                 ) = error("The model is assigned, so nothing asks.")
 
                 override suspend fun tellNoModels() = error("The model is saved.")
+
+                override suspend fun askForHost(host: String) = error("No call reaches a host.")
             }
     }
 }

@@ -43,6 +43,7 @@ class MainNavigationTest {
                     copySamples = {},
                     wipeAppData = {},
                     importApp = { error("Not expected") },
+                    fetchClient = { error("Not expected") },
                     networkLock = { true },
                     assets = { "" },
                 )

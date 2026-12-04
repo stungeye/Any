@@ -2,7 +2,11 @@ package com.stungeye.any.ui.app
 
 import com.stungeye.any.apps.AppGrants
 import com.stungeye.any.apps.AppId
+import com.stungeye.any.apps.HostGrant
 import com.stungeye.any.runtime.BridgeAnswer
+import com.stungeye.any.runtime.FetchClient
+import com.stungeye.any.runtime.FetchResult
+import com.stungeye.any.runtime.HostChoice
 import com.stungeye.any.runtime.NetworkLock
 import com.stungeye.any.runtime.PageDialog
 import com.stungeye.any.runtime.PageError
@@ -15,6 +19,7 @@ import com.stungeye.any.testing.testProvider
 import com.stungeye.llm.LlmEvent
 import com.stungeye.llm.SavedModel
 import com.stungeye.llm.StopReason
+import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
@@ -35,6 +40,11 @@ class AppViewModelTest {
 
     private val store = FakeAppStore()
     private val llm = FakeLlm()
+    private val fetched = mutableListOf<String>()
+    private val fetch = FetchClient {
+        fetched += it.url
+        FetchResult.Done(200, emptyMap(), "")
+    }
 
     @Test
     fun state_beforeTheAppIsRead_isLoading() = runTest {
@@ -236,7 +246,7 @@ class AppViewModelTest {
             viewModel.running().question,
         )
 
-        viewModel.answerQuestion(QuestionAnswer.UseModel(FAST.id))
+        viewModel.answerShown(QuestionAnswer.UseModel(FAST.id))
         runCurrent()
 
         assertEquals(FAST.id, answer.await())
@@ -252,7 +262,7 @@ class AppViewModelTest {
         assertEquals(BridgeQuestion.NoModels, viewModel.running().question)
         assertFalse(told.isCompleted)
 
-        viewModel.answerQuestion(QuestionAnswer.Dismissed)
+        viewModel.answerShown(QuestionAnswer.Dismissed)
         runCurrent()
 
         assertTrue(told.isCompleted)
@@ -268,14 +278,14 @@ class AppViewModelTest {
 
         assertEquals(BridgeQuestion.Model(listOf(FAST), FAST.id), viewModel.running().question)
 
-        viewModel.answerQuestion(QuestionAnswer.UseModel(FAST.id))
+        viewModel.answerShown(QuestionAnswer.UseModel(FAST.id))
         runCurrent()
 
         assertEquals(FAST.id, first.await())
         assertEquals(BridgeQuestion.NoModels, viewModel.running().question)
         assertFalse(second.isCompleted)
 
-        viewModel.answerQuestion(QuestionAnswer.Dismissed)
+        viewModel.answerShown(QuestionAnswer.Dismissed)
         runCurrent()
         assertTrue(second.isCompleted)
     }
@@ -284,9 +294,53 @@ class AppViewModelTest {
     fun answerQuestion_withNoneOpen_doesNothing() = runTest {
         val viewModel = running()
 
-        viewModel.answerQuestion(QuestionAnswer.UseModel(FAST.id))
+        viewModel.answerQuestion(BridgeQuestion.NoModels, QuestionAnswer.Dismissed)
 
         assertNull(viewModel.running().question)
+    }
+
+    // Such as a second tap on Allow, which lands before the next question is drawn.
+    @Test
+    fun answerQuestion_forAQuestionNoLongerShown_doesNothing() = runTest {
+        val viewModel = running()
+        backgroundScope.async { viewModel.askForHost("a.example") }
+        val second = backgroundScope.async { viewModel.askForHost("b.example") }
+        runCurrent()
+        val first = checkNotNull(viewModel.running().question)
+
+        viewModel.answerQuestion(first, QuestionAnswer.AllowHost)
+        viewModel.answerQuestion(first, QuestionAnswer.AllowHost)
+        runCurrent()
+
+        assertEquals(BridgeQuestion.Host("b.example"), viewModel.running().question)
+        assertFalse(second.isCompleted)
+    }
+
+    // The screen may still hold an earlier copy, if it missed a state between two equal questions.
+    @Test
+    fun answerQuestion_withAnEqualCopyOfTheQuestionShown_answersIt() = runTest {
+        val viewModel = running()
+        val answer = async { viewModel.askForHost("a.example") }
+        runCurrent()
+
+        viewModel.answerQuestion(BridgeQuestion.Host("a.example"), QuestionAnswer.DenyHost)
+        runCurrent()
+
+        assertEquals(HostChoice.DENY, answer.await())
+    }
+
+    @Test
+    fun answerQuestion_forAHost_whenItCannotBeSaved_isNotShownInAppSettings() = runTest {
+        val viewModel = running()
+        viewModel.openAppSettings()
+        viewModel.onBridgeCall(FETCH_CALL) {}
+        runCurrent()
+        store.updateGrantsFailure = IOException("made-up failure")
+
+        viewModel.answerShown(QuestionAnswer.AllowHost)
+        runCurrent()
+
+        assertEquals(emptyMap<String, HostGrant>(), viewModel.running().settings?.hosts)
     }
 
     @Test
@@ -337,7 +391,7 @@ class AppViewModelTest {
         viewModel.onBridgeCall(LLM_CALL) {}
         runCurrent()
 
-        viewModel.answerQuestion(QuestionAnswer.UseModel(SMART.id))
+        viewModel.answerShown(QuestionAnswer.UseModel(SMART.id))
         runCurrent()
 
         assertEquals(AppSettings(listOf(FAST, SMART), SMART.id), viewModel.running().settings)
@@ -400,12 +454,103 @@ class AppViewModelTest {
         assertNull(viewModel.running().settings)
     }
 
+    @Test
+    fun askForHost_showsTheQuestion_andAllowAnswersIt() = runTest {
+        val viewModel = running()
+        val answer = async { viewModel.askForHost("api.example.com") }
+        runCurrent()
+
+        assertEquals(BridgeQuestion.Host("api.example.com"), viewModel.running().question)
+
+        viewModel.answerShown(QuestionAnswer.AllowHost)
+        runCurrent()
+
+        assertEquals(HostChoice.ALLOW, answer.await())
+        assertNull(viewModel.running().question)
+    }
+
+    @Test
+    fun askForHost_denyAnswersDeny_andDismissingAnswersNull() = runTest {
+        val viewModel = running()
+        val denied = async { viewModel.askForHost("a.example") }
+        val dismissed = async { viewModel.askForHost("b.example") }
+        runCurrent()
+
+        viewModel.answerShown(QuestionAnswer.DenyHost)
+        runCurrent()
+        viewModel.answerShown(QuestionAnswer.Dismissed)
+        runCurrent()
+
+        assertEquals(HostChoice.DENY, denied.await())
+        assertNull(dismissed.await())
+    }
+
+    @Test
+    fun onBridgeCall_fetch_toANewHost_asksForIt_thenFetches() = runTest {
+        val viewModel = running()
+        val replies = mutableListOf<String>()
+
+        viewModel.onBridgeCall(FETCH_CALL) { replies += it }
+        runCurrent()
+        assertEquals(BridgeQuestion.Host("api.example.com"), viewModel.running().question)
+        viewModel.answerShown(QuestionAnswer.AllowHost)
+        runCurrent()
+
+        assertEquals(listOf("https://api.example.com/a"), fetched)
+        assertEquals(listOf(BridgeAnswer.FetchDone(1, 200, emptyMap(), "").toJson()), replies)
+    }
+
+    @Test
+    fun openAppSettings_showsTheHosts_byName() = runTest {
+        val viewModel = running()
+        store.updateGrants(AppId("a1")) {
+            AppGrants(hosts = mapOf("b.example" to DENIED, "a.example" to ALLOWED))
+        }
+
+        viewModel.openAppSettings()
+        runCurrent()
+
+        assertEquals(
+            listOf("a.example" to ALLOWED, "b.example" to DENIED),
+            viewModel.running().settings?.hosts?.toList(),
+        )
+    }
+
+    @Test
+    fun answerQuestion_forAHost_showsItInAppSettings() = runTest {
+        val viewModel = running()
+        viewModel.openAppSettings()
+        viewModel.onBridgeCall(FETCH_CALL) {}
+        runCurrent()
+
+        viewModel.answerShown(QuestionAnswer.DenyHost)
+        runCurrent()
+
+        assertEquals(mapOf("api.example.com" to DENIED), viewModel.running().settings?.hosts)
+    }
+
+    @Test
+    fun removeHost_forgetsIt_andTakesItOffTheSheet() = runTest {
+        val viewModel = running()
+        store.updateGrants(AppId("a1")) {
+            AppGrants(hosts = mapOf("a.example" to ALLOWED, "b.example" to DENIED))
+        }
+        viewModel.openAppSettings()
+        runCurrent()
+
+        viewModel.removeHost("a.example")
+        runCurrent()
+
+        assertEquals(mapOf("b.example" to DENIED), store.readGrants(AppId("a1")).hosts)
+        assertEquals(mapOf("b.example" to DENIED), viewModel.running().settings?.hosts)
+    }
+
     private suspend fun TestScope.withModels(assigned: SavedModel? = null): AppViewModel {
         llm.add(testProvider())
         llm.addModel(FAST)
         llm.addModel(SMART)
         val viewModel = running()
-        if (assigned != null) store.saveGrants(AppId("a1"), AppGrants(model = assigned.id))
+        if (assigned != null) store.updateGrants(AppId("a1")) { AppGrants(model = assigned.id) }
         return viewModel
     }
 
@@ -418,14 +563,20 @@ class AppViewModelTest {
 
     private fun AppViewModel.running() = state.value as AppUiState.Running
 
+    private fun AppViewModel.answerShown(answer: QuestionAnswer) =
+        answerQuestion(checkNotNull(running().question), answer)
+
     private fun viewModel(id: String = "a1", lock: NetworkLock = LOCKED) =
-        AppViewModel(AppId(id), store, store, llm.client, llm.settings, lock)
+        AppViewModel(AppId(id), store, store, llm.client, llm.settings, fetch, lock)
 
     private companion object {
         val LOCKED = NetworkLock { true }
         val ERROR = PageError("Uncaught Error: boom", line = 3, column = 5, stack = null)
         val FAST = testModel(id = "m1", name = "Fast")
         val SMART = testModel(id = "m2", name = "Smart")
+        val ALLOWED = HostGrant(allowed = true)
+        val DENIED = HostGrant(allowed = false)
+        const val FETCH_CALL = """{"id":1,"kind":"fetch","url":"https://api.example.com/a"}"""
         const val LLM_CALL = """{"id":1,"kind":"llm","messages":[{"role":"user","text":"Hi"}]}"""
     }
 }

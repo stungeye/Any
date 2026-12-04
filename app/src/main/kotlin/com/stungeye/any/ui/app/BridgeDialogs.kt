@@ -43,6 +43,25 @@ fun BridgeQuestionDialog(
                 text = { Text(stringResource(R.string.bridge_no_models, appName)) },
                 modifier = modifier,
             )
+        is BridgeQuestion.Host ->
+            AlertDialog(
+                onDismissRequest = { onAnswer(QuestionAnswer.Dismissed) },
+                confirmButton = {
+                    TextButton(onClick = { onAnswer(QuestionAnswer.AllowHost) }) {
+                        Text(stringResource(R.string.bridge_allow))
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { onAnswer(QuestionAnswer.DenyHost) }) {
+                        Text(stringResource(R.string.bridge_deny))
+                    }
+                },
+                title = {
+                    Text(stringResource(R.string.bridge_host_question, appName, question.host))
+                },
+                text = { Text(stringResource(R.string.bridge_host_question_detail)) },
+                modifier = modifier,
+            )
     }
 }
 
@@ -108,4 +127,10 @@ private fun ModelQuestionPreview() {
     AnyTheme {
         BridgeQuestionDialog(BridgeQuestion.Model(models, models.first().id), "Chat", {})
     }
+}
+
+@Preview(name = "Host question")
+@Composable
+private fun HostQuestionPreview() {
+    AnyTheme { BridgeQuestionDialog(BridgeQuestion.Host("api.open-meteo.com"), "Weather", {}) }
 }

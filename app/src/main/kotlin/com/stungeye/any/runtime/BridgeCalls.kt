@@ -2,6 +2,7 @@ package com.stungeye.any.runtime
 
 import com.stungeye.any.apps.AppGrantsStore
 import com.stungeye.any.apps.AppId
+import com.stungeye.any.apps.HostGrant
 import com.stungeye.llm.LlmClient
 import com.stungeye.llm.LlmError
 import com.stungeye.llm.LlmEvent
@@ -29,6 +30,14 @@ interface BridgeQuestions {
 
     /** Tells the user the app needs a model, and none are saved. Returns once they have read it. */
     suspend fun tellNoModels()
+
+    /** Whether the app may reach [host]. Null if the user dismissed the question. */
+    suspend fun askForHost(host: String): HostChoice?
+}
+
+enum class HostChoice {
+    ALLOW,
+    DENY,
 }
 
 /**
@@ -39,6 +48,7 @@ class BridgeCalls(
     private val app: AppId,
     private val llm: LlmClient,
     private val settings: LlmSettings,
+    private val http: FetchClient,
     private val grants: AppGrantsStore,
     private val questions: BridgeQuestions,
     scope: CoroutineScope,
@@ -50,31 +60,99 @@ class BridgeCalls(
     /** The model lookup under way, which every call that needs the model waits on. */
     private var modelLookup: Deferred<SavedModelId?>? = null
 
+    /** Each host lookup under way, which every call to that host waits on. */
+    private val hostLookups = mutableMapOf<String, Deferred<Boolean>>()
+
     /** Runs the call in [json], sending each answer to [reply] as JSON. */
     fun call(json: String, reply: (String) -> Unit) {
         val answer = { it: BridgeAnswer -> reply(it.toJson()) }
         when (val call = readBridgeCall(json)) {
             is BridgeCall.Bad ->
                 answer(BridgeAnswer.Failed(call.id, BridgeError.BAD_REQUEST, call.message))
-            is BridgeCall.Llm ->
-                callScope.launch {
-                    try {
-                        runLlm(call, answer)
-                    } catch (_: IOException) {
-                        answer(BridgeAnswer.Failed(call.id, BridgeError.FAILED, SETTINGS_FAILED))
-                    } catch (cancelled: CancellationException) {
-                        throw cancelled
-                    } catch (_: Exception) {
-                        // Nothing an app sends may take Any down.
-                        answer(BridgeAnswer.Failed(call.id, BridgeError.FAILED, CALL_FAILED))
-                    }
-                }
+            is BridgeCall.Fetch -> launch(call.id, answer) { runFetch(call, answer) }
+            is BridgeCall.Llm -> launch(call.id, answer) { runLlm(call, answer) }
         }
     }
 
     /** Cancels every call and open question, for when the page closes. Later calls still run. */
     fun cancelAll() {
         calls.cancelChildren()
+    }
+
+    private fun launch(id: Int, answer: (BridgeAnswer) -> Unit, run: suspend () -> Unit) {
+        callScope.launch {
+            try {
+                run()
+            } catch (_: IOException) {
+                answer(BridgeAnswer.Failed(id, BridgeError.FAILED, SETTINGS_FAILED))
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                // Nothing an app sends may take Any down.
+                answer(BridgeAnswer.Failed(id, BridgeError.FAILED, CALL_FAILED))
+            }
+        }
+    }
+
+    /** A call that is wrong in itself fails before the user is asked about its host. */
+    private suspend fun runFetch(call: BridgeCall.Fetch, answer: (BridgeAnswer) -> Unit) {
+        val host =
+            when (val checked = checkFetch(call.request)) {
+                is CheckedFetch.Bad ->
+                    return answer(
+                        BridgeAnswer.Failed(call.id, checked.failure.error, checked.failure.message)
+                    )
+                // OkHttp keeps a trailing dot, but it names the same host.
+                is CheckedFetch.Good -> checked.request.url.host.removeSuffix(".")
+            }
+        if (!allowed(host)) {
+            return answer(
+                BridgeAnswer.Failed(
+                    call.id,
+                    BridgeError.DENIED,
+                    "The user did not let the app reach $host.",
+                )
+            )
+        }
+        val result =
+            when (val result = http.fetch(call.request)) {
+                is FetchResult.Done ->
+                    BridgeAnswer.FetchDone(call.id, result.status, result.headers, result.text)
+                is FetchResult.Failed -> BridgeAnswer.Failed(call.id, result.error, result.message)
+            }
+        answer(result)
+    }
+
+    /**
+     * Whether the app may reach [host]. Calls to the same host while it is asked share the answer.
+     */
+    private suspend fun allowed(host: String): Boolean {
+        val lookup =
+            hostLookups[host]
+                ?: callScope
+                    .async { lookUpOrAskForHost(host) }
+                    .also { started ->
+                        hostLookups[host] = started
+                        started.invokeOnCompletion {
+                            if (hostLookups[host] === started) hostLookups.remove(host)
+                        }
+                    }
+        return lookup.await()
+    }
+
+    /** A dismissed question saves nothing, so the next call asks again. */
+    private suspend fun lookUpOrAskForHost(host: String): Boolean {
+        grants.readGrants(app).hosts[host]?.let {
+            return it.allowed
+        }
+        val allowed =
+            when (questions.askForHost(host)) {
+                HostChoice.ALLOW -> true
+                HostChoice.DENY -> false
+                null -> return false
+            }
+        grants.updateGrants(app) { it.copy(hosts = it.hosts + (host to HostGrant(allowed))) }
+        return allowed
     }
 
     private suspend fun runLlm(call: BridgeCall.Llm, answer: (BridgeAnswer) -> Unit) {
@@ -118,7 +196,7 @@ class BridgeCalls(
             return null
         }
         val picked = questions.askForModel(saved.models, saved.defaultModelId) ?: return null
-        grants.saveGrants(app, grants.readGrants(app).copy(model = picked))
+        grants.updateGrants(app) { it.copy(model = picked) }
         return picked
     }
 }

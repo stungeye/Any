@@ -2,11 +2,15 @@ package com.stungeye.any.ui.app
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.stungeye.any.apps.AppGrants
 import com.stungeye.any.apps.AppGrantsStore
 import com.stungeye.any.apps.AppId
 import com.stungeye.any.apps.AppStore
+import com.stungeye.any.apps.HostGrant
 import com.stungeye.any.runtime.BridgeCalls
 import com.stungeye.any.runtime.BridgeQuestions
+import com.stungeye.any.runtime.FetchClient
+import com.stungeye.any.runtime.HostChoice
 import com.stungeye.any.runtime.NetworkLock
 import com.stungeye.any.runtime.PageDialog
 import com.stungeye.any.runtime.PageError
@@ -35,13 +39,23 @@ class AppViewModel(
     private val grants: AppGrantsStore,
     llm: LlmClient,
     private val llmSettings: LlmSettings,
+    http: FetchClient,
     networkLock: NetworkLock,
 ) : ViewModel(), PageListener, BridgeQuestions {
 
     private val mutableState = MutableStateFlow<AppUiState>(AppUiState.Loading)
     val state: StateFlow<AppUiState> = mutableState.asStateFlow()
 
-    private val bridge = BridgeCalls(id, llm, llmSettings, grants, this, viewModelScope)
+    /** The app's grants. Once a call saves an answer, App settings show what was saved. */
+    private val callGrants =
+        object : AppGrantsStore by grants {
+            override suspend fun updateGrants(id: AppId, change: (AppGrants) -> AppGrants) {
+                grants.updateGrants(id, change)
+                showSavedGrants()
+            }
+        }
+
+    private val bridge = BridgeCalls(id, llm, llmSettings, http, callGrants, this, viewModelScope)
 
     init {
         viewModelScope.launch {
@@ -101,13 +115,21 @@ class AppViewModel(
         ask(BridgeQuestion.NoModels)
     }
 
-    /** Answers the question shown. */
-    fun answerQuestion(answer: QuestionAnswer) {
-        val open = questions.removeFirstOrNull() ?: return
-        showFirstQuestion()
-        if (answer is QuestionAnswer.UseModel) {
-            updateRunning { it.copy(settings = it.settings?.copy(model = answer.model)) }
+    override suspend fun askForHost(host: String) =
+        when (ask(BridgeQuestion.Host(host))) {
+            QuestionAnswer.AllowHost -> HostChoice.ALLOW
+            QuestionAnswer.DenyHost -> HostChoice.DENY
+            else -> null
         }
+
+    /**
+     * Answers [question], if it is still the one shown. A tap meant for one that was just answered
+     * must not answer the next. Equal, not the same: the screen may hold an earlier copy.
+     */
+    fun answerQuestion(question: BridgeQuestion, answer: QuestionAnswer) {
+        val open = questions.firstOrNull()?.takeIf { it.question == question } ?: return
+        questions.removeFirst()
+        showFirstQuestion()
         open.answer.complete(answer)
     }
 
@@ -115,7 +137,9 @@ class AppViewModel(
         viewModelScope.launch {
             val settings =
                 try {
-                    AppSettings(llmSettings.snapshots.first().models, grants.readGrants(id).model)
+                    val saved = grants.readGrants(id)
+                    AppSettings(llmSettings.snapshots.first().models, saved.model)
+                        .withHosts(saved.hosts)
                 } catch (_: IOException) {
                     return@launch
                 }
@@ -127,11 +151,23 @@ class AppViewModel(
     fun chooseModel(model: SavedModelId) {
         viewModelScope.launch {
             try {
-                grants.saveGrants(id, grants.readGrants(id).copy(model = model))
+                grants.updateGrants(id) { it.copy(model = model) }
             } catch (_: IOException) {
                 return@launch
             }
-            updateRunning { it.copy(settings = it.settings?.copy(model = model)) }
+            showSavedGrants()
+        }
+    }
+
+    /** Forgets the app's answer for [host], so its next call there asks again. */
+    fun removeHost(host: String) {
+        viewModelScope.launch {
+            try {
+                grants.updateGrants(id) { it.copy(hosts = it.hosts - host) }
+            } catch (_: IOException) {
+                return@launch
+            }
+            showSavedGrants()
         }
     }
 
@@ -163,6 +199,17 @@ class AppViewModel(
     private fun showFirstQuestion() {
         updateRunning { it.copy(question = questions.firstOrNull()?.question) }
     }
+
+    /** Shows the saved grants in App settings, if they are open. */
+    private suspend fun showSavedGrants() {
+        val saved = grants.readGrants(id)
+        updateRunning {
+            it.copy(settings = it.settings?.copy(model = saved.model)?.withHosts(saved.hosts))
+        }
+    }
+
+    private fun AppSettings.withHosts(hosts: Map<String, HostGrant>) =
+        copy(hosts = hosts.toSortedMap())
 
     private fun updateRunning(change: (AppUiState.Running) -> AppUiState.Running) {
         mutableState.update { if (it is AppUiState.Running) change(it) else it }

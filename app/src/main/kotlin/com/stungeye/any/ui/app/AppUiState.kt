@@ -1,6 +1,7 @@
 package com.stungeye.any.ui.app
 
 import com.stungeye.any.apps.App
+import com.stungeye.any.apps.HostGrant
 import com.stungeye.any.runtime.PageDialog
 import com.stungeye.any.runtime.PageError
 import com.stungeye.llm.SavedModel
@@ -42,6 +43,9 @@ sealed interface BridgeQuestion {
 
     /** The app needs a model, and none are saved. */
     data object NoModels : BridgeQuestion
+
+    /** Whether the app may reach [host]. */
+    data class Host(val host: String) : BridgeQuestion
 }
 
 /** How the user answered a [BridgeQuestion]. */
@@ -49,9 +53,20 @@ sealed interface QuestionAnswer {
     /** Use, with the model picked. */
     data class UseModel(val model: SavedModelId) : QuestionAnswer
 
+    data object AllowHost : QuestionAnswer
+
+    data object DenyHost : QuestionAnswer
+
     /** Cancel, OK, or the dialog dismissed. */
     data object Dismissed : QuestionAnswer
 }
 
-/** The App settings sheet: the saved [models], and the app's [model], if it has one. */
-data class AppSettings(val models: List<SavedModel>, val model: SavedModelId?)
+/**
+ * The App settings sheet: the saved [models], the app's [model], if it has one, and the [hosts] it
+ * asked to reach, in order by name.
+ */
+data class AppSettings(
+    val models: List<SavedModel>,
+    val model: SavedModelId?,
+    val hosts: Map<String, HostGrant> = emptyMap(),
+)

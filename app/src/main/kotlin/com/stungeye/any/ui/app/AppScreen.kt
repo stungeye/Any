@@ -17,6 +17,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -60,6 +61,7 @@ fun AppRoute(
         onAnswerQuestion = viewModel::answerQuestion,
         onOpenAppSettings = viewModel::openAppSettings,
         onChooseModel = viewModel::chooseModel,
+        onRemoveHost = viewModel::removeHost,
         onCloseAppSettings = viewModel::closeAppSettings,
         modifier = modifier,
     )
@@ -77,9 +79,10 @@ fun AppScreen(
     onBack: () -> Unit,
     onAnswerDialog: (String?) -> Unit,
     onDismissErrors: () -> Unit,
-    onAnswerQuestion: (QuestionAnswer) -> Unit,
+    onAnswerQuestion: (BridgeQuestion, QuestionAnswer) -> Unit,
     onOpenAppSettings: () -> Unit,
     onChooseModel: (SavedModelId) -> Unit,
+    onRemoveHost: (String) -> Unit,
     onCloseAppSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -113,9 +116,14 @@ fun AppScreen(
                     }
                     state.dialog?.let { JsDialog(it, onAnswerDialog) }
                     val name = state.app.info.name
-                    state.question?.let { BridgeQuestionDialog(it, name, onAnswerQuestion) }
+                    state.question?.let { question ->
+                        // A fresh dialog for each question, so nothing carries over to the next.
+                        key(question) {
+                            BridgeQuestionDialog(question, name, { onAnswerQuestion(question, it) })
+                        }
+                    }
                     state.settings?.let {
-                        AppSettingsSheet(it, name, onChooseModel, onCloseAppSettings)
+                        AppSettingsSheet(it, name, onChooseModel, onRemoveHost, onCloseAppSettings)
                     }
                 }
             AppUiState.CouldNotOpen ->

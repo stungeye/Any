@@ -7,6 +7,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -15,6 +16,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.stungeye.any.apps.AssetReader
+import com.stungeye.any.apps.HostGrant
 import com.stungeye.any.runtime.PageDialog
 import com.stungeye.any.runtime.PageError
 import com.stungeye.any.runtime.PageListener
@@ -36,9 +38,11 @@ class AppScreenTest {
     private val answers = mutableListOf<String?>()
     private var dismissals = 0
     private val questionAnswers = mutableListOf<QuestionAnswer>()
+    private val questionsAnswered = mutableListOf<BridgeQuestion>()
     private var settingsOpened = 0
     private val modelsChosen = mutableListOf<SavedModelId>()
     private var settingsClosed = 0
+    private val hostsRemoved = mutableListOf<String>()
 
     @Test
     fun appScreen_running_showsTheAppsNameInTheTopBar() {
@@ -253,6 +257,48 @@ class AppScreenTest {
     }
 
     @Test
+    fun hostQuestion_asksWhetherTheAppMayReachTheHost() {
+        show(running(BridgeQuestion.Host("api.example.com")))
+
+        composeTestRule.onNodeWithText("Let Tally reach api.example.com?").assertIsDisplayed()
+        composeTestRule
+            .onNodeWithText("It can send what it holds there and read the answer.")
+            .assertIsDisplayed()
+    }
+
+    @Test
+    fun hostQuestion_allow_answersAllow() {
+        show(running(BridgeQuestion.Host("api.example.com")))
+
+        composeTestRule.onNodeWithText("Allow").performClick()
+
+        assertEquals(listOf<QuestionAnswer>(QuestionAnswer.AllowHost), questionAnswers)
+        assertEquals(listOf(BridgeQuestion.Host("api.example.com")), questionsAnswered)
+    }
+
+    @Test
+    fun hostQuestion_deny_answersDeny() {
+        show(running(BridgeQuestion.Host("api.example.com")))
+
+        composeTestRule.onNodeWithText("Deny").performClick()
+
+        assertEquals(listOf<QuestionAnswer>(QuestionAnswer.DenyHost), questionAnswers)
+    }
+
+    @Test
+    fun hostQuestion_atTheLargestFont_canBeAnswered() {
+        composeTestRule.setContent {
+            DeviceConfigurationOverride(DeviceConfigurationOverride.FontScale(2f)) {
+                AnyTheme { Screen(running(BridgeQuestion.Host("a-long-host-name.example.com"))) }
+            }
+        }
+
+        composeTestRule.onNodeWithText("Allow").assertIsDisplayed().performClick()
+
+        assertEquals(listOf<QuestionAnswer>(QuestionAnswer.AllowHost), questionAnswers)
+    }
+
+    @Test
     fun topBarMenu_appSettings_opensThem() {
         show(AppUiState.Running(testApp()))
 
@@ -306,6 +352,54 @@ class AppScreenTest {
             .assertIsDisplayed()
     }
 
+    @Test
+    fun appSettings_showEachHost_asAllowedOrDenied() {
+        show(AppUiState.Running(testApp(), settings = withHosts()))
+
+        composeTestRule
+            .onNode(hasText("a.example") and hasText("Allowed"))
+            .performScrollTo()
+            .assertIsDisplayed()
+        composeTestRule
+            .onNode(hasText("b.example") and hasText("Denied"))
+            .performScrollTo()
+            .assertIsDisplayed()
+    }
+
+    @Test
+    fun appSettings_removingAHost_removesIt() {
+        show(AppUiState.Running(testApp(), settings = withHosts()))
+
+        composeTestRule
+            .onNodeWithContentDescription("Remove b.example")
+            .performScrollTo()
+            .performClick()
+
+        assertEquals(listOf("b.example"), hostsRemoved)
+    }
+
+    @Test
+    fun appSettings_withNoHosts_saysTheAppAsksFirst() {
+        show(
+            AppUiState.Running(
+                testApp(name = "Tally"),
+                settings = AppSettings(listOf(FAST), FAST.id),
+            )
+        )
+
+        composeTestRule
+            .onNodeWithText("None yet. Tally asks before it reaches one.")
+            .performScrollTo()
+            .assertIsDisplayed()
+    }
+
+    private fun withHosts() =
+        AppSettings(
+            listOf(FAST),
+            FAST.id,
+            mapOf("a.example" to HostGrant(allowed = true), "b.example" to HostGrant(false)),
+        )
+
     private fun running(question: BridgeQuestion) =
         AppUiState.Running(testApp(name = "Tally"), question = question)
 
@@ -322,9 +416,13 @@ class AppScreenTest {
             onBack = { backs++ },
             onAnswerDialog = { answers += it },
             onDismissErrors = { dismissals++ },
-            onAnswerQuestion = { questionAnswers += it },
+            onAnswerQuestion = { question, answer ->
+                questionsAnswered += question
+                questionAnswers += answer
+            },
             onOpenAppSettings = { settingsOpened++ },
             onChooseModel = { modelsChosen += it },
+            onRemoveHost = { hostsRemoved += it },
             onCloseAppSettings = { settingsClosed++ },
         )
     }

@@ -2,6 +2,7 @@ package com.stungeye.any.runtime
 
 import com.stungeye.any.apps.AppGrants
 import com.stungeye.any.apps.AppId
+import com.stungeye.any.apps.HostGrant
 import com.stungeye.any.testing.FakeAppStore
 import com.stungeye.any.testing.FakeLlm
 import com.stungeye.any.testing.testApp
@@ -16,6 +17,7 @@ import com.stungeye.llm.SavedModel
 import com.stungeye.llm.SavedModelId
 import com.stungeye.llm.StopReason
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
@@ -35,6 +37,7 @@ class BridgeCallsTest {
     private val llm = FakeLlm()
     private val store = FakeAppStore()
     private val questions = FakeQuestions()
+    private val fetch = FakeFetch()
     private val answers = mutableListOf<JsonObject>()
 
     private val app = AppId("a1")
@@ -105,7 +108,7 @@ class BridgeCallsTest {
     @Test
     fun llm_whenTheAssignedModelWasDeleted_asksAgain() = runTest {
         withModels()
-        store.saveGrants(app, AppGrants(model = SavedModelId("deleted")))
+        store.updateGrants(app) { AppGrants(model = SavedModelId("deleted")) }
         val bridge = bridge()
 
         bridge.call(llmCall(1), ::answer)
@@ -260,6 +263,236 @@ class BridgeCallsTest {
     }
 
     @Test
+    fun fetch_toANewHost_asksForIt() = runTest {
+        withApp()
+        val bridge = bridge()
+
+        bridge.call(fetchCall(1, "https://api.example.com/a"), ::answer)
+        runCurrent()
+
+        assertEquals(listOf("api.example.com"), questions.hostsAsked)
+        assertEquals(emptyList<FetchRequest>(), fetch.requests)
+    }
+
+    @Test
+    fun fetch_allow_isSaved_theCallIsMade_andLaterCallsDoNotAsk() = runTest {
+        withApp()
+        val bridge = bridge()
+        bridge.call(fetchCall(1, "https://api.example.com/a"), ::answer)
+        runCurrent()
+
+        questions.hostAnswers.send(HostChoice.ALLOW)
+        runCurrent()
+        bridge.call(fetchCall(2, "https://api.example.com/b"), ::answer)
+        runCurrent()
+
+        assertEquals(
+            mapOf("api.example.com" to HostGrant(allowed = true)),
+            store.readGrants(app).hosts,
+        )
+        assertEquals(1, questions.hostsAsked.size)
+        assertEquals(
+            listOf("https://api.example.com/a", "https://api.example.com/b"),
+            fetch.requests.map { it.url },
+        )
+    }
+
+    @Test
+    fun fetch_sendsTheRequest_andGivesBackTheReply() = runTest {
+        withApp(allowed = "api.example.com")
+        fetch.result = FetchResult.Done(201, mapOf("content-type" to "text/plain"), "Made")
+        val bridge = bridge()
+
+        bridge.call(
+            """{"id":1,"kind":"fetch","url":"https://api.example.com/a","method":"POST",""" +
+                """"headers":{"X-A":"1"},"body":"Hi"}""",
+            ::answer,
+        )
+        runCurrent()
+
+        assertEquals(
+            listOf(FetchRequest("https://api.example.com/a", "POST", mapOf("X-A" to "1"), "Hi")),
+            fetch.requests,
+        )
+        assertEquals(
+            listOf(
+                Json.parseToJsonElement(
+                    BridgeAnswer.FetchDone(1, 201, mapOf("content-type" to "text/plain"), "Made")
+                        .toJson()
+                )
+            ),
+            answers,
+        )
+    }
+
+    @Test
+    fun fetch_deny_isSaved_failsWithDenied_andLaterCallsFailWithoutAsking() = runTest {
+        withApp()
+        val bridge = bridge()
+        bridge.call(fetchCall(1, "https://api.example.com/a"), ::answer)
+        runCurrent()
+
+        questions.hostAnswers.send(HostChoice.DENY)
+        runCurrent()
+        bridge.call(fetchCall(2, "https://api.example.com/b"), ::answer)
+        runCurrent()
+
+        assertEquals(
+            mapOf("api.example.com" to HostGrant(allowed = false)),
+            store.readGrants(app).hosts,
+        )
+        assertEquals(1, questions.hostsAsked.size)
+        assertEquals(emptyList<FetchRequest>(), fetch.requests)
+        assertEquals(
+            listOf(failed(1, "denied"), failed(2, "denied")),
+            answers.map { it.withoutMessage() },
+        )
+    }
+
+    @Test
+    fun fetch_questionDismissed_failsWithDenied_savesNothing_andTheNextCallAsksAgain() = runTest {
+        withApp()
+        val bridge = bridge()
+        bridge.call(fetchCall(1, "https://api.example.com/a"), ::answer)
+        runCurrent()
+
+        questions.hostAnswers.send(null)
+        runCurrent()
+        bridge.call(fetchCall(2, "https://api.example.com/a"), ::answer)
+        runCurrent()
+
+        assertEquals(emptyMap<String, HostGrant>(), store.readGrants(app).hosts)
+        assertEquals(listOf(failed(1, "denied")), answers.map { it.withoutMessage() })
+        assertEquals(2, questions.hostsAsked.size)
+    }
+
+    @Test
+    fun fetch_twoCallsWaitingOnTheSameHost_shareOneQuestion() = runTest {
+        withApp()
+        val bridge = bridge()
+        bridge.call(fetchCall(1, "https://api.example.com/a"), ::answer)
+        bridge.call(fetchCall(2, "https://api.example.com/b"), ::answer)
+        runCurrent()
+
+        questions.hostAnswers.send(HostChoice.DENY)
+        runCurrent()
+
+        assertEquals(1, questions.hostsAsked.size)
+        assertEquals(
+            listOf(failed(1, "denied"), failed(2, "denied")),
+            answers.map { it.withoutMessage() },
+        )
+    }
+
+    @Test
+    fun fetch_callsToTwoHosts_askAboutEach() = runTest {
+        withApp()
+        val bridge = bridge()
+
+        bridge.call(fetchCall(1, "https://a.example/"), ::answer)
+        bridge.call(fetchCall(2, "https://b.example/"), ::answer)
+        runCurrent()
+
+        assertEquals(listOf("a.example", "b.example"), questions.hostsAsked)
+    }
+
+    @Test
+    fun fetch_approvesTheHostByNameInLowerCase_onAnyPort() = runTest {
+        withApp(allowed = "api.example.com")
+        val bridge = bridge()
+
+        bridge.call(fetchCall(1, "https://API.Example.com:8443/a"), ::answer)
+        runCurrent()
+
+        assertEquals(emptyList<String>(), questions.hostsAsked)
+        assertEquals(1, fetch.requests.size)
+    }
+
+    @Test
+    fun fetch_ofAUrlThatIsNotHttps_failsWithBadRequest_withoutAsking() = runTest {
+        withApp()
+        val bridge = bridge()
+
+        bridge.call(fetchCall(1, "http://api.example.com/"), ::answer)
+        bridge.call(fetchCall(2, "not a url"), ::answer)
+        runCurrent()
+
+        assertEquals(emptyList<String>(), questions.hostsAsked)
+        assertEquals(
+            listOf(failed(1, "bad-request"), failed(2, "bad-request")),
+            answers.map { it.withoutMessage() },
+        )
+    }
+
+    @Test
+    fun fetch_thatIsWrongInItself_failsBeforeAsking() = runTest {
+        withApp()
+        val bridge = bridge()
+
+        bridge.call(
+            """{"id":1,"kind":"fetch","url":"https://a.example/","method":"FOO"}""",
+            ::answer,
+        )
+        bridge.call(
+            """{"id":2,"kind":"fetch","url":"https://a.example/","headers":{"Cookie":"a=1"}}""",
+            ::answer,
+        )
+        runCurrent()
+
+        assertEquals(emptyList<String>(), questions.hostsAsked)
+        assertEquals(
+            listOf(failed(1, "bad-request"), failed(2, "bad-request")),
+            answers.map { it.withoutMessage() },
+        )
+    }
+
+    // OkHttp keeps a trailing dot, but it names the same host.
+    @Test
+    fun fetch_toAHostWithATrailingDot_usesTheGrantForTheHost() = runTest {
+        withApp()
+        store.updateGrants(app) { AppGrants(hosts = mapOf("a.example" to HostGrant(false))) }
+        val bridge = bridge()
+
+        bridge.call(fetchCall(1, "https://a.example./"), ::answer)
+        runCurrent()
+
+        assertEquals(emptyList<String>(), questions.hostsAsked)
+        assertEquals(listOf(failed(1, "denied")), answers.map { it.withoutMessage() })
+    }
+
+    @Test
+    fun fetch_failure_givesItsCodeAndMessage() = runTest {
+        withApp(allowed = "api.example.com")
+        fetch.result = FetchResult.Failed(BridgeError.PRIVATE_ADDRESS, "On a private network.")
+        val bridge = bridge()
+
+        bridge.call(fetchCall(1, "https://api.example.com/"), ::answer)
+        runCurrent()
+
+        assertEquals(listOf(failed(1, "private-address")), answers.map { it.withoutMessage() })
+        assertEquals("On a private network.", answers.single().message)
+    }
+
+    @Test
+    fun cancelAll_cancelsAHostQuestion_andAFetchUnderWay() = runTest {
+        withApp(allowed = "a.example")
+        fetch.hangs = true
+        val bridge = bridge()
+        bridge.call(fetchCall(1, "https://a.example/"), ::answer)
+        bridge.call(fetchCall(2, "https://b.example/"), ::answer)
+        runCurrent()
+        assertEquals(1, fetch.open)
+        assertEquals(1, questions.open)
+
+        bridge.cancelAll()
+        runCurrent()
+
+        assertEquals(0, fetch.open)
+        assertEquals(0, questions.open)
+        assertEquals(emptyList<JsonObject>(), answers)
+    }
+
+    @Test
     fun cancelAll_cancelsEveryCallAndOpenQuestion_andSendsNothingMore() = runTest {
         withModels()
         val bridge = bridge()
@@ -297,19 +530,28 @@ class BridgeCallsTest {
     }
 
     private fun TestScope.bridge() =
-        BridgeCalls(app, llm.client, llm.settings, store, questions, backgroundScope)
+        BridgeCalls(app, llm.client, llm.settings, fetch, store, questions, backgroundScope)
+
+    private suspend fun withApp(allowed: String? = null) {
+        store.save(testApp(id = app.value))
+        if (allowed != null) {
+            store.updateGrants(app) { AppGrants(hosts = mapOf(allowed to HostGrant(true))) }
+        }
+    }
 
     private suspend fun withModels(assigned: SavedModel? = null) {
         store.save(testApp(id = app.value))
         llm.add(testProvider())
         llm.addModel(fast)
         llm.addModel(smart)
-        if (assigned != null) store.saveGrants(app, AppGrants(model = assigned.id))
+        if (assigned != null) store.updateGrants(app) { AppGrants(model = assigned.id) }
     }
 
     private fun answer(json: String) {
         answers += Json.parseToJsonElement(json) as JsonObject
     }
+
+    private fun fetchCall(id: Int, url: String) = """{"id":$id,"kind":"fetch","url":"$url"}"""
 
     private fun llmCall(id: Int) =
         """{"id":$id,"kind":"llm","messages":[{"role":"user","text":"Hi"}]}"""
@@ -340,10 +582,12 @@ class BridgeCallsTest {
 
 private data class ModelQuestion(val models: List<SavedModel>, val picked: SavedModelId?)
 
-/** Each model question takes the next of [answers]. */
+/** Each model question takes the next of [answers], and each host question of [hostAnswers]. */
 private class FakeQuestions : BridgeQuestions {
     val asked = mutableListOf<ModelQuestion>()
     val answers = Channel<SavedModelId?>(Channel.UNLIMITED)
+    val hostsAsked = mutableListOf<String>()
+    val hostAnswers = Channel<HostChoice?>(Channel.UNLIMITED)
     var noModelNotices = 0
     var open = 0
 
@@ -362,5 +606,36 @@ private class FakeQuestions : BridgeQuestions {
 
     override suspend fun tellNoModels() {
         noModelNotices++
+    }
+
+    override suspend fun askForHost(host: String): HostChoice? {
+        open++
+        return try {
+            hostsAsked += host
+            hostAnswers.receive()
+        } finally {
+            open--
+        }
+    }
+}
+
+/** Gives [result] for each request, or waits until cancelled if it [hangs]. */
+private class FakeFetch : FetchClient {
+    val requests = mutableListOf<FetchRequest>()
+    var result: FetchResult = FetchResult.Done(200, emptyMap(), "")
+    var hangs = false
+    var open = 0
+
+    override suspend fun fetch(request: FetchRequest): FetchResult {
+        requests += request
+        if (hangs) {
+            open++
+            try {
+                awaitCancellation()
+            } finally {
+                open--
+            }
+        }
+        return result
     }
 }

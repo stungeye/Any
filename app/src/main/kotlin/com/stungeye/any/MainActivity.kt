@@ -32,6 +32,7 @@ class MainActivity : ComponentActivity() {
                         app.sampleApps::copyOnFirstLaunch,
                         app.appDataWiper::wipe,
                         app.appImporter::import,
+                        app.bridgeHttp,
                         app.networkLock,
                         app.assetReader,
                     )

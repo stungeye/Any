@@ -49,6 +49,11 @@ sealed interface FetchResult {
     data class Failed(val error: BridgeError, val message: String) : FetchResult
 }
 
+/** Makes one `any.fetch`. Never throws. */
+fun interface FetchClient {
+    suspend fun fetch(request: FetchRequest): FetchResult
+}
+
 /**
  * Makes `any.fetch` calls with the rules in `docs/spec/bridge.md`: HTTPS only, no proxy, no
  * cookies, no redirects, no retries, and only to addresses that [addressAllowed]. Never throws.
@@ -60,7 +65,7 @@ class BridgeHttp(
     connectTimeout: Duration = 15.seconds,
     private val callTimeout: Duration = 30.seconds,
     trustManager: X509TrustManager? = null,
-) {
+) : FetchClient {
     private val client =
         OkHttpClient.Builder()
             .apply { if (trustManager != null) trusting(trustManager) }
@@ -85,65 +90,17 @@ class BridgeHttp(
             .writeTimeout(java.time.Duration.ZERO)
             .build()
 
-    suspend fun fetch(request: FetchRequest): FetchResult {
+    override suspend fun fetch(request: FetchRequest): FetchResult {
         val httpRequest =
-            when (val checked = check(request)) {
-                is Checked.Bad -> return checked.failure
-                is Checked.Good -> checked.request
+            when (val checked = checkFetch(request)) {
+                is CheckedFetch.Bad -> return checked.failure
+                is CheckedFetch.Good -> checked.request
             }
         val host = httpRequest.url.host
         // Not OkHttp's call timeout: that starts only once a call leaves OkHttp's queue, and a
         // lookup cannot be stopped.
         return withTimeoutOrNull(callTimeout) { call(client.newCall(httpRequest), host) }
             ?: timedOut(host)
-    }
-
-    private sealed interface Checked {
-        data class Good(val request: Request) : Checked
-
-        data class Bad(val failure: FetchResult.Failed) : Checked
-    }
-
-    private fun check(request: FetchRequest): Checked {
-        fun bad(message: String) = Checked.Bad(FetchResult.Failed(BridgeError.BAD_REQUEST, message))
-        val url = request.url.toHttpUrlOrNull()
-        if (url == null || !url.isHttps)
-            return bad("Only HTTPS URLs can be fetched: ${request.url}")
-        val method = request.method.uppercase()
-        if (method !in METHODS) {
-            return bad("${request.method} is not allowed. Use ${METHODS.joinToString()}.")
-        }
-        request.headers.keys
-            .find {
-                it.lowercase().let { name ->
-                    name in FORBIDDEN_HEADERS || name.startsWith("proxy-")
-                }
-            }
-            ?.let {
-                return bad("The $it header is not allowed.")
-            }
-        val headers =
-            try {
-                Headers.Builder()
-                    .apply { request.headers.forEach { add(it.key, it.value) } }
-                    .build()
-            } catch (_: IllegalArgumentException) {
-                return bad("A header name or value has a character that is not allowed.")
-            }
-        val bytes = request.body?.toByteArray()
-        if (bytes != null && bytes.size > MAX_BODY_BYTES) {
-            return Checked.Bad(FetchResult.Failed(BridgeError.TOO_BIG, "The body is over 1 MB."))
-        }
-        val body =
-            when {
-                bytes == null && method in NEEDS_BODY -> ByteArray(0).toRequestBody()
-                bytes == null -> null
-                method in NO_BODY -> return bad("A $method request cannot have a body.")
-                else -> bytes.toRequestBody()
-            }
-        return Checked.Good(
-            Request.Builder().url(url).headers(headers).method(method, body).build()
-        )
     }
 
     private suspend fun call(call: Call, host: String): FetchResult =
@@ -221,27 +178,7 @@ class BridgeHttp(
         FetchResult.Failed(BridgeError.TIMEOUT, "$host took too long to answer.")
 
     private companion object {
-        val METHODS = listOf("GET", "POST", "PUT", "PATCH", "DELETE", "HEAD")
-        val NO_BODY = setOf("GET", "HEAD")
-        // OkHttp refuses these without a body.
-        val NEEDS_BODY = setOf("POST", "PUT", "PATCH")
-        // Cookies are never sent. The rest are OkHttp's: they frame the request on a connection
-        // other calls may reuse, or say how the reply is packed.
-        val FORBIDDEN_HEADERS =
-            setOf(
-                "cookie",
-                "host",
-                "content-length",
-                "transfer-encoding",
-                "connection",
-                "keep-alive",
-                "upgrade",
-                "te",
-                "expect",
-                "accept-encoding",
-            )
         val HIDDEN_HEADERS = setOf("set-cookie", "set-cookie2")
-        const val MAX_BODY_BYTES = 1024 * 1024
         const val MAX_REPLY_BYTES = 5L * 1024 * 1024
         val DIGITS = Regex("[0-9]+")
 
@@ -253,6 +190,78 @@ class BridgeHttp(
             this != null && matches(DIGITS) && toIntOrNull().let { it == null || it == 0 }
     }
 }
+
+/** A fetch as OkHttp will make it, or why it cannot be made. */
+sealed interface CheckedFetch {
+    /** [request]'s URL host is what a grant names: lower case, and IPv6 without brackets. */
+    data class Good(val request: Request) : CheckedFetch
+
+    data class Bad(val failure: FetchResult.Failed) : CheckedFetch
+}
+
+/** Checks the rules a request breaks on its own, before any question or connection. */
+fun checkFetch(request: FetchRequest): CheckedFetch {
+    fun bad(message: String) =
+        CheckedFetch.Bad(FetchResult.Failed(BridgeError.BAD_REQUEST, message))
+    val url =
+        request.url.toHttpUrlOrNull()?.takeIf { it.isHttps }
+            ?: return bad("Only HTTPS URLs can be fetched: ${request.url}")
+    val method = request.method.uppercase()
+    if (method !in METHODS) {
+        return bad("${request.method} is not allowed. Use ${METHODS.joinToString()}.")
+    }
+    request.headers.keys
+        .find {
+            it.lowercase().let { name ->
+                name in FORBIDDEN_HEADERS || name.startsWith("proxy-")
+            }
+        }
+        ?.let {
+            return bad("The $it header is not allowed.")
+        }
+    val headers =
+        try {
+            Headers.Builder().apply { request.headers.forEach { add(it.key, it.value) } }.build()
+        } catch (_: IllegalArgumentException) {
+            return bad("A header name or value has a character that is not allowed.")
+        }
+    val bytes = request.body?.toByteArray()
+    if (bytes != null && bytes.size > MAX_BODY_BYTES) {
+        return CheckedFetch.Bad(FetchResult.Failed(BridgeError.TOO_BIG, "The body is over 1 MB."))
+    }
+    val body =
+        when {
+            bytes == null && method in NEEDS_BODY -> ByteArray(0).toRequestBody()
+            bytes == null -> null
+            method in NO_BODY -> return bad("A $method request cannot have a body.")
+            else -> bytes.toRequestBody()
+        }
+    return CheckedFetch.Good(
+        Request.Builder().url(url).headers(headers).method(method, body).build()
+    )
+}
+
+private val METHODS = listOf("GET", "POST", "PUT", "PATCH", "DELETE", "HEAD")
+private val NO_BODY = setOf("GET", "HEAD")
+// OkHttp refuses these without a body.
+private val NEEDS_BODY = setOf("POST", "PUT", "PATCH")
+// Cookies are never sent. The rest are OkHttp's: they frame the request on a connection
+// other calls may reuse, or say how the reply is packed.
+private val FORBIDDEN_HEADERS =
+    setOf(
+        "cookie",
+        "host",
+        "content-length",
+        "transfer-encoding",
+        "connection",
+        "keep-alive",
+        "upgrade",
+        "te",
+        "expect",
+        "accept-encoding",
+    )
+
+private const val MAX_BODY_BYTES = 1024 * 1024
 
 /**
  * False for private and loopback addresses, in any form. `0.0.0.0/8` and `::` count as loopback,

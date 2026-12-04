@@ -118,9 +118,22 @@ Findings for 2b and later:
 
 #### Checkpoint 2b: Wiring and the host question
 
-- [ ] `runtime/BridgeMessages.kt` and the shell in `runtime/AppPage.kt`: a `fetch` kind with its URL and options, and `any.fetch` posting to `anyBridge` like `any.llm`. JVM tests first: a `fetch` call and its answer round-trip; a malformed `fetch` call reads as `bad-request`.
-- [ ] `runtime/BridgeCalls.kt`: `fetch` asks "Let *name* reach *host*?" for a new host, saves Allow or Deny in the grants, and fails a denied host with `denied` without asking again. Calls waiting on the same host share one question. JVM tests first.
-- [ ] `ui/app/`: the host dialog (Allow / Deny), and the app settings sheet's host list: Allowed or Denied, each removable. Robolectric tests first.
+- [x] `runtime/BridgeMessages.kt` and the shell in `runtime/AppPage.kt`: a `fetch` kind with its URL and options, and `any.fetch` posting to `anyBridge` like `any.llm`. JVM tests first: a `fetch` call and its answer round-trip; a malformed `fetch` call reads as `bad-request`.
+- [x] `runtime/BridgeCalls.kt`: `fetch` asks "Let *name* reach *host*?" for a new host, saves Allow or Deny in the grants, and fails a denied host with `denied` without asking again. Calls waiting on the same host share one question. JVM tests first.
+- [x] `ui/app/`: the host dialog (Allow / Deny), and the app settings sheet's host list: Allowed or Denied, each removable. Robolectric tests first.
+
+Findings for 2c and later:
+
+- `AppGrantsStore.saveGrants` became `updateGrants(id, change)`, run under one lock in `FileAppStore`. A read-then-save from `BridgeCalls` and one from App settings could undo each other, such as bringing back a host the user had just removed.
+- Dismissing the host question (Back, or a tap outside) fails the call with `denied` and saves nothing, so the next call asks again. `bridge.md` says so.
+- `BridgeHttp`'s request rules are one function, `checkFetch`. `BridgeCalls` runs it before asking, so a call that is wrong in itself (`bad-request`, or a body over 1 MB) never asks, and the grant names the host OkHttp connects to, with one trailing dot dropped.
+- An answer names the question it answers (`answerQuestion(question, answer)`), and is dropped unless that question (by equality, since the screen may hold an earlier copy) is the one shown, so a second tap cannot answer the next question unseen. Each question gets a fresh dialog (`key`).
+- App settings show grants as saved, read back after each save, never the answer before it is saved.
+- The shell turns `fetch`'s headers through `new Headers(...)`, so a `Headers` object works as in the page's own `fetch`. Names reach Any in lower case.
+- Code review found two older gaps in `FileAppStore`, logged as issues 23 and 24.
+- The App settings sheet now opens fully (`skipPartiallyExpanded`), so the hosts under the model are in sight.
+- `BridgeCalls` takes a `FetchClient`, which `BridgeHttp` implements. `AppBridgeTest` already has a `fetch` round trip from a real page with a fake `FetchClient`; 2c's device tests can use its `inAppRoute` helper.
+- The host question is beside the model question in `BridgeQuestionDialog`. Phase 3's home-network box goes there, and `QuestionAnswer.AllowHost` gains the mark.
 
 #### Checkpoint 2c: Device tests, sample, and specs
 
@@ -168,15 +181,14 @@ Core rules: the network rule's home-network mark and its loopback block. Tests n
 - 2026-12-04: Phase 1 approved. The owner tried the chat sample on the phone with an OpenAI and a Gemini model; both worked.
 - 2026-12-04: Phase 1 nearly filled a 400K-token session, so Phase 2 is split into three checkpoints, each its own session. The `fetch` kind in `BridgeMessages` and the shell, until now only in the Handoff, is a task of its own in 2b. The spec task moves to 2c, once the rules are built.
 - 2026-12-04: Checkpoint 2a built: `BridgeHttp`. Changes in how: the address check moved from a `Dns` to the socket factory, because OkHttp skips the `Dns` for IP addresses in URLs; `0/8` and `::` count as loopback. After code review: IPv4 inside IPv6 forms checked, the time limit moved off OkHttp, more headers refused (open question 8, the owner's answer), bodies one-shot, `Retry-After` dropped only when OkHttp would mishandle it, and tests pass a trust manager instead of a client builder.
+- 2026-12-04: Checkpoint 2b built: `any.fetch` wired to `BridgeHttp`, the host question, and hosts in App settings. Changes in how: `saveGrants` became a locked `updateGrants`; a dismissed host question denies the call without saving; all request checks run before the question; the App settings sheet opens fully. After code review: answers name their question, the sheet shows only saved grants, `Headers` objects work, trailing dots are dropped from hosts, and two store issues logged (23, 24). `SettingsNavigationTest` failed now and then on the emulator in this checkpoint; logged as issue 25.
 
 ## Handoff
 
-Phase 2 is in progress. Checkpoint 2a is done and committed. Build Checkpoint 2b next, in a fresh session, with `docs/feature-forge.md`. Keep the status at `Phase 2 in progress`. At the end of 2b, run steps 3 to 5 of `feature-forge.md`, rewrite this Handoff for 2c, and stop.
+Phase 2 is in progress. Checkpoints 2a and 2b are done and committed. Build Checkpoint 2c next, in a fresh session, with `docs/feature-forge.md`. At the end of 2c, run steps 3 to 6 of `feature-forge.md`: it is the last checkpoint, so set the status to `Phase 2 awaiting review` and stop for the owner's check of the weather sample on the phone.
 
-2b wires `BridgeHttp` (see the findings under 2a for its API) to the page:
+2c needs:
 
-- Start with a `[tidy]` commit. The ViewModel's question queue (`OpenQuestion` in `ui/app/AppViewModel.kt`) answers only with a model ID; host questions need Allow or Deny (and in Phase 3, the home-network mark), so widen its answer type first.
-- Hosts go in `AppGrants` (whose JSON already ignores unknown fields), and a host question goes beside `BridgeQuestion.Model`. `BridgeCalls`' shared model lookup is the pattern for sharing one host question. `FakeAppStore` keeps grants for tests.
-- `BridgeCalls` takes `BridgeHttp` through a small interface, so its tests pass a fake. `AnyApplication` builds the one `BridgeHttp`.
-- The host is `HttpUrl.host` (lower case; IPv6 without brackets). A call that is wrong in itself (not HTTPS, bad URL) fails `bad-request` before any question, so check the URL before asking. Add `DENIED` to `BridgeError` and its test.
-- The first test: a `fetch` call and its answer round-trip in `BridgeMessages`.
+- Device tests for the core rule, beside `AppNetworkTest` and `AppBridgeTest`. `AppBridgeTest.inAppRoute` opens an app on its App screen with any `FetchClient`; for the core-rule tests use the real `BridgeHttp` (as `AnyApplication.bridgeHttp` builds it) so the address check runs. A denied host: save `HostGrant(allowed = false)` in grants, call `any.fetch` at `OutsideServer`'s address, expect `denied` and zero connections. Loopback: allow the host, expect `private-address` and zero connections. `OutsideServer` listens on loopback, which is what the second test needs.
+- Sample `weather` in `app/src/main/assets/samples/weather/`, like `chat`. Two hosts, so the user sees two questions.
+- `docs/spec/bridge.md`: the Phase 2 rules lose *(planned)*, including the dismissed-question rule added in 2b; runtime's bridge line and the network core rule in `overview.md` too, except the home-network mark. The Contracts note "`any.fetch` is *(planned)*" goes.

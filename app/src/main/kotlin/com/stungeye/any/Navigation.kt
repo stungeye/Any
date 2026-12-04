@@ -13,6 +13,7 @@ import com.stungeye.any.apps.AppId
 import com.stungeye.any.apps.AppStore
 import com.stungeye.any.apps.AssetReader
 import com.stungeye.any.apps.ImportResult
+import com.stungeye.any.runtime.FetchClient
 import com.stungeye.any.runtime.NetworkLock
 import com.stungeye.any.ui.app.AppRoute
 import com.stungeye.any.ui.app.AppViewModel
@@ -38,6 +39,7 @@ fun MainNavigation(
     copySamples: suspend () -> Unit,
     wipeAppData: suspend (AppId) -> Unit,
     importApp: suspend (String) -> ImportResult,
+    fetchClient: FetchClient,
     networkLock: NetworkLock,
     assets: AssetReader,
 ) {
@@ -72,6 +74,7 @@ fun MainNavigation(
                                     appGrants,
                                     llmClient,
                                     llmSettings,
+                                    fetchClient,
                                     networkLock,
                                 )
                             },

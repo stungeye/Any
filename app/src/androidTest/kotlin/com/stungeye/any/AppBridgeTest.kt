@@ -10,6 +10,10 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import com.stungeye.any.apps.AppGrants
+import com.stungeye.any.apps.HostGrant
+import com.stungeye.any.runtime.FetchClient
+import com.stungeye.any.runtime.FetchRequest
+import com.stungeye.any.runtime.FetchResult
 import com.stungeye.any.testing.awaitInApp
 import com.stungeye.any.testing.awaitText
 import com.stungeye.any.testing.deviceTestApp
@@ -64,6 +68,11 @@ class AppBridgeTest {
       .catch((error) => (window.result = "failed: " + error.code));
   window.askWithNull = () =>
     any.llm(null).catch((error) => (window.result = "failed: " + error.code));
+  window.fetchIt = () =>
+    any
+      .fetch("https://api.example.com/a", { method: "POST", headers: new Headers({ "X-A": "1" }), body: "Hi" })
+      .then((res) => (window.result = JSON.stringify(res)))
+      .catch((error) => (window.result = "failed: " + error.code));
   window.ready = true;
 </script>""",
         )
@@ -87,31 +96,9 @@ class AppBridgeTest {
             }
         runBlocking {
             any.apps.save(app)
-            any.appGrants.saveGrants(app.info.id, AppGrants(model = MODEL.id))
+            any.appGrants.updateGrants(app.info.id) { AppGrants(model = MODEL.id) }
         }
-        ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
-            scenario.onActivity { activity ->
-                activity.setContent {
-                    AnyTheme {
-                        AppRoute(
-                            viewModel {
-                                AppViewModel(
-                                    app.info.id,
-                                    any.apps,
-                                    any.appGrants,
-                                    client,
-                                    OneModel,
-                                    any.networkLock,
-                                )
-                            },
-                            any.assetReader,
-                            onBack = {},
-                        )
-                    }
-                }
-            }
-            composeTestRule.awaitInApp(scenario, app.info.id, "window.ready")
-
+        inAppRoute(client, { error("Not expected") }) { scenario ->
             scenario.evaluateInApp(app.info.id, "ask()")
 
             assertEquals(
@@ -122,6 +109,69 @@ class AppBridgeTest {
                 listOf(LlmRequest(MODEL.id, "Be brief.", listOf(LlmMessage(LlmRole.USER, "Hi")))),
                 requests,
             )
+        }
+    }
+
+    @Test
+    fun fetch_toAnAllowedHost_sendsTheRequest_andGivesTheReply() {
+        val requests = Collections.synchronizedList(mutableListOf<FetchRequest>())
+        val fetch = FetchClient {
+            requests += it
+            FetchResult.Done(201, mapOf("content-type" to "text/plain"), "Made")
+        }
+        runBlocking {
+            any.apps.save(app)
+            any.appGrants.updateGrants(app.info.id) {
+                AppGrants(hosts = mapOf("api.example.com" to HostGrant(allowed = true)))
+            }
+        }
+        inAppRoute(NO_LLM, fetch) { scenario ->
+            scenario.evaluateInApp(app.info.id, "fetchIt()")
+
+            assertEquals(
+                "\"{\\\"status\\\":201,\\\"headers\\\":{\\\"content-type\\\":" +
+                    "\\\"text/plain\\\"},\\\"text\\\":\\\"Made\\\"}\"",
+                composeTestRule.awaitInApp(scenario, app.info.id, "window.result"),
+            )
+            assertEquals(
+                listOf(
+                    FetchRequest("https://api.example.com/a", "POST", mapOf("x-a" to "1"), "Hi")
+                ),
+                requests,
+            )
+        }
+    }
+
+    /** Runs [test] with the app open on its own App screen, with [llm] and [fetch]. */
+    private fun inAppRoute(
+        llm: LlmClient,
+        fetch: FetchClient,
+        test: (ActivityScenario<ComponentActivity>) -> Unit,
+    ) {
+        ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                activity.setContent {
+                    AnyTheme {
+                        AppRoute(
+                            viewModel {
+                                AppViewModel(
+                                    app.info.id,
+                                    any.apps,
+                                    any.appGrants,
+                                    llm,
+                                    OneModel,
+                                    fetch,
+                                    any.networkLock,
+                                )
+                            },
+                            any.assetReader,
+                            onBack = {},
+                        )
+                    }
+                }
+            }
+            composeTestRule.awaitInApp(scenario, app.info.id, "window.ready")
+            test(scenario)
         }
     }
 
@@ -208,6 +258,10 @@ class AppBridgeTest {
     }
 
     private companion object {
+        val NO_LLM =
+            object : LlmClient {
+                override fun stream(request: LlmRequest): Flow<LlmEvent> = error("Not expected")
+            }
         const val QUESTION = "Which model should Bridge use?"
         const val SETTLE_MILLIS = 2_000L
 

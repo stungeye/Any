@@ -3,6 +3,11 @@ package com.stungeye.any.apps
 import com.stungeye.any.testing.testApp
 import com.stungeye.llm.SavedModelId
 import java.io.File
+import java.util.concurrent.CountDownLatch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -109,12 +114,78 @@ class FileAppStoreTest {
     }
 
     @Test
-    fun saveGrants_thenRead_givesThemBack() = runTest {
+    fun updateGrants_thenRead_givesThemBack() = runTest {
         store.save(testApp(id = "a1"))
 
-        store.saveGrants(AppId("a1"), AppGrants(model = SavedModelId("m1")))
+        store.updateGrants(AppId("a1")) { AppGrants(model = SavedModelId("m1")) }
 
         assertEquals(AppGrants(model = SavedModelId("m1")), store.readGrants(AppId("a1")))
+    }
+
+    @Test
+    fun updateGrants_withHosts_givesThemBack() = runTest {
+        store.save(testApp(id = "a1"))
+        val grants =
+            AppGrants(
+                hosts =
+                    mapOf(
+                        "a.example" to HostGrant(allowed = true),
+                        "b.example" to HostGrant(allowed = false),
+                    )
+            )
+
+        store.updateGrants(AppId("a1")) { grants }
+
+        assertEquals(grants, store.readGrants(AppId("a1")))
+    }
+
+    @Test
+    fun updateGrants_changesWhatWasSaved() = runTest {
+        store.save(testApp(id = "a1"))
+        store.updateGrants(AppId("a1")) { AppGrants(model = SavedModelId("m1")) }
+
+        store.updateGrants(AppId("a1")) {
+            it.copy(hosts = mapOf("a.example" to HostGrant(allowed = true)))
+        }
+
+        assertEquals(
+            AppGrants(SavedModelId("m1"), mapOf("a.example" to HostGrant(allowed = true))),
+            store.readGrants(AppId("a1")),
+        )
+    }
+
+    // Calls and App settings change grants at once. None may undo another. Without the lock, the
+    // second update reads before the first writes, and one host is lost.
+    @Test
+    fun updateGrants_whileAnotherIsUnderWay_waitsForIt() = runBlocking {
+        val shared = FileAppStore(temp.root, Dispatchers.IO)
+        shared.save(testApp(id = "a1"))
+        val firstHasRead = CountDownLatch(1)
+        val firstMayWrite = CountDownLatch(1)
+
+        val first =
+            launch(Dispatchers.IO) {
+                shared.updateGrants(AppId("a1")) {
+                    firstHasRead.countDown()
+                    firstMayWrite.await()
+                    it.copy(hosts = it.hosts + ("a.example" to HostGrant(allowed = true)))
+                }
+            }
+        firstHasRead.await()
+        val second =
+            launch(Dispatchers.IO) {
+                shared.updateGrants(AppId("a1")) {
+                    it.copy(hosts = it.hosts + ("b.example" to HostGrant(allowed = true)))
+                }
+            }
+        Thread.sleep(200)
+        firstMayWrite.countDown()
+        joinAll(first, second)
+
+        assertEquals(
+            setOf("a.example", "b.example"),
+            shared.readGrants(AppId("a1")).hosts.keys,
+        )
     }
 
     @Test
@@ -124,7 +195,7 @@ class FileAppStoreTest {
 
         assertEquals(AppGrants(), store.readGrants(AppId("a1")))
 
-        store.saveGrants(AppId("a1"), AppGrants(model = SavedModelId("m1")))
+        store.updateGrants(AppId("a1")) { AppGrants(model = SavedModelId("m1")) }
         assertEquals(AppGrants(model = SavedModelId("m1")), store.readGrants(AppId("a1")))
     }
 
@@ -138,9 +209,9 @@ class FileAppStoreTest {
     }
 
     @Test
-    fun saveGrants_areKept_whenTheAppIsSavedAgain() = runTest {
+    fun grants_areKept_whenTheAppIsSavedAgain() = runTest {
         store.save(testApp(id = "a1"))
-        store.saveGrants(AppId("a1"), AppGrants(model = SavedModelId("m1")))
+        store.updateGrants(AppId("a1")) { AppGrants(model = SavedModelId("m1")) }
 
         store.save(testApp(id = "a1", html = "<main>new</main>"))
 
@@ -150,7 +221,7 @@ class FileAppStoreTest {
     @Test
     fun delete_deletesTheGrantsToo() = runTest {
         store.save(testApp(id = "a1"))
-        store.saveGrants(AppId("a1"), AppGrants(model = SavedModelId("m1")))
+        store.updateGrants(AppId("a1")) { AppGrants(model = SavedModelId("m1")) }
 
         store.delete(AppId("a1"))
 
@@ -160,8 +231,8 @@ class FileAppStoreTest {
 
     // A call can end after its app was deleted. Its folder must not come back.
     @Test
-    fun saveGrants_forAnUnknownApp_doesNothing() = runTest {
-        store.saveGrants(AppId("nope"), AppGrants(model = SavedModelId("m1")))
+    fun updateGrants_forAnUnknownApp_doesNothing() = runTest {
+        store.updateGrants(AppId("nope")) { AppGrants(model = SavedModelId("m1")) }
 
         assertFalse(File(temp.root, "nope").exists())
     }

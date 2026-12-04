@@ -131,6 +131,111 @@ class BridgeMessagesTest {
     }
 
     @Test
+    fun readBridgeCall_fetch_readsTheUrlMethodHeadersAndBody() {
+        val call =
+            readBridgeCall(
+                """{"id":9,"kind":"fetch","url":"https://example.com/a","method":"POST",""" +
+                    """"headers":{"Content-Type":"text/plain"},"body":"Hi"}"""
+            )
+
+        assertEquals(
+            BridgeCall.Fetch(
+                9,
+                FetchRequest(
+                    url = "https://example.com/a",
+                    method = "POST",
+                    headers = mapOf("Content-Type" to "text/plain"),
+                    body = "Hi",
+                ),
+            ),
+            call,
+        )
+    }
+
+    // `any.fetch(url)` leaves out the options, so JSON.stringify leaves out each one.
+    @Test
+    fun readBridgeCall_fetch_withNoOptions_isAGetWithNoHeadersOrBody() {
+        val call = readBridgeCall("""{"id":9,"kind":"fetch","url":"https://example.com/"}""")
+
+        assertEquals(
+            BridgeCall.Fetch(9, FetchRequest("https://example.com/", "GET", emptyMap(), null)),
+            call,
+        )
+    }
+
+    @Test
+    fun readBridgeCall_fetch_withNullOptions_isAGetWithNoHeadersOrBody() {
+        val call =
+            readBridgeCall(
+                """{"id":9,"kind":"fetch","url":"https://example.com/","method":null,""" +
+                    """"headers":null,"body":null}"""
+            )
+
+        assertEquals(
+            BridgeCall.Fetch(9, FetchRequest("https://example.com/", "GET", emptyMap(), null)),
+            call,
+        )
+    }
+
+    @Test
+    fun readBridgeCall_fetch_withNoUrlOrOneThatIsNotText_isBad() {
+        assertBad(9, readBridgeCall("""{"id":9,"kind":"fetch"}"""))
+        assertBad(9, readBridgeCall("""{"id":9,"kind":"fetch","url":5}"""))
+    }
+
+    @Test
+    fun readBridgeCall_fetch_withAMethodThatIsNotText_isBad() {
+        assertBad(9, readBridgeCall("""{"id":9,"kind":"fetch","url":"https://a.com","method":1}"""))
+    }
+
+    @Test
+    fun readBridgeCall_fetch_withHeadersThatAreNotTextByName_isBad() {
+        assertBad(
+            9,
+            readBridgeCall("""{"id":9,"kind":"fetch","url":"https://a.com","headers":["A"]}"""),
+        )
+        assertBad(
+            9,
+            readBridgeCall("""{"id":9,"kind":"fetch","url":"https://a.com","headers":{"A":1}}"""),
+        )
+    }
+
+    @Test
+    fun readBridgeCall_fetch_withABodyThatIsNotText_isBad() {
+        assertBad(
+            9,
+            readBridgeCall("""{"id":9,"kind":"fetch","url":"https://a.com","body":{"a":1}}"""),
+        )
+    }
+
+    @Test
+    fun readBridgeCall_fetch_withNoId_isBadWithNoId() {
+        assertBad(null, readBridgeCall("""{"kind":"fetch","url":"https://a.com"}"""))
+    }
+
+    @Test
+    fun fetchDone_isSentWithTheStatusHeadersAndTextAsItsValue() {
+        assertEquals(
+            buildJsonObject {
+                put("id", 2)
+                put("type", "done")
+                put(
+                    "value",
+                    buildJsonObject {
+                        put("status", 200)
+                        put("headers", buildJsonObject { put("content-type", "text/plain") })
+                        put("text", "Hello")
+                    },
+                )
+            },
+            parse(
+                BridgeAnswer.FetchDone(2, 200, mapOf("content-type" to "text/plain"), "Hello")
+                    .toJson()
+            ),
+        )
+    }
+
+    @Test
     fun text_isSentWithItsIdAndPart() {
         assertEquals(
             buildJsonObject {
@@ -179,6 +284,7 @@ class BridgeMessagesTest {
         assertEquals(
             listOf(
                 "no-model",
+                "denied",
                 "private-address",
                 "offline",
                 "timeout",

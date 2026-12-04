@@ -20,6 +20,7 @@ Network calls:
 
 - `any.fetch` makes one HTTPS request and gives back its status, headers, and text. *(planned)*
 - The first call to a host asks "Let *name* reach *host*?", then "It can send what it holds there and read the answer.", with Allow and Deny. The answer is saved; a denied host fails with `denied` and is not asked again. *(planned)*
+- Dismissing the host question, such as with Back, fails the call with `denied` and saves nothing, so the next call asks again. *(planned)*
 - A host is approved by name, in lower case, so any port on it is covered. An IP address is a host like any other. *(planned)*
 - A host resolving to a private address fails with `private-address`, unless the user marked it as on their home network. Loopback always fails. The check is on the addresses the connection uses. *(planned)*
 - Private means `10/8`, `172.16/12`, `192.168/16`, `100.64/10`, `169.254/16`, `fc00::/7`, `fe80::/10`, `fec0::/10`, and `64:ff9b:1::/48`, and an IPv6 address that carries a private IPv4 one (mapped, IPv4-compatible, NAT64 `64:ff9b::/96`, or 6to4 `2002::/16`). Loopback is `127/8` and `::1`, and also `0/8` and `::`, because a connection to them reaches the phone itself. *(planned)*
@@ -47,7 +48,7 @@ const text = await any.llm({ system, messages: [{ role: "user", text }], onText:
 const res = await any.fetch(url, { method, headers, body }); // { status, headers, text }
 ```
 
-`any` is reserved: an app that declares its own `any` at the top level of a script fails to run that script. `system`, `onText`, and `fetch`'s options are optional. `any.fetch` is *(planned)*; until then it fails with `failed`. Roles are `user` and `assistant`. A failure rejects with an `Error` whose `code` is one of:
+`any` is reserved: an app that declares its own `any` at the top level of a script fails to run that script. `system`, `onText`, and `fetch`'s options are optional. `any.fetch` is *(planned)*: built, but not yet checked on a device. Roles are `user` and `assistant`. A failure rejects with an `Error` whose `code` is one of:
 
 | Code | When |
 | --- | --- |
