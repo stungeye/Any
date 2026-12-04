@@ -45,7 +45,13 @@ One device test class, on a running device (name the `:app` module: the filter f
 
 ## Devices
 
-- Emulator: `Medium_Phone_API_36.1`. To start it in the background (wait until `adb devices` lists it as `device`):
+- Emulator: `Medium_Phone_API_36.1`. First check whether it is already running: this prints `1` once it has booted.
+
+  ```powershell
+  adb shell getprop sys.boot_completed
+  ```
+
+  If not, start it. The command returns only when the emulator has fully booted (it waits up to 5 minutes), and the emulator keeps running after. An agent runs it in the background and waits for the notice that it has ended. Do not poll `adb devices`: it lists the emulator as `device` before Android has finished booting.
 
   ```powershell
   android emulator start Medium_Phone_API_36.1
