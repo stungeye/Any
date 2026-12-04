@@ -22,9 +22,9 @@ Network calls:
 - The first call to a host asks "Let *name* reach *host*?", then "It can send what it holds there and read the answer.", with Allow and Deny. The answer is saved; a denied host fails with `denied` and is not asked again. *(planned)*
 - A host is approved by name, in lower case, so any port on it is covered. An IP address is a host like any other. *(planned)*
 - A host resolving to a private address fails with `private-address`, unless the user marked it as on their home network. Loopback always fails. The check is on the addresses the connection uses. *(planned)*
-- Private means `10/8`, `172.16/12`, `192.168/16`, `100.64/10`, `169.254/16`, `fc00::/7`, `fe80::/10`, and their IPv4-mapped forms. Loopback is `127/8` and `::1`. *(planned)*
+- Private means `10/8`, `172.16/12`, `192.168/16`, `100.64/10`, `169.254/16`, `fc00::/7`, `fe80::/10`, `fec0::/10`, and `64:ff9b:1::/48`, and an IPv6 address that carries a private IPv4 one (mapped, IPv4-compatible, NAT64 `64:ff9b::/96`, or 6to4 `2002::/16`). Loopback is `127/8` and `::1`, and also `0/8` and `::`, because a connection to them reaches the phone itself. *(planned)*
 - The host question has an unticked "This is on my home network" box. *(planned)*
-- Only HTTPS, and certificates are always checked. Methods GET, POST, PUT, PATCH, DELETE, HEAD. Any header but `Cookie` and `Host`. *(planned)*
+- Only HTTPS, and certificates are always checked. Methods GET, POST, PUT, PATCH, DELETE, HEAD. Any header but `Cookie`, `Host`, `Accept-Encoding`, and those that frame the request on its connection: `Content-Length`, `Transfer-Encoding`, `Connection`, `Keep-Alive`, `Upgrade`, `TE`, `Expect`, and `Proxy-` ones. *(planned)*
 - No cookies are kept or sent, and `Set-Cookie` never reaches the app. Redirects are not followed: the app gets the 3xx and its `Location`. *(planned)*
 - A request body over 1 MB or a reply over 5 MB fails with `too-big`. A call fails with `timeout` after 15 s without a connection, or 30 s in all. *(planned)*
 

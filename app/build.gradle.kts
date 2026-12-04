@@ -166,6 +166,7 @@ dependencies {
     testImplementation(libs.robolectric)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.okhttp.mockwebserver3)
+    testImplementation(libs.okhttp.tls)
     testImplementation(testFixtures(project(":llm")))
 
     // Instrumented tests: jUnit rules and runners

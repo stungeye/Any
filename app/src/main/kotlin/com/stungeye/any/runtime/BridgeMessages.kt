@@ -25,9 +25,11 @@ sealed interface BridgeCall {
 /** Why a call failed, as the page's `Error.code`. */
 enum class BridgeError(val code: String) {
     NO_MODEL("no-model"),
+    PRIVATE_ADDRESS("private-address"),
     OFFLINE("offline"),
     TIMEOUT("timeout"),
     RATE_LIMIT("rate-limit"),
+    TOO_BIG("too-big"),
     BAD_REQUEST("bad-request"),
     FAILED("failed"),
 }

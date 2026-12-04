@@ -177,7 +177,16 @@ class BridgeMessagesTest {
     @Test
     fun errorCodes_areTheOnesTheSpecNames() {
         assertEquals(
-            listOf("no-model", "offline", "timeout", "rate-limit", "bad-request", "failed"),
+            listOf(
+                "no-model",
+                "private-address",
+                "offline",
+                "timeout",
+                "rate-limit",
+                "too-big",
+                "bad-request",
+                "failed",
+            ),
             BridgeError.entries.map { it.code },
         )
     }

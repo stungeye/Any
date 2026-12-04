@@ -1,6 +1,6 @@
 # Plan: Bridge
 
-Status: ACCEPTED 2026-12-04. Phase 2 is next.
+Status: Phase 2 in progress.
 
 ## Goal
 
@@ -96,7 +96,7 @@ Core rules: *Apps reach the network only through Any …* (the user approves eac
 
 #### Checkpoint 2a: The network layer
 
-- [ ] `runtime/BridgeHttp.kt`: makes one `fetch`. Its own `OkHttpClient`: `Proxy.NO_PROXY`, no cookie jar, redirects off, 15 s to connect, 30 s in all, no retries. A `Dns` that drops calls whose addresses are private or loopback (`private-address`). JVM tests first, over HTTPS with `mockwebserver3` and `okhttp-tls`, and a fake `Dns`:
+- [x] `runtime/BridgeHttp.kt`: makes one `fetch`. Its own `OkHttpClient`: `Proxy.NO_PROXY`, no cookie jar, redirects off, 15 s to connect, 30 s in all, no retries. A `SocketFactory` whose sockets refuse to connect to private or loopback addresses (`private-address`). JVM tests first, over HTTPS with `mockwebserver3` and `okhttp-tls`, and a fake `Dns`:
   - Method, headers, and body reach the server; status, headers, and text come back.
   - `http:`, a bad URL, a method not in the list, or a `Cookie` or `Host` header is `bad-request` before any connection.
   - `Set-Cookie` never reaches the page, and no later call sends a cookie.
@@ -104,6 +104,17 @@ Core rules: *Apps reach the network only through Any …* (the user approves eac
   - Body over 1 MB or reply over 5 MB is `too-big`; a slow reply is `timeout`; no route is `offline`.
   - A host resolving to `10/8`, `172.16/12`, `192.168/16`, `100.64/10`, `169.254/16`, `fc00::/7`, `fe80::/10`, IPv4-mapped forms, or loopback is `private-address`, with no connection made.
   - A certificate the phone does not trust fails, with no way around it.
+
+Findings for 2b and later:
+
+- The address check is in `BridgeHttp`'s `SocketFactory`, not a `Dns`: OkHttp never asks the `Dns` about an IP address in the URL. A host with a private and a public address connects to the public one only.
+- `0/8` and `::` are blocked as loopback, because a connection to them reaches the phone. IPv6 forms that carry an IPv4 address (IPv4-compatible, NAT64, 6to4) are checked as that IPv4 address, and `fec0::/10` and `64:ff9b:1::/48` are private. `bridge.md` says so.
+- The 30 s limit is a coroutine `withTimeoutOrNull`, not OkHttp's call timeout, which starts only when a call leaves OkHttp's queue (5 at a time per host), and cannot stop a slow lookup.
+- Request bodies are one-shot, so OkHttp never sends one again (it would after a 421 on a shared HTTP/2 connection). A body-less call may still be sent again after a 421. A 407 from a server comes back `failed`, not as a status, because OkHttp reads it as a proxy error.
+- `BridgeHttp.fetch` takes `FetchRequest` (URL, method, headers as a map, body or null) and returns `FetchResult.Done` (status, headers with lower-case names and repeats joined by ", ", text) or `FetchResult.Failed` (code, message). It never throws, and cancelling the coroutine cancels the call. `BridgeHttp` is a class; 2b puts an interface in front of it for `BridgeCalls`' fakes.
+- A 503's `Retry-After` is dropped when it is 0, because OkHttp would send the call again, or too big for an `Int`, because OkHttp would throw on its own thread and end Any. Other values reach the app.
+- Teredo (`2001::/32`) is not unwrapped: it is almost unused, so the risk is low.
+- Phase 3: one `OkHttpClient` pools connections across apps. Once a host can be marked for one app only, a pooled connection to a private address must not serve an app that did not mark it. Check this before Phase 3 widens the address rule.
 
 #### Checkpoint 2b: Wiring and the host question
 
@@ -138,7 +149,7 @@ Core rules: the network rule's home-network mark and its loopback block. Tests n
 5. Decided 2026-12-04: the first call to a host asks Allow or Deny, with a "home network" checkbox. Saved per app, denials too. HTTPS only; the home services have real certificates.
 6. Decided 2026-12-04: the three proof apps are samples in `app/src/main/assets/samples/`. The repo (`stungeye/Any`) is public, so a phone that already copied the samples imports them from there once pushed.
 7. Decided 2026-12-04: the top-bar menu opens an app settings sheet: the model (change), and each host as Allowed or Denied, each removable. A removed host asks again.
-8. Decided 2026-12-04: methods GET, POST, PUT, PATCH, DELETE, HEAD. Any header but `Cookie` and `Host`. Request body up to 1 MB, reply up to 5 MB, else `too-big`. 15 s to connect, 30 s in all, else `timeout`. Redirects are not followed; the app gets the 3xx and its `Location`.
+8. Decided 2026-12-04: methods GET, POST, PUT, PATCH, DELETE, HEAD. Any header but `Cookie` and `Host`. Changed 2026-12-04 (in building 2a, after code review): also refused are `Accept-Encoding` and the headers that frame a request on a connection other calls reuse (listed in `bridge.md`). Request body up to 1 MB, reply up to 5 MB, else `too-big`. 15 s to connect, 30 s in all, else `timeout`. Redirects are not followed; the app gets the 3xx and its `Location`.
 9. Decided 2026-12-04: no rate limit of Any's own. Calls carry on while Any is in the background. Leaving the app, or Android killing it, cancels them.
 10. Decided 2026-12-04: approvals and the model move with backup, like the app. Re-importing an app keeps them, like its saved data. Deleting the app deletes them.
 11. Decided 2026-12-04: dialog wording: "Which model should *name* use?" (Use / Cancel); "*name* needs a model. Add one in Settings." (OK); "Let *name* reach *host*?" with "It can send what it holds there and read the answer." and an unticked "This is on my home network" (Allow / Deny).
@@ -156,11 +167,16 @@ Core rules: the network rule's home-network mark and its loopback block. Tests n
 - 2026-12-04: Phase 1 built: `any.llm`, the model question, App settings, and the chat sample. Changes in how: `any.fetch` rejects in the shell for now; `:llm` gained test fixtures for the key-rule test. Code review fixes made. Awaiting the owner's review.
 - 2026-12-04: Phase 1 approved. The owner tried the chat sample on the phone with an OpenAI and a Gemini model; both worked.
 - 2026-12-04: Phase 1 nearly filled a 400K-token session, so Phase 2 is split into three checkpoints, each its own session. The `fetch` kind in `BridgeMessages` and the shell, until now only in the Handoff, is a task of its own in 2b. The spec task moves to 2c, once the rules are built.
+- 2026-12-04: Checkpoint 2a built: `BridgeHttp`. Changes in how: the address check moved from a `Dns` to the socket factory, because OkHttp skips the `Dns` for IP addresses in URLs; `0/8` and `::` count as loopback. After code review: IPv4 inside IPv6 forms checked, the time limit moved off OkHttp, more headers refused (open question 8, the owner's answer), bodies one-shot, `Retry-After` dropped only when OkHttp would mishandle it, and tests pass a trust manager instead of a client builder.
 
 ## Handoff
 
-Phase 1 is approved. Start Phase 2 in a fresh session with `docs/feature-forge.md`: set the status to `Phase 2 in progress` and build Checkpoint 2a only. At its end, run steps 3 to 5 of `feature-forge.md`, rewrite this Handoff for 2b, and stop.
+Phase 2 is in progress. Checkpoint 2a is done and committed. Build Checkpoint 2b next, in a fresh session, with `docs/feature-forge.md`. Keep the status at `Phase 2 in progress`. At the end of 2b, run steps 3 to 5 of `feature-forge.md`, rewrite this Handoff for 2c, and stop.
 
-2a is `BridgeHttp` alone, in plain Kotlin, not yet wired to anything. Its failures use `BridgeError`; add the new codes there. The first test: `BridgeHttp` making one HTTPS request to `mockwebserver3`, with method, headers, and body reaching the server.
+2b wires `BridgeHttp` (see the findings under 2a for its API) to the page:
 
-Notes for 2b: start with a `[tidy]` commit. The ViewModel's question queue (`OpenQuestion` in `ui/app/AppViewModel.kt`) answers only with a model ID; host questions need Allow or Deny and the home-network mark, so widen its answer type first. Hosts go in `AppGrants` (whose JSON already ignores unknown fields), and a host question goes beside `BridgeQuestion.Model`. `BridgeCalls`' shared model lookup is the pattern for sharing one host question. `FakeAppStore` keeps grants for tests.
+- Start with a `[tidy]` commit. The ViewModel's question queue (`OpenQuestion` in `ui/app/AppViewModel.kt`) answers only with a model ID; host questions need Allow or Deny (and in Phase 3, the home-network mark), so widen its answer type first.
+- Hosts go in `AppGrants` (whose JSON already ignores unknown fields), and a host question goes beside `BridgeQuestion.Model`. `BridgeCalls`' shared model lookup is the pattern for sharing one host question. `FakeAppStore` keeps grants for tests.
+- `BridgeCalls` takes `BridgeHttp` through a small interface, so its tests pass a fake. `AnyApplication` builds the one `BridgeHttp`.
+- The host is `HttpUrl.host` (lower case; IPv6 without brackets). A call that is wrong in itself (not HTTPS, bad URL) fails `bad-request` before any question, so check the URL before asking. Add `DENIED` to `BridgeError` and its test.
+- The first test: a `fetch` call and its answer round-trip in `BridgeMessages`.

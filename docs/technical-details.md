@@ -31,6 +31,7 @@ The main screen lists apps from `AppStore`, and the App screen runs one in a Web
 | Page events        | `runtime/PageEvents.kt`, `runtime/PageError.kt` | `PageListener`: what the page tells Any (dialogs, errors, bridge calls, a crash, closing). `parsePageError` reads what the shell's error hook sends |
 | Bridge messages    | `runtime/BridgeMessages.kt` | The JSON between the shell's `any` and Any: calls in, answers out, and the error codes |
 | `BridgeCalls`      | `runtime/BridgeCalls.kt` | Runs one open app's calls: finds or asks for its model, streams the reply, and maps errors. Asks the user through `BridgeQuestions` |
+| `BridgeHttp`       | `runtime/BridgeHttp.kt` | Makes one `any.fetch` with its own `OkHttpClient` and rules. Its sockets check each address just before they connect |
 | `NetworkLock`      | `runtime/NetworkLock.kt` | Sets WebView's dead proxy once. No app opens until it has |
 | `AppDataWiper`     | `runtime/AppDataWiper.kt` | Deletes an app's WebView data: a wipe page at its origin, then `deleteOrigin` |
 | Base CSS           | `assets/any/`           | Pico 2.1.1's classless build (MIT, unmodified), and `any.css`: Any's colours over Pico's, and the app frame |
@@ -131,6 +132,7 @@ These are the target shape for all new code, and the one place they are written 
 - `:llm` declares `INTERNET`. OkHttp's Android build declares it too, and adds an `androidx.startup` initializer to the merged manifest.
 - JVM tests call a fake provider over HTTPS with `mockwebserver3` and `okhttp-tls` (`ClientHarness`). `LlmClientFormatTest` and `KeyLeakTest` run once for each format in `FormatFixture.kt`.
 - `:app` has its own `OkHttpClient`, with OkHttp's defaults, for imports only. `AppImporter` fetches from `raw.githubusercontent.com`; tests pass a `MockWebServer` URL in its place. It reads at most 1 MB and one byte of each file, so a large file is never held whole. A blocking call is not stopped by Cancel: the import runs on until the call ends, and its result is dropped.
+- `BridgeHttp` has another, with the rules in `docs/spec/bridge.md`. Its address check is in its `SocketFactory`, not its `Dns`, because OkHttp does not ask the `Dns` about an address in the URL. OkHttp tries each address of a host and throws the first failure with the rest suppressed, so `BridgeHttp` looks through them for a blocked address or a failed handshake. Its time limit is a coroutine timeout, because OkHttp's call timeout starts only when a call leaves OkHttp's queue, and a lookup cannot be stopped. Tests pass a `Dns`, an address rule, and a trust manager for a `mockwebserver3` server.
 
 ## App runtime
 
