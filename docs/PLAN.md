@@ -1,6 +1,6 @@
 # Plan: Bridge
 
-Status: DRAFT 2026-12-04.
+Status: ACCEPTED 2026-12-04. Phase 1 is next.
 
 ## Goal
 
@@ -63,7 +63,7 @@ Goal: an app streams an LLM reply through Any, from the model the user assigned 
 Needs from the human: none at the start. At the end, try the chat sample on the phone.
 Core rules: *Generated apps never see API keys* and *Each app that needs an LLM uses one saved model, which the user assigns.* Tests named below.
 
-- [ ] `docs/spec/bridge.md`: write the Phase 1 rules; the rest stay *(planned)*.
+- [ ] `docs/spec/bridge.md`: the Phase 1 rules (LLM calls, questions, App settings' model, what keeps grants) lose *(planned)*, and so do the key and model core rules in `overview.md`.
 - [ ] `runtime/BridgeMessages.kt`: the JSON between page and Any. A call has an ID, a kind, and its arguments. Any answers with text parts, then one end: the result or an error code and message. JVM tests first: each kind and answer round-trips; a malformed call, an unknown kind, or a missing field reads as `bad-request` with the call's ID if it has one, and never throws.
 - [ ] `runtime/AppPage.kt`: the shell defines `any.llm` and `any.fetch` on a frozen `any`, after the error hook. Each call posts to `anyBridge` and settles from the answers; `onText` gets each part. JVM test first: the page has the script, and the fragment's line numbers still match `app.html`. `any.fetch` answers `failed` ("not built yet") until Phase 2.
 - [ ] `apps/AppGrants.kt` and `FileAppStore`: an app's assigned model and hosts, in `grants.json` in its folder. Saving the app (a re-import) leaves it alone; deleting the app deletes it. JVM tests first: read, write, missing file reads as empty, damaged file reads as empty and is replaced on the next write, survives a save, gone after delete.
@@ -87,7 +87,7 @@ Goal: an app reads a public API through Any, on hosts the user allowed.
 Needs from the human: at the end, try the weather sample on the phone.
 Core rules: *Apps reach the network only through Any …* (the user approves each host; private addresses and loopback blocked; no cookies). Tests named below.
 
-- [ ] `docs/spec/bridge.md`: the Phase 2 rules lose *(planned)*.
+- [ ] `docs/spec/bridge.md`: the Phase 2 rules lose *(planned)*, and so do runtime's bridge line and the network core rule in `overview.md`, except the home-network mark.
 - [ ] `runtime/BridgeHttp.kt`: makes one `fetch`. Its own `OkHttpClient`: `Proxy.NO_PROXY`, no cookie jar, redirects off, 15 s to connect, 30 s in all, no retries. A `Dns` that drops calls whose addresses are private or loopback (`private-address`). JVM tests first, over HTTPS with `mockwebserver3` and `okhttp-tls`, and a fake `Dns`:
   - Method, headers, and body reach the server; status, headers, and text come back.
   - `http:`, a bad URL, a method not in the list, or a `Cookie` or `Host` header is `bad-request` before any connection.
@@ -136,7 +136,8 @@ Core rules: the network rule's home-network mark and its loopback block. Tests n
 
 - 2026-12-04: round 1 answered; draft started.
 - 2026-12-04: rounds 2 and 3 answered, all as suggested. Phases written.
+- 2026-12-04: plan accepted. `bridge.md` written, and `overview.md` and `runtime.md` changed, all marked *(planned)*.
 
 ## Handoff
 
-Planning is done; the plan waits for the human's review. Once accepted: set the status to `ACCEPTED`, write `docs/spec/bridge.md` and the `overview.md` and `runtime.md` changes with unbuilt rules marked *(planned)*, and commit them with the plan as `[docs] Plan the bridge`. Then a fresh session starts Phase 1 with `docs/feature-forge.md`: its first test is `BridgeMessages` round-tripping a call and its answers.
+Accepted 2026-12-04; nothing is built. The spec is in `docs/spec/bridge.md`, every rule *(planned)*. Start Phase 1 in a fresh session with `docs/feature-forge.md`: set the status to `Phase 1 in progress`, run the tidy-first check on `runtime/AppPage.kt`, `runtime/AppWebView.kt`, and `ui/app/AppViewModel.kt`, then write the first test: `BridgeMessages` round-tripping a call and its answers.
