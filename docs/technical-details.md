@@ -131,7 +131,7 @@ These are the target shape for all new code, and the one place they are written 
 ## App runtime
 
 - Each app runs at `https://<id>.apps.any.stungeye.com`. A request interceptor answers every request itself, from `AppRequests`. The host is never resolved.
-- Apps are kept offline in three layers, because each misses something (found in a spike, 2026-12-02):
+- Apps are kept offline in three layers, because each misses something:
   - The interceptor never sees a WebSocket, `preconnect`, or a service worker's script fetch.
   - The CSP header, on every answer, blocks all but `preconnect`. `connect-src` names the app's origin over HTTPS, because `'self'` also allows a WebSocket to the app's own host, which would go to the real internet.
   - `NetworkLock` sets a WebView proxy at `127.0.0.1:1`, where nothing can listen, with `removeImplicitRules()` so loopback goes to it too. Once set, it covers every WebView in the process, but not OkHttp. The App screen's ViewModel waits for it, and shows `CannotKeepOffline` if the phone's WebView lacks the proxy or document-start scripts.
@@ -146,8 +146,8 @@ These are the target shape for all new code, and the one place they are written 
   - `onRenderProcessGone` returns `true`, so a crashed renderer does not take Any down. The WebView cannot be used after that, so the screen drops it and shows `Stopped`.
 - `AppDataWiper` runs its wipe page in a WebView that is never shown, with a JavaScript interface it calls when done. It waits at most 10 seconds, then calls `deleteOrigin` either way. An app's ID is never reused, so data a failed wipe leaves cannot be reached by any app.
 - `MainViewModel` takes an app off the list as soon as the delete is confirmed, so it cannot be opened or deleted again while its data is wiped. It wipes the data before deleting the folder, so if Any stops halfway the app is listed again on the next launch, and deleting it again finishes the job. A wipe that throws, such as with no WebView, still lets the folder be deleted.
-- `OpenApp` carries a `visit`, like the form keys, so an app that is still closing is never reused.
 - `MainViewModel` updates only the list when it reads the apps again, so a delete that ends while a dialog is open leaves the dialog alone. When an import is cancelled, it waits for the import to stop, then reads the list, because the app may have been saved by then.
+- `OpenApp` carries a `visit`, like the form keys, so an app that is still closing is never reused.
 - An imported app's ID comes from `AppId.random()`, like every other. `AppImporter` matches an earlier import by `AppInfo.sourceUrl`, which is `GitHubFolder.url`.
 
 ## Manifest
@@ -165,4 +165,4 @@ These are the target shape for all new code, and the one place they are written 
 - Every save makes a fresh AES key for that provider, so a broken one needs no special case. Deleting a key deletes the file, then the AES key. If the AES key cannot be deleted, it stays, unused.
 - Keys are saved, deleted, and checked under the same lock as settings changes, so a key is never tied to a host that is no longer saved.
 - An app's saved data (`localStorage`, IndexedDB, Cache Storage) is in WebView's own folder, `app_webview/`, keyed by the app's origin.
-- `allowBackup="true"`, with `data_extraction_rules.xml` wired in the manifest. It is still empty, so everything is backed up except the no-backup and cache folders. That includes the app folders and `app_webview/`, so apps keep their saved data through a restore (checked once on the emulator, 2026-12-03). Put anything sensitive or device-specific, such as tokens or device IDs, in the no-backup folder, or add excludes first.
+- `allowBackup="true"`, with `data_extraction_rules.xml` wired in the manifest. It is still empty, so everything is backed up except the no-backup and cache folders. That includes the app folders and `app_webview/`, so apps keep their saved data through a restore (checked once on the emulator). Put anything sensitive or device-specific, such as tokens or device IDs, in the no-backup folder, or add excludes first.
