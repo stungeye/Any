@@ -1,6 +1,6 @@
 # Plan: App runtime
 
-Status: Phase 3 awaiting review. Accepted 2026-12-02.
+Status: ACCEPTED 2026-12-02. Phase 4 is next.
 
 ## Goal
 
@@ -136,14 +136,10 @@ Core rules: network. Device test as in Core rules touched.
 
 Findings:
 
-- The outside server is a plain `ServerSocket` that counts TCP connections (`testing/OutsideServer.kt`), not `MockWebServer`: a connection counts even if TLS or the request then fails, and probes aim at `https://127.0.0.1:<port>`, so the cleartext rule cannot hide a leak. Each way out is one case of `AppNetworkTest`.
-- Before each layer, its case failed: a WebSocket made 2 connections before the CSP, `preconnect` made 2 before the proxy, a link left the page before the navigation block. A cookie for `apps.any.stungeye.com` was accepted before cookies were turned off, so every app would have shared it.
-- A service worker's script comes from the app's own host, so no case can aim one at the test server. Its case checks that registration fails.
-- The CSP names the app's origin in `connect-src`, not `'self'`, which would allow a WebSocket to the app's own host on the real internet. It also blocks `eval`, which the runtime spec now says.
-- The proxy needs the document-start feature too, so `NetworkLock` checks both. If WebView cannot run the WebRTC script, `newAppWebView` leaves JavaScript off. Robolectric's WebView has neither, so screen tests run with JavaScript off.
-- New lint from androidx.webkit: `MissingOnRenderProcessGone`. A crashed page renderer takes Any down; that was already so. Logged as issue 19 and suppressed. Phase 4 is a natural home.
-- The device-test helper `tapAppInList` was pulled out first, as a `[tidy]` commit.
-- Code review: no way out beyond issue 17. Logged issue 20 (DNS lookups are unchecked). Not changed: the wipe page has no JavaScript on a WebView without document-start scripts, but no app can open there to save data; `NetworkLock` has no timeout, but a hang or throw keeps apps closed.
+- Each layer is needed: before it, a case of `AppNetworkTest` failed. The outside server counts TCP connections (`testing/OutsideServer.kt`); add a case there for any new way out.
+- If WebView cannot run the WebRTC script, `newAppWebView` leaves JavaScript off. Robolectric's WebView cannot, so screen tests run with JavaScript off.
+- Issue 19 (a crashed renderer takes Any down) has its lint suppressed in `AppWebView.kt`; Phase 4 is a natural home. Issue 20 (DNS lookups unchecked) is open.
+- Not checked: the release build, still (see Phase 1).
 
 ### Phase 4: Dialogs and errors
 
@@ -186,9 +182,10 @@ Core rules: none.
 - 2026-12-03: Phase 2 built: apps run in their own origin, themed with Pico, and deleting wipes their data. androidx.webkit moved to Phase 3, since the wipe does not need it.
 - 2026-12-03: Phase 2 approved by the human.
 - 2026-12-03: Phase 3 built: CSP, dead proxy, navigation block, cookies off, and WebRTC removed. The network device test uses a plain socket server instead of `MockWebServer` (see Phase 3 findings).
+- 2026-12-03: Phase 3 approved by the human.
 
 ## Handoff
 
-Phase 3 is awaiting the human's review. Phase 4 is next, in a fresh session, with `docs/feature-forge.md`.
+Phase 4 is next, in a fresh session, with `docs/feature-forge.md`.
 
 Phase 4 starts from: `newAppWebView` (`runtime/AppWebView.kt`), where a `WebChromeClient` for the dialogs goes next to the `WebViewClient`; `buildAppPage` (`runtime/AppPage.kt`), the shell, where the error hook goes (the CSP allows inline scripts; a document-start script, as for WebRTC, would also run before app code); and `AppUiState` and `AppScreen` (`ui/app/`) for the error bar. Issue 19 (a crashed renderer takes Any down) fits this phase; ask the human whether it joins. Device tests drive app pages with `testing/AppPages.kt`; run one class with the command in `docs/build-and-release.md`. The spike code is on `spike/app-origins`; delete that branch when the plan is finished.
