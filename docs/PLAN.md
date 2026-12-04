@@ -1,6 +1,6 @@
 # Plan: Bridge
 
-Status: Phase 1 awaiting review.
+Status: ACCEPTED 2026-12-04. Phase 2 is next.
 
 ## Goal
 
@@ -81,15 +81,12 @@ Core rules: *Generated apps never see API keys* and *Each app that needs an LLM 
 - [x] Device test: `any.llm` round-trips from a page with a fake `LlmClient`, the reply streams to `onText`, and the page's own network is still blocked (`AppNetworkTest` passes unchanged).
 - [x] Sample `chat`: a short chat that keeps the conversation in `localStorage` and streams replies. `app/src/main/assets/samples/chat/`.
 
-Findings:
+Findings for later phases:
 
-- `any.fetch` rejects with `failed` in the shell script itself, so `BridgeMessages` reads only `llm` calls for now. Phase 2 adds the `fetch` kind on both sides.
-- "Round-trips" is tested across the boundary: calls as the shell writes them, answers as it reads them. There is no Kotlin writer for calls, since only the page writes them.
-- The no-model notice holds its call until OK, so calls that come meanwhile share it instead of stacking notices.
+- `any.fetch` rejects with `failed` in the shell script itself, and `BridgeMessages` reads only `llm` calls. Phase 2 adds the `fetch` kind on both sides.
 - `BridgeCalls` keeps its calls in a `SupervisorJob` under the scope it is given. A scope that waits for its children (`runBlocking`) must cancel them at the end, or it waits forever.
-- An app cannot reload its own page: the navigation block stops `location.reload()` too (`AppBridgeTest` pins it). So only `onClosed` and `onCrash` need to cancel calls.
-- Code review found no key or model leaks. Fixed from it: a call that throws something unexpected answers `failed` instead of crashing Any; `system: null` reads as none; `any.llm(null)` rejects with `bad-request`; `grants.json` ignores fields it does not know; App settings shows a model picked through the question; the chat sample saves a turn only once answered. The spec now says `any` is reserved.
-- `:llm` now has test fixtures (`FakeProvider`). They reach `:llm`'s internals, so the key-rule test uses the real `HttpLlmClient`. The fixture copies the few lines of TLS setup and key vault that `ClientHarness` and `FakeKeyVault` hold in `:llm`'s tests.
+- An app cannot reload its own page (`AppBridgeTest` pins it), so only `onClosed` and `onCrash` cancel calls.
+- `:llm`'s test fixtures (`FakeProvider`) reach its internals, so `:app`'s tests can use the real `HttpLlmClient`.
 
 ### Phase 2: `fetch` with host approval
 
@@ -148,9 +145,10 @@ Core rules: the network rule's home-network mark and its loopback block. Tests n
 - 2026-12-04: rounds 2 and 3 answered, all as suggested. Phases written.
 - 2026-12-04: plan accepted. `bridge.md` written, and `overview.md` and `runtime.md` changed, all marked *(planned)*.
 - 2026-12-04: Phase 1 built: `any.llm`, the model question, App settings, and the chat sample. Changes in how: `any.fetch` rejects in the shell for now; `:llm` gained test fixtures for the key-rule test. Code review fixes made. Awaiting the owner's review.
+- 2026-12-04: Phase 1 approved. The owner tried the chat sample on the phone with an OpenAI and a Gemini model; both worked.
 
 ## Handoff
 
-Phase 1 is built and awaiting the owner's review. To try it on the phone: import `https://github.com/stungeye/Any/tree/main/app/src/main/assets/samples/chat` once pushed (or install a fresh debug build, which copies it in), open Chat, send a message, pick a model, and watch the reply stream. App settings in the top-bar menu changes the model.
+Phase 1 is approved. Start Phase 2 in a fresh session with `docs/feature-forge.md`: set the status to `Phase 2 in progress`, then the tidy-first step. The ViewModel's question queue (`OpenQuestion` in `ui/app/AppViewModel.kt`) answers only with a model ID; host questions need Allow or Deny and the home-network mark, so widen its answer type first, in a `[tidy]` commit.
 
-After the OK, Phase 2 adds `fetch`: a `fetch` kind in `BridgeMessages` and the shell (which now rejects `any.fetch` itself), new error codes in `BridgeError`, hosts in `AppGrants` (whose JSON already ignores unknown fields), and a host question beside `BridgeQuestion.Model`. `BridgeCalls`' shared model lookup is the pattern for sharing one host question. `FakeAppStore` keeps grants for tests. Phase 2's tidy-first: the ViewModel's question queue (`OpenQuestion`) answers only with a model ID; host questions need Allow or Deny and the home-network mark, so widen its answer type first, in a `[tidy]` commit. Phase 1's tidy-after found nothing else: `FakeProvider`'s copy of the test TLS setup is the second copy, below the bar for moving it.
+Then Phase 2 adds `fetch`: a `fetch` kind in `BridgeMessages` and the shell, new error codes in `BridgeError`, hosts in `AppGrants` (whose JSON already ignores unknown fields), and a host question beside `BridgeQuestion.Model`. `BridgeCalls`' shared model lookup is the pattern for sharing one host question. `FakeAppStore` keeps grants for tests. The first test: `BridgeHttp` making one HTTPS request to `mockwebserver3`, with method, headers, and body reaching the server.
