@@ -24,6 +24,12 @@ One focused test class, for the red/green loop (use your test class name):
 .\gradlew.bat --console=plain :app:testDebugUnitTest --tests "*SomeTest"
 ```
 
+One device test class, on a running device (name the `:app` module: the filter fails in `:llm`, which has no such class):
+
+```powershell
+.\gradlew.bat --console=plain :app:connectedDebugAndroidTest "-Pandroid.testInstrumentationRunnerArguments.class=com.stungeye.any.SomeTest"
+```
+
 | Task                            | What it does                                     |
 | ------------------------------- | ------------------------------------------------ |
 | `standardCheck`                 | `spotlessCheck`, plus JVM tests, lint, and device test compile for each module |

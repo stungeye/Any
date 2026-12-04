@@ -27,9 +27,10 @@ Running an app:
 Isolation and network:
 
 - Each app has its own origin, so it cannot read another app's saved data.
-- Apps reach nothing outside their own origin: no requests, no sockets, no links that leave the page. *(planned)*
-- WebRTC is removed from the app's page. An app written to get around this can still send data out over WebRTC (issue 17 in `docs/no-fix-issues.md`). It can never send keys, which apps never see. *(planned)*
-- Cookies are off. *(planned)*
+- Apps reach nothing outside their own origin: no requests, no sockets, no links that leave the page.
+- WebRTC is removed from the app's page. An app written to get around this can still send data out over WebRTC (issue 17 in `docs/no-fix-issues.md`). It can never send keys, which apps never see.
+- Cookies are off.
+- If the phone's WebView cannot keep apps offline, no app opens. The App screen says: "Apps cannot open, because this phone's WebView cannot keep them offline. Updating Android System WebView may fix this."
 - Apps and their saved data are backed up.
 
 Import:
@@ -63,6 +64,8 @@ An app is a folder with two files. The author writes:
   document.getElementById("reset").onclick = () => localStorage.setItem("count", (add.textContent = 0));
 </script>
 ```
+
+The page may load only from its own origin, and may use inline `<style>` and `<script>`, plus `data:` and `blob:` images and media. It cannot load frames or workers, submit forms, use `eval`, or follow links.
 
 The base CSS is Pico's classless build, which styles elements, not classes. A `type="reset"` button gets the secondary colours. Any's colours are CSS variables named after Material's colour roles, such as `--any-primary` and `--any-on-surface`. Pico's own variables, such as `--pico-primary-background`, are set from them.
 

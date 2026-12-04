@@ -40,6 +40,7 @@ class MainNavigationTest {
                     FakeAppStore(),
                     copySamples = {},
                     wipeAppData = {},
+                    networkLock = { true },
                     assets = { "" },
                 )
             }

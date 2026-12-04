@@ -145,6 +145,7 @@ dependencies {
 
     // Core Android dependencies
     implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.webkit)
 
     // Compose
     implementation(libs.androidx.compose.ui)

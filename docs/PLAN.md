@@ -1,6 +1,6 @@
 # Plan: App runtime
 
-Status: ACCEPTED 2026-12-02. Phase 3 is next.
+Status: Phase 3 awaiting review. Accepted 2026-12-02.
 
 ## Goal
 
@@ -127,12 +127,23 @@ Goal: apps reach nothing outside their own origin.
 Needs from the human: none.
 Core rules: network. Device test as in Core rules touched.
 
-- [ ] The CSP header on every app page, from `AppRequests`. Test (JVM): the header is present and has no outside source.
-- [ ] Set a dead WebView proxy (`ProxyController`, `removeImplicitRules()`) once, before the first WebView. If the phone's WebView lacks the feature, apps do not open, and the screen says why.
-- [ ] Cookies off. Mixed content never allowed. Every navigation away from the app's page is blocked.
-- [ ] The document-start script that removes the WebRTC APIs.
-- [ ] The network device test, with a `MockWebServer` on the device as the outside server.
-- [ ] Log issue 17 in `docs/no-fix-issues.md`: the WebRTC gap, and what would reopen it (a public release; the fix is a second APK with no `INTERNET` permission).
+- [x] The CSP header on every app page, from `AppRequests`. Test (JVM): the header is present and has no outside source.
+- [x] Set a dead WebView proxy (`ProxyController`, `removeImplicitRules()`) once, before the first WebView. If the phone's WebView lacks the feature, apps do not open, and the screen says why.
+- [x] Cookies off. Mixed content never allowed. Every navigation away from the app's page is blocked.
+- [x] The document-start script that removes the WebRTC APIs.
+- [x] The network device test, with a server on the device as the outside server.
+- [x] Log issue 17 in `docs/no-fix-issues.md`: the WebRTC gap, and what would reopen it (a public release; the fix is a second APK with no `INTERNET` permission).
+
+Findings:
+
+- The outside server is a plain `ServerSocket` that counts TCP connections (`testing/OutsideServer.kt`), not `MockWebServer`: a connection counts even if TLS or the request then fails, and probes aim at `https://127.0.0.1:<port>`, so the cleartext rule cannot hide a leak. Each way out is one case of `AppNetworkTest`.
+- Before each layer, its case failed: a WebSocket made 2 connections before the CSP, `preconnect` made 2 before the proxy, a link left the page before the navigation block. A cookie for `apps.any.stungeye.com` was accepted before cookies were turned off, so every app would have shared it.
+- A service worker's script comes from the app's own host, so no case can aim one at the test server. Its case checks that registration fails.
+- The CSP names the app's origin in `connect-src`, not `'self'`, which would allow a WebSocket to the app's own host on the real internet. It also blocks `eval`, which the runtime spec now says.
+- The proxy needs the document-start feature too, so `NetworkLock` checks both. If WebView cannot run the WebRTC script, `newAppWebView` leaves JavaScript off. Robolectric's WebView has neither, so screen tests run with JavaScript off.
+- New lint from androidx.webkit: `MissingOnRenderProcessGone`. A crashed page renderer takes Any down; that was already so. Logged as issue 19 and suppressed. Phase 4 is a natural home.
+- The device-test helper `tapAppInList` was pulled out first, as a `[tidy]` commit.
+- Code review: no way out beyond issue 17. Logged issue 20 (DNS lookups are unchecked). Not changed: the wipe page has no JavaScript on a WebView without document-start scripts, but no app can open there to save data; `NetworkLock` has no timeout, but a hang or throw keeps apps closed.
 
 ### Phase 4: Dialogs and errors
 
@@ -174,15 +185,10 @@ Core rules: none.
 - 2026-12-02: Phase 1 approved by the human.
 - 2026-12-03: Phase 2 built: apps run in their own origin, themed with Pico, and deleting wipes their data. androidx.webkit moved to Phase 3, since the wipe does not need it.
 - 2026-12-03: Phase 2 approved by the human.
+- 2026-12-03: Phase 3 built: CSP, dead proxy, navigation block, cookies off, and WebRTC removed. The network device test uses a plain socket server instead of `MockWebServer` (see Phase 3 findings).
 
 ## Handoff
 
-Phase 3 is next, in a fresh session, with `docs/feature-forge.md`.
+Phase 3 is awaiting the human's review. Phase 4 is next, in a fresh session, with `docs/feature-forge.md`.
 
-Phase 3 starts from: `AppRequests` (`runtime/`), which answers every request and is where the CSP header goes; `newAppWebView` (`runtime/AppWebView.kt`), the one place WebViews for apps are built, where cookies, mixed content, navigation blocking, and the document-start script go; and `AnyApplication`, where the dead proxy can be set before the first WebView. Add androidx.webkit 1.18.0 for `ProxyController` and `addDocumentStartJavaScript`. The spike code is on `spike/app-origins`; delete that branch when the plan is finished. Device tests drive app pages with `testing/AppPages.kt`. Issue number 17 is kept for the WebRTC gap.
-
-Phase 2 needed compaction, mostly from device test runs. To keep Phase 3 in one session:
-
-- Run tests quietly and show only failures.
-- Build the network device test one leak path at a time, green each time, not all 12 at once.
-- Give it a positive check first: show the test server can be reached (from the test, not the app), so "received nothing" means something.
+Phase 4 starts from: `newAppWebView` (`runtime/AppWebView.kt`), where a `WebChromeClient` for the dialogs goes next to the `WebViewClient`; `buildAppPage` (`runtime/AppPage.kt`), the shell, where the error hook goes (the CSP allows inline scripts; a document-start script, as for WebRTC, would also run before app code); and `AppUiState` and `AppScreen` (`ui/app/`) for the error bar. Issue 19 (a crashed renderer takes Any down) fits this phase; ask the human whether it joins. Device tests drive app pages with `testing/AppPages.kt`; run one class with the command in `docs/build-and-release.md`. The spike code is on `spike/app-origins`; delete that branch when the plan is finished.

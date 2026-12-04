@@ -6,6 +6,8 @@ import com.stungeye.any.apps.AssetReader
 import com.stungeye.any.apps.FileAppStore
 import com.stungeye.any.apps.SampleApps
 import com.stungeye.any.runtime.AppDataWiper
+import com.stungeye.any.runtime.NetworkLock
+import com.stungeye.any.runtime.WebViewNetworkLock
 import com.stungeye.llm.Llm
 import java.io.File
 
@@ -28,4 +30,7 @@ class AnyApplication : Application() {
     }
 
     val appDataWiper: AppDataWiper by lazy { AppDataWiper(this, assetReader) }
+
+    /** The only one in the process, because WebView's proxy is set once for the whole process. */
+    val networkLock: NetworkLock = WebViewNetworkLock()
 }

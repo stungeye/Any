@@ -9,4 +9,7 @@ sealed interface AppUiState {
 
     /** The app is gone, or its files cannot be read. */
     data object CouldNotOpen : AppUiState
+
+    /** This phone's WebView cannot keep apps off the network, so none can open. */
+    data object CannotKeepOffline : AppUiState
 }

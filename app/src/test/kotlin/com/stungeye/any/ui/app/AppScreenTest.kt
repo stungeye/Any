@@ -44,6 +44,18 @@ class AppScreenTest {
         composeTestRule.onNodeWithText("This app could not be opened.").assertIsDisplayed()
     }
 
+    @Test
+    fun appScreen_whenTheNetworkCannotBeLocked_saysWhy() {
+        show(AppUiState.CannotKeepOffline)
+
+        composeTestRule
+            .onNodeWithText(
+                "Apps cannot open, because this phone's WebView cannot keep them offline. " +
+                    "Updating Android System WebView may fix this."
+            )
+            .assertIsDisplayed()
+    }
+
     private fun show(state: AppUiState) {
         composeTestRule.setContent {
             AnyTheme { AppScreen(state, NO_ASSETS, onBack = { backs++ }) }

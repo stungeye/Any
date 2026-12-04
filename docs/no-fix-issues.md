@@ -23,3 +23,11 @@ Status: NO FIX PLANNED. Identified: 2026-12-01. Decided: 2026-12-01.
 - Files: `MainActivity.kt`, `ui/provider/ProviderScreen.kt`
 - The key field is a password field. As with any password field on Android, the phone's autofill service (Google's, or the user's password manager) gets the typed text, marked as sensitive, and may offer to save it. Accessibility services see only dots (issue 11).
 - Decision: keep it. The human trusts their autofill service and wants to fill keys from a password manager such as 1Password. Blocking autofill would leave only pasting. Reopen if Any is meant for users who should not trust their autofill service. The fix then: set `importantForAutofill` to `noExcludeDescendants` on the activity's window, with a device test that `dumpsys autofill` shows no session for the key field.
+
+## Issue 17: An app written to get around it can send data out over WebRTC
+
+Status: NO FIX PLANNED. Identified: 2026-12-02. Decided: 2026-12-02.
+
+- Files: `runtime/AppWebView.kt`
+- WebRTC sends UDP, which the CSP, the interceptor, and the dead proxy all miss (spike, 2026-12-02). A document-start script removes the WebRTC APIs from the page and `srcdoc` frames, but not from a new `about:blank` frame or one filled with `document.write`. `window[0]` and `javascript:` URLs cannot be patched from JavaScript, and androidx.webkit 1.18 has no WebRTC setting. An app written on purpose to leak could send what it holds to a server of its choice. It never holds keys, which apps never see.
+- Decision: accept it for now. Apps come from the owner, written by an LLM or imported from their own repos. Reopen before any public release, or when importing apps from others. The full fix is to run apps in a second APK with no `INTERNET` permission, so the operating system blocks every socket.

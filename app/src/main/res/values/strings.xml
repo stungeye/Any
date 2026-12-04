@@ -15,6 +15,7 @@
     <string name="main_delete_explanation">Its saved data is deleted too. The data cannot be restored.</string>
 
     <string name="app_could_not_open">This app could not be opened.</string>
+    <string name="app_cannot_keep_offline">Apps cannot open, because this phone\'s WebView cannot keep them offline. Updating Android System WebView may fix this.</string>
 
     <string name="settings_title">Settings</string>
     <string name="settings_providers">Providers</string>

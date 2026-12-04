@@ -27,6 +27,32 @@ class AppRequests(id: AppId, private val page: String, private val assets: Asset
 
     val pageUrl = "$origin/"
 
+    /**
+     * Sent with every answer. The policy lets the page load only from its own origin, so nothing
+     * the interceptor cannot see (a WebSocket or a service worker) can leave it. `connect-src`
+     * names the origin over HTTPS, because `'self'` would also allow a WebSocket to the app's own
+     * host.
+     */
+    val headers =
+        mapOf(
+            "Content-Security-Policy" to
+                listOf(
+                        "default-src 'self'",
+                        "script-src 'self' 'unsafe-inline'",
+                        "style-src 'self' 'unsafe-inline'",
+                        "img-src 'self' data: blob:",
+                        "font-src 'self' data:",
+                        "media-src 'self' data: blob:",
+                        "connect-src $origin",
+                        "worker-src 'none'",
+                        "frame-src 'none'",
+                        "object-src 'none'",
+                        "form-action 'none'",
+                        "base-uri 'none'",
+                    )
+                    .joinToString("; ")
+        )
+
     fun answer(url: String): AppResponse {
         val uri =
             try {

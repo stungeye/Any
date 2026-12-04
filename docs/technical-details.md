@@ -15,7 +15,7 @@ The main screen lists apps from `AppStore`, and the App screen runs one in a Web
 
 | Piece              | File                    | Job                                              |
 | ------------------ | ----------------------- | ------------------------------------------------ |
-| `AnyApplication`   | `AnyApplication.kt`     | Builds the one `Llm`, the `AppStore`, `SampleApps`, the asset reader, and `AppDataWiper` in the process |
+| `AnyApplication`   | `AnyApplication.kt`     | Builds the one `Llm`, the `AppStore`, `SampleApps`, the asset reader, `AppDataWiper`, and `NetworkLock` in the process |
 | `MainActivity`     | `MainActivity.kt`       | Edge-to-edge, `AnyTheme`, hosts `MainNavigation` with the `Llm` settings, keys, and client, and the apps' pieces |
 | `MainNavigation`   | `Navigation.kt`         | Navigation 3 back stack, `NavDisplay` entries, a ViewModel store for each entry |
 | Navigation keys    | `NavigationKeys.kt`     | One `@Serializable` `NavKey` per destination     |
@@ -23,8 +23,9 @@ The main screen lists apps from `AppStore`, and the App screen runs one in a Web
 | `AppStore`         | `apps/AppStore.kt`, `apps/FileAppStore.kt` | List, read, save, and delete apps in their folders |
 | `SampleApps`       | `apps/SampleApps.kt`    | Copies the samples from `assets/samples/` on first launch |
 | App page           | `runtime/AppPage.kt`    | Builds the whole page: Any's shell, the theme's colours as `--any-*` CSS variables, and the app's fragment |
-| `AppRequests`      | `runtime/AppRequests.kt` | The app's origin, and the answer to every request its page makes: the page, the base CSS, or 404 |
-| App WebView        | `runtime/AppWebView.kt` | Builds a WebView for one app, with its settings and request interceptor |
+| `AppRequests`      | `runtime/AppRequests.kt` | The app's origin, the answer to every request its page makes (the page, the base CSS, or 404), and the CSP header sent with each |
+| App WebView        | `runtime/AppWebView.kt` | Builds a WebView for one app: its settings, request interceptor, navigation block, and the script that removes WebRTC |
+| `NetworkLock`      | `runtime/NetworkLock.kt` | Sets WebView's dead proxy once. No app opens until it has |
 | `AppDataWiper`     | `runtime/AppDataWiper.kt` | Deletes an app's WebView data: a wipe page at its origin, then `deleteOrigin` |
 | Base CSS           | `assets/any/`           | Pico 2.1.1's classless build (MIT, unmodified), and `any.css`: Any's colours over Pico's, and the app frame |
 | Main screen        | `ui/main/`              | Lists apps. A tap opens one; a row menu deletes one after a confirm. The gear opens Settings |
@@ -106,7 +107,7 @@ These are the target shape for all new code, and the one place they are written 
   - `app/src/test/kotlin/`, plain JUnit: logic, mapping, ViewModels. No Robolectric.
   - `app/src/test/kotlin/`, on Robolectric: stateless screens and theme resources. Use `@RunWith(AndroidJUnit4::class)`, and the v2 `createComposeRule()` for screens. They run on SDK 37.
   - `app/src/androidTest/kotlin/`, on a device: navigation, app launch, and what Robolectric cannot do for real, such as the WebView, edge-to-edge, key storage, and networking.
-- **WebView in device tests:** `testing/AppPages.kt` runs JavaScript in an open app's page. Wait for a page with `awaitInApp`, which waits through the Compose rule. A plain loop stops Compose drawing frames in a test, so a tap never opens the app.
+- **WebView in device tests:** `testing/AppPages.kt` opens an app from the list and runs JavaScript in its page. `testing/OutsideServer.kt` counts every TCP connection made to it, for network tests. Wait for a page with `awaitInApp`, which waits through the Compose rule. A plain loop stops Compose drawing frames in a test, so a tap never opens the app.
 - **Names** state the behaviour: `refresh_withNetworkError_showsError`. Backtick names with spaces work in `app/src/test/` only, not in `androidTest`.
 - **One behaviour per test.** No duplicate tests.
 - **Shared fakes and rules** live in one place, not copied into each test file.
@@ -125,7 +126,13 @@ These are the target shape for all new code, and the one place they are written 
 
 ## App runtime
 
-- Each app runs at `https://<id>.apps.any.stungeye.com`. A request interceptor answers every request itself, from `AppRequests`, so nothing reaches the network. The host is never resolved.
+- Each app runs at `https://<id>.apps.any.stungeye.com`. A request interceptor answers every request itself, from `AppRequests`. The host is never resolved.
+- Apps are kept offline in three layers, because each misses something (found in a spike, 2026-12-02):
+  - The interceptor never sees a WebSocket, `preconnect`, or a service worker's script fetch.
+  - The CSP header, on every answer, blocks all but `preconnect`. `connect-src` names the app's origin over HTTPS, because `'self'` also allows a WebSocket to the app's own host, which would go to the real internet.
+  - `NetworkLock` sets a WebView proxy at `127.0.0.1:1`, where nothing can listen, with `removeImplicitRules()` so loopback goes to it too. Once set, it covers every WebView in the process, but not OkHttp. The App screen's ViewModel waits for it, and shows `CannotKeepOffline` if the phone's WebView lacks the proxy or document-start scripts.
+- WebRTC gets past all three (UDP). A document-start script removes its APIs from every frame it can reach; issue 17 in `docs/no-fix-issues.md` is the rest. If WebView cannot run the script, `newAppWebView` leaves JavaScript off (also the case in Robolectric).
+- `shouldOverrideUrlLoading` blocks every navigation the page starts. Cookies are off for the whole process (`CookieManager`), because a cookie for `apps.any.stungeye.com` would be shared by every app. Mixed content is never allowed.
 - One WebView per open app, built by `newAppWebView`: JavaScript and DOM storage on, file and content access off, and `textZoom` set from the phone's font scale. Its layout params are match-parent: with wrap-content, the page's viewport is only as tall as its content.
 - The App screen builds the page once, with the colours and font scale of the moment, and destroys the WebView when it leaves composition.
 - Rotation must not reload the page, so `MainActivity` handles size and orientation changes itself (`configChanges`). A change of light or dark, font scale, or locale still recreates the activity, which reloads the page with the new values.

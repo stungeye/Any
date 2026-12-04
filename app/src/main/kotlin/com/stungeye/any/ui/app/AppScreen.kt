@@ -64,11 +64,16 @@ fun AppScreen(
             AppUiState.Loading -> {}
             is AppUiState.Running -> AppPage(state.app, assets, contentModifier)
             AppUiState.CouldNotOpen ->
-                Box(contentModifier, contentAlignment = Alignment.Center) {
-                    Text(stringResource(R.string.app_could_not_open))
-                }
+                Message(stringResource(R.string.app_could_not_open), contentModifier)
+            AppUiState.CannotKeepOffline ->
+                Message(stringResource(R.string.app_cannot_keep_offline), contentModifier)
         }
     }
+}
+
+@Composable
+private fun Message(text: String, modifier: Modifier = Modifier) {
+    Box(modifier.padding(24.dp), contentAlignment = Alignment.Center) { Text(text) }
 }
 
 /**

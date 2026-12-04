@@ -11,6 +11,7 @@ import androidx.navigation3.ui.NavDisplay
 import com.stungeye.any.apps.AppId
 import com.stungeye.any.apps.AppStore
 import com.stungeye.any.apps.AssetReader
+import com.stungeye.any.runtime.NetworkLock
 import com.stungeye.any.ui.app.AppRoute
 import com.stungeye.any.ui.app.AppViewModel
 import com.stungeye.any.ui.main.MainRoute
@@ -33,6 +34,7 @@ fun MainNavigation(
     apps: AppStore,
     copySamples: suspend () -> Unit,
     wipeAppData: suspend (AppId) -> Unit,
+    networkLock: NetworkLock,
     assets: AssetReader,
 ) {
     val backStack = rememberNavBackStack(Main)
@@ -57,7 +59,7 @@ fun MainNavigation(
                 }
                 entry<OpenApp> { key ->
                     AppRoute(
-                        viewModel = viewModel { AppViewModel(key.id, apps) },
+                        viewModel = viewModel { AppViewModel(key.id, apps, networkLock) },
                         assets = assets,
                         onBack = { backStack.remove(key) },
                     )
