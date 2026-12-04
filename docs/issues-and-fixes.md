@@ -2,7 +2,7 @@
 
 Open issues only. Each entry gives just enough context to fix it without repeating the investigation. Fix one with a mend brief from `docs/mind-meld.md`, or schedule it in a plan.
 
-Next issue number: 22. Numbers are never reused.
+Next issue number: 23. Numbers are never reused.
 
 Statuses:
 
@@ -29,15 +29,6 @@ Kotlin paths below are relative to `app/src/main/kotlin/com/stungeye/any/` unles
 
 ---
 
-## Issue 18: A running app is not paused when Any goes to the background (Low)
-
-Status: OPEN. Identified: 2026-12-03. Effort: Small.
-
-- Files: `ui/app/AppScreen.kt`
-- The App screen never calls the WebView's `onPause` and `onResume`. WebView hides the page when Any leaves the screen, so timers slow down, but an app playing audio keeps playing. Found in the Phase 2 code review; not checked on a device.
-- Possible direction: a lifecycle observer in the App screen that pauses and resumes the WebView. Decide first what an app should do in the background.
-- Acceptance: a device test with an app that counts with `setInterval` shows the count stops while Any is in the background, and goes on when it returns.
-
 ## Issue 20: Unchecked whether an app can leak data through DNS lookups (Medium)
 
 Status: OPEN. Identified: 2026-12-03. Effort: Small.
@@ -56,3 +47,11 @@ Status: OPEN. Identified: 2026-12-03. Effort: Small.
 - Possible direction: move to the new overload. Check the row still shows the name and the description.
 - Acceptance: the build has no deprecation warning, and `MainScreenTest` passes.
 
+## Issue 22: Audio keeps playing while Any is in the background (Low)
+
+Status: OPEN. Identified: 2026-12-03. Effort: Small.
+
+- Files: `runtime/AppWebView.kt`, `ui/app/AppScreen.kt`
+- The fix for issue 18 pauses the WebView and its timers when Any stops, but audio plays on. Checked on the emulator with a probe app playing a WAV through `<audio>`: in the background, `dumpsys audio` still showed Any's player as `started`, and `currentTime` went from 1.0 s to 7.0 s over 5 seconds away.
+- Possible direction: `WebViewCompat.setAudioMuted` (feature `MUTE_AUDIO`) silences it but does not pause it. Pausing needs a script that pauses every media element and suspends every `AudioContext` on stop, and resumes only the ones it paused on start. Decide first whether muting is enough.
+- Acceptance: a device test that plays audio, sends Any to the background, and finds the audio has not moved on when it returns (or, if muting is chosen, that the WebView is muted while away).

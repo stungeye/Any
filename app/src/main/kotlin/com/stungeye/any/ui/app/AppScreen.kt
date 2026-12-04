@@ -1,5 +1,6 @@
 package com.stungeye.any.ui.app
 
+import android.webkit.WebView
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -12,12 +13,17 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.stungeye.any.R
 import com.stungeye.any.apps.App
@@ -26,6 +32,8 @@ import com.stungeye.any.runtime.AppRequests
 import com.stungeye.any.runtime.PageListener
 import com.stungeye.any.runtime.buildAppPage
 import com.stungeye.any.runtime.newAppWebView
+import com.stungeye.any.runtime.pauseApp
+import com.stungeye.any.runtime.resumeApp
 import com.stungeye.any.ui.common.BackTopBar
 
 @Composable
@@ -106,7 +114,8 @@ private fun Message(text: String, modifier: Modifier = Modifier) {
 
 /**
  * The page is built once, with the colours and font size of the moment. A change to either restarts
- * the activity, which builds it again.
+ * the activity, which builds it again. The page pauses while Any is out of sight. Stop, not pause,
+ * marks that: in split screen Any is paused but still in sight.
  */
 @Composable
 private fun AppPage(
@@ -117,14 +126,24 @@ private fun AppPage(
 ) {
     val theme = pageThemeOf(MaterialTheme.colorScheme, isSystemInDarkTheme())
     val fontScale = LocalDensity.current.fontScale
+    var webView by remember { mutableStateOf<WebView?>(null) }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { webView?.pauseApp() }
+    LifecycleEventEffect(Lifecycle.Event.ON_START) { webView?.resumeApp() }
     AndroidView(
         factory = { context ->
             val requests = AppRequests(app.info.id, buildAppPage(app, theme), assets)
-            newAppWebView(context, requests, page, fontScale).apply { loadUrl(requests.pageUrl) }
+            newAppWebView(context, requests, page, fontScale).apply {
+                loadUrl(requests.pageUrl)
+                webView = this
+            }
         },
         modifier = modifier,
         onRelease = {
+            webView = null
             page.onClosed()
+            // Back stops this screen before it releases the page. Timers paused then would stay
+            // paused in every WebView, such as the one that wipes a deleted app's data.
+            it.resumeApp()
             it.destroy()
         },
     )

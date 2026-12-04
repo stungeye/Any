@@ -64,6 +64,22 @@ fun newAppWebView(
     }
 
 /**
+ * Stops the app while Any is out of sight: its timers, media, and other work. `onPause` alone does
+ * not stop JavaScript. `pauseTimers` stops it in every WebView in Any, which is fine while only one
+ * app runs at a time.
+ */
+fun WebView.pauseApp() {
+    onPause()
+    pauseTimers()
+}
+
+/** Undoes [pauseApp]. */
+fun WebView.resumeApp() {
+    resumeTimers()
+    onResume()
+}
+
+/**
  * WebRTC sends UDP, which no other layer stops. This cannot reach a new `about:blank` frame, so an
  * app written to get around it still can (issue 17 in `docs/no-fix-issues.md`).
  */
