@@ -39,17 +39,7 @@ class SampleApps(
                     assets.read("samples/$folder/app.html")
             }
         val time = now()
-        val info =
-            AppInfo(
-                formatVersion = manifest.formatVersion,
-                name = manifest.name,
-                description = manifest.description,
-                id = AppId.random(),
-                created = time,
-                updated = time,
-                shellVersion = SHELL_VERSION,
-            )
-        return App(info, html)
+        return App(manifest.toInfo(AppId.random(), created = time, updated = time), html)
     }
 
     private companion object {
