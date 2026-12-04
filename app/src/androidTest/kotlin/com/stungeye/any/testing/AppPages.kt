@@ -65,10 +65,7 @@ fun <A : Activity> ActivityScenario<A>.evaluateInApp(id: AppId, script: String):
     val done = CountDownLatch(1)
     var result: String? = null
     onActivity { activity ->
-        val webView =
-            webViewsIn(activity.window.decorView).firstOrNull {
-                it.url?.startsWith(id.origin + "/") == true
-            }
+        val webView = activity.appWebView(id)
         if (webView == null) {
             done.countDown()
         } else {
@@ -81,6 +78,10 @@ fun <A : Activity> ActivityScenario<A>.evaluateInApp(id: AppId, script: String):
     if (!done.await(5, TimeUnit.SECONDS)) throw AssertionError("The page did not answer")
     return result
 }
+
+/** The WebView showing the page of the app [id], or null if that page is not open. */
+fun Activity.appWebView(id: AppId): WebView? =
+    webViewsIn(window.decorView).firstOrNull { it.url?.startsWith(id.origin + "/") == true }
 
 private fun webViewsIn(view: View): List<WebView> =
     when (view) {

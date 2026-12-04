@@ -1,7 +1,5 @@
 package com.stungeye.any
 
-import android.content.pm.ActivityInfo
-import android.content.res.Configuration
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -12,6 +10,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.stungeye.any.testing.awaitInApp
 import com.stungeye.any.testing.deviceTestApp
 import com.stungeye.any.testing.evaluateInApp
+import com.stungeye.any.testing.inLandscape
 import com.stungeye.any.testing.tapAppInList
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -65,15 +64,8 @@ class RunAppTest {
             openCounter(scenario)
             scenario.evaluateInApp(counter.info.id, "add.click(); add.click();")
 
-            try {
-                rotateTo(scenario, ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE)
-
+            composeTestRule.inLandscape(scenario) {
                 assertEquals("\"2\"", scenario.evaluateInApp(counter.info.id, "add.textContent"))
-            } finally {
-                rotateTo(scenario, ActivityInfo.SCREEN_ORIENTATION_PORTRAIT)
-                scenario.onActivity {
-                    it.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-                }
             }
         }
     }
@@ -81,25 +73,5 @@ class RunAppTest {
     private fun openCounter(scenario: ActivityScenario<MainActivity>) {
         composeTestRule.tapAppInList("Counter")
         composeTestRule.awaitInApp(scenario, counter.info.id, "window.ready")
-    }
-
-    private fun rotateTo(scenario: ActivityScenario<MainActivity>, orientation: Int) {
-        scenario.onActivity { it.requestedOrientation = orientation }
-        val wanted =
-            if (orientation == ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE) {
-                Configuration.ORIENTATION_LANDSCAPE
-            } else {
-                Configuration.ORIENTATION_PORTRAIT
-            }
-        composeTestRule.waitUntil(WAIT_MILLIS) {
-            var orientationNow = 0
-            scenario.onActivity { orientationNow = it.resources.configuration.orientation }
-            orientationNow == wanted
-        }
-        composeTestRule.waitForIdle()
-    }
-
-    private companion object {
-        const val WAIT_MILLIS = 10_000L
     }
 }
