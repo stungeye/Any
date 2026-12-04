@@ -13,7 +13,7 @@ Get the phase's decisions and approvals from the human now, not halfway through.
 
 ## 2. Build
 
-1. **Tidy first:** run the change-cost check in `docs/tidying-code.md` on the code you are about to touch. Commit any tidying as `[tidy]` once it is green, before the behaviour work starts.
+1. **Tidy first:** run the change-cost check in `docs/tidying-code.md` on the code you are about to touch. Commit any tidying as `[tidy]` once it is green, before the behaviour work starts. "No signal" is a fine answer.
 2. **Red/green** through the tasks, one small behaviour at a time.
 3. **Keep the plan current:** tick each task when it is done. Put findings (measurements, surprises, evidence) under the phase.
 4. **If the plan is wrong**, do not drift from it quietly. If only the how changes (files, order, approach), change the plan, add a line to the Progress log saying why, and tell the human. If the goal, the scope, or an acceptance check changes, stop and ask the human first. If only running code will settle it, suggest a spike (`docs/mind-meld.md`).
@@ -38,12 +38,12 @@ Log new bugs or debt you find in `docs/issues-and-fixes.md`. Do not fix them unl
 
 ## 5. Tidy after
 
-Run the tidy-after check in `docs/tidying-code.md` on the committed change. Tidy only what it finds, run the standard check again, and commit it as `[tidy]`, with the Handoff updated if the tidying changed anything it describes. If the check finds nothing, edit nothing and say so in the review.
+Run the tidy-after check in `docs/tidying-code.md` on the committed change. Tidy only what it finds, run the standard check again, and commit it as `[tidy]`, with the Handoff updated if the tidying changed anything it describes. If the check finds nothing, edit nothing and say so in the review. For a brief, one line in the report is enough.
 
 ## 6. Review
 
-1. **Report:** the commits, what changed, the spec diff, the tests added, the result of both tidy checks, any code review findings, the commands run and their results, what could not be checked, and any remaining risk.
-2. **Demo:** install the debug build on the emulator, show a screenshot, and give one to three steps to try it on the phone. If the work has no visible result, show it working another way, such as sample output.
+1. **Report:** the commits, what changed, the spec diff, the tests added, the result of both tidy checks, any code review findings, the commands run and their results, what could not be checked, and any remaining risk. For a brief, a few lines: the commits, the tests added, the checks run, the tidy result, and what could not be checked.
+2. **Demo:** install the debug build on the emulator, show a screenshot, and give one to three steps to try it on the phone. If the work has no visible result, show it working another way, such as sample output. For a brief, demo only a change the human can see on the device.
 3. **Stop for their OK.** If they ask for changes, make them and review again.
 4. **Record the OK:** for a plan, set the status to `ACCEPTED YYYY-MM-DD. Phase N+1 is next.` (keep the date the plan was accepted), add a Progress log line, and cut the phase's findings to the lines a later phase needs, so the next session can read the plan in one go (git history keeps the full text). Commit (`[docs] Approve Phase N`). After the last phase, go to step 7 instead.
 

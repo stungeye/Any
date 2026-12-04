@@ -7,7 +7,7 @@ Pick the size:
 - **Plan** (`docs/PLAN.md`): a feature, anything that needs more than one behaviour commit, a release, or a tidy pass.
 - **Mend brief** (in chat): one logged issue or one small change that fits in one behaviour commit. Tidy commits do not count.
 
-If you are not sure, ask.
+A mend becomes a plan when the fix needs a pattern the code does not have yet, reaches state shared beyond its feature (globals, other screens, shared tests), or is the third open or recently fixed issue in the same files. Say so in the brief and ask. If you are not sure, ask.
 
 ## 1. Listen and explore
 
@@ -122,11 +122,9 @@ APIs and formats that other code, apps, or tools depend on, with a short example
 
 For one issue or small change, give the human:
 
-- **Target:** the issue number (if any) and the problem.
-- **Boundary:** what will change and what stays out of scope.
-- **Spec:** the rules in `docs/spec/` it adds or changes, or none.
-- **Acceptance:** specific checks that prove the fix, including the test for any core rule it touches.
-- **Test plan:** the failing test to write first, or why one is not practical.
+- **Problem:** the issue number (if any) and what is wrong.
+- **Change:** what will change and what stays out of scope. Then the fit: where the change lives, the existing pattern it follows (name a file or a section of `docs/technical-details.md`), and what else in the system it reaches. The issue's possible direction is a guess, not the answer. Add any rule in `docs/spec/` it adds or changes.
+- **Proof:** the failing test to write first (or why one is not practical), and the checks that prove the fix, including the test for any core rule it touches.
 - **Gaps:** anything still unanswered, each with a suggested answer. Leave out if none.
 
 The human's "make it so" is the only confirmation a brief needs. If they correct it, revise it and show it again. Start only after "make it so". Then follow `docs/feature-forge.md`.
