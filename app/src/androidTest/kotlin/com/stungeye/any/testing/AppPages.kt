@@ -36,10 +36,15 @@ fun deviceTestApp(name: String, html: String, id: AppId = AppId.random()): App {
 
 /** Waits for the app [name] in the list, then taps it. */
 fun ComposeTestRule.tapAppInList(name: String) {
-    waitUntil("$name in the list", timeoutMillis = 10_000) {
-        onAllNodes(hasText(name)).fetchSemanticsNodes().isNotEmpty()
-    }
+    awaitText(name)
     onNodeWithText(name).performClick()
+}
+
+/** Waits until some node, in any window such as a dialog, shows exactly [text]. */
+fun ComposeTestRule.awaitText(text: String) {
+    waitUntil("$text on screen", timeoutMillis = 10_000) {
+        onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty()
+    }
 }
 
 /**

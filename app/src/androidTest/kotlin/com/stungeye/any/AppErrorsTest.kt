@@ -1,7 +1,6 @@
 package com.stungeye.any
 
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -10,6 +9,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import com.stungeye.any.testing.appWebView
 import com.stungeye.any.testing.awaitInApp
+import com.stungeye.any.testing.awaitText
 import com.stungeye.any.testing.deviceTestApp
 import com.stungeye.any.testing.evaluateInApp
 import com.stungeye.any.testing.tapAppInList
@@ -52,7 +52,7 @@ class AppErrorsTest {
         withFailingOpen { scenario ->
             scenario.evaluateInApp(failing.info.id, "fail()")
 
-            awaitText("Something went wrong in this app.")
+            composeTestRule.awaitText("Something went wrong in this app.")
             composeTestRule.onNodeWithText("Details").performClick()
 
             composeTestRule.onNodeWithText("Uncaught Error: boom").assertIsDisplayed()
@@ -64,10 +64,10 @@ class AppErrorsTest {
     fun aRejectedPromise_afterAnError_isCounted_andTheFirstErrorIsShown() {
         withFailingOpen { scenario ->
             scenario.evaluateInApp(failing.info.id, "fail()")
-            awaitText("Something went wrong in this app.")
+            composeTestRule.awaitText("Something went wrong in this app.")
             scenario.evaluateInApp(failing.info.id, "reject()")
 
-            awaitText("Something went wrong in this app (2 errors).")
+            composeTestRule.awaitText("Something went wrong in this app (2 errors).")
             composeTestRule.onNodeWithText("Details").performClick()
 
             composeTestRule.onNodeWithText("Uncaught Error: boom").assertIsDisplayed()
@@ -79,7 +79,7 @@ class AppErrorsTest {
         withFailingOpen { scenario ->
             scenario.evaluateInApp(failing.info.id, "reject()")
 
-            awaitText("Something went wrong in this app.")
+            composeTestRule.awaitText("Something went wrong in this app.")
             composeTestRule.onNodeWithText("Details").performClick()
 
             composeTestRule.onNodeWithText("Uncaught (in promise) Error: nope").assertIsDisplayed()
@@ -90,7 +90,7 @@ class AppErrorsTest {
     fun dismissingTheBar_hidesIt() {
         withFailingOpen { scenario ->
             scenario.evaluateInApp(failing.info.id, "fail()")
-            awaitText("Something went wrong in this app.")
+            composeTestRule.awaitText("Something went wrong in this app.")
 
             composeTestRule.onNodeWithContentDescription("Dismiss").performClick()
 
@@ -103,10 +103,10 @@ class AppErrorsTest {
         withFailingOpen { scenario ->
             scenario.onActivity { it.appWebView(failing.info.id)?.loadUrl("chrome://crash") }
 
-            awaitText("This app stopped.")
+            composeTestRule.awaitText("This app stopped.")
             composeTestRule.onNodeWithContentDescription("Back").performClick()
 
-            awaitText("Failing")
+            composeTestRule.awaitText("Failing")
         }
     }
 
@@ -115,12 +115,6 @@ class AppErrorsTest {
             composeTestRule.tapAppInList("Failing")
             composeTestRule.awaitInApp(scenario, failing.info.id, "window.ready")
             test(scenario)
-        }
-    }
-
-    private fun awaitText(text: String) {
-        composeTestRule.waitUntil("$text on screen", timeoutMillis = 10_000) {
-            composeTestRule.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty()
         }
     }
 }

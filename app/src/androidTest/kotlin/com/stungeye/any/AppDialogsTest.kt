@@ -1,7 +1,6 @@
 package com.stungeye.any
 
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -9,6 +8,7 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import com.stungeye.any.testing.awaitInApp
+import com.stungeye.any.testing.awaitText
 import com.stungeye.any.testing.deviceTestApp
 import com.stungeye.any.testing.evaluateInApp
 import com.stungeye.any.testing.inLandscape
@@ -52,7 +52,7 @@ class AppDialogsTest {
         withDialogsOpen { scenario ->
             scenario.ask("alert('Saved.')")
 
-            awaitText("Saved.")
+            composeTestRule.awaitText("Saved.")
             composeTestRule.onNodeWithText("OK").performClick()
 
             assertEquals("\"undefined\"", answer(scenario))
@@ -64,7 +64,7 @@ class AppDialogsTest {
         withDialogsOpen { scenario ->
             scenario.ask("confirm('Keep it?')")
 
-            awaitText("Keep it?")
+            composeTestRule.awaitText("Keep it?")
             composeTestRule.onNodeWithText("OK").performClick()
 
             assertEquals("\"true\"", answer(scenario))
@@ -76,7 +76,7 @@ class AppDialogsTest {
         withDialogsOpen { scenario ->
             scenario.ask("confirm('Keep it?')")
 
-            awaitText("Keep it?")
+            composeTestRule.awaitText("Keep it?")
             composeTestRule.onNodeWithText("Cancel").performClick()
 
             assertEquals("\"false\"", answer(scenario))
@@ -88,7 +88,7 @@ class AppDialogsTest {
         withDialogsOpen { scenario ->
             scenario.ask("prompt('Your name?', 'Jo')")
 
-            awaitText("Your name?")
+            composeTestRule.awaitText("Your name?")
             composeTestRule.onNodeWithText("Jo").performTextReplacement("Sam")
             composeTestRule.onNodeWithText("OK").performClick()
 
@@ -101,7 +101,7 @@ class AppDialogsTest {
         withDialogsOpen { scenario ->
             scenario.ask("prompt('Your name?', 'Jo')")
 
-            awaitText("Your name?")
+            composeTestRule.awaitText("Your name?")
             composeTestRule.onNodeWithText("Cancel").performClick()
 
             assertEquals("\"null\"", answer(scenario))
@@ -112,7 +112,7 @@ class AppDialogsTest {
     fun rotation_withADialogOpen_keepsIt_andThePageGoesOn() {
         withDialogsOpen { scenario ->
             scenario.ask("confirm('Keep it?')")
-            awaitText("Keep it?")
+            composeTestRule.awaitText("Keep it?")
 
             composeTestRule.inLandscape(scenario) {
                 composeTestRule.onNodeWithText("Keep it?").assertIsDisplayed()
@@ -133,12 +133,6 @@ class AppDialogsTest {
 
     private fun ActivityScenario<MainActivity>.ask(dialog: String) {
         evaluateInApp(dialogs.info.id, "ask(() => $dialog)")
-    }
-
-    private fun awaitText(text: String) {
-        composeTestRule.waitUntil("$text on screen", timeoutMillis = 10_000) {
-            composeTestRule.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty()
-        }
     }
 
     private fun answer(scenario: ActivityScenario<MainActivity>) =
