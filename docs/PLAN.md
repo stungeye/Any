@@ -1,6 +1,6 @@
 # Plan: App runtime
 
-Status: Phase 4 awaiting review.
+Status: ACCEPTED 2026-12-02. Phase 5 is next.
 
 ## Goal
 
@@ -154,10 +154,7 @@ Core rules: none.
 Findings:
 
 - Dialogs, errors, and crashes reach the ViewModel through `PageListener`. Its state lives only as long as the WebView: `onClosed` cancels an open dialog and clears the errors.
-- Errors show their line in `app.html`, not in the page. The hook sends the fragment's first line, which `buildAppPage` writes into it once the head is built, and `parsePageError` does the mapping. The stack shown keeps only function names. The fix loop will send the LLM the full error and stack instead (see the Generator in the roadmap).
 - Errors reach Any through a `WebMessageListener` named `anyErrors`, limited to the app's origin. The bridge can use the same mechanism.
-- Each device test was checked to fail when its behaviour is broken: a crash handler returning `false` took the test run down, and a line count off by one failed the line test.
-- The compiler warns that `MainScreen` uses a deprecated `ListItem`. It was there before this phase; logged as issue 21.
 - Not checked: the release build, still (see Phase 1).
 
 ### Phase 5: Import from GitHub
@@ -196,9 +193,10 @@ Core rules: none.
 - 2026-12-03: Phase 4 started. Error bar wording from the human. Issue 19 joins Phase 4.
 - 2026-12-03: Phase 4 built: Material dialogs, the error bar, and a crashed page no longer takes Any down (issue 19 fixed).
 - 2026-12-03: from the human's review, the error bar became a floating card in a banner layout, with clearer details. A second pass dropped the stack's places and the Hide details button, and centred the headline on its icon. A third put the X on the headline row. Sending errors to an LLM for repair is noted under the Generator in the roadmap.
+- 2026-12-03: Phase 4 approved by the human.
 
 ## Handoff
 
-Phase 4 awaits the human's review. After their OK, Phase 5 is next, in a fresh session, with `docs/feature-forge.md`.
+Phase 5 is next, in a fresh session, with `docs/feature-forge.md`. It is the last phase; after it, finish the plan (`docs/feature-forge.md`, step 7).
 
 Phase 5 starts from: `AppStore.save` (`apps/`) and `AppInfo.sourceUrl`, which an import sets; `AppId.random()`, the only source of IDs (see Phase 2 findings); and `MainScreen` and `MainViewModel` (`ui/main/`) for the Import action. OkHttp and `mockwebserver3` are in the version catalog and used by `:llm`; `:app` needs them as its own dependencies. Ask the human for a public repo folder to try on the phone before starting. The spike code is on `spike/app-origins`; delete that branch when the plan is finished.
