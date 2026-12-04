@@ -157,12 +157,13 @@ private fun AppRow(
     modifier: Modifier = Modifier,
 ) {
     ListItem(
-        headlineContent = { Text(app.name) },
         // Merged, so TalkBack reads the name and description as one row.
         modifier = modifier.semantics(mergeDescendants = true) {}.clickable(onClick = onOpen),
         supportingContent = { Text(app.description) },
         trailingContent = { RowMenu(app.name, onDelete) },
-    )
+    ) {
+        Text(app.name)
+    }
 }
 
 @Composable
