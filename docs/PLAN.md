@@ -4,23 +4,22 @@ Status: DRAFT 2026-12-04.
 
 ## Goal
 
-Build roadmap step 3: let apps call LLMs and the network through Any, with the user's approval, while apps still never see keys or reach anything on their own. Three apps prove it: a home dashboard on the owner's LAN server, a weather app on Open-Meteo, and a small LLM chat.
+Build roadmap step 3: let apps call LLMs and the network through Any, with the user's approval, while apps still never see keys or reach anything on their own. Three sample apps prove it: a small LLM chat, a weather app on Open-Meteo, and a home dashboard on the owner's LAN server.
 
 ## Constraints
 
-- Apps call only through a script in Any's shell: `any.llm` and `any.fetch`. Their own network stays blocked by the three layers in `docs/technical-details.md`.
-- Any makes every call itself, in Kotlin. WebView's dead proxy and CSP do not change.
+- Apps call only through a script in Any's shell: `any.llm` and `any.fetch`. Their own network stays blocked by the three layers in `docs/technical-details.md`. WebView's dead proxy and CSP do not change.
+- Any makes every call itself, in Kotlin, with its own `OkHttpClient`: no proxy, no cookies, no redirects.
 - HTTPS only, and certificates are always checked, with no override. Off the home network, `frame.stungeye.com` still resolves to `192.168.1.230` (public `A` record), so the certificate is what stops a stranger's device at that address from answering.
-- Private addresses are blocked unless the host is marked local. Loopback (`127.0.0.0/8`, `::1`) is always blocked, marked or not.
-- No cookies are stored or sent.
-- Text bodies only. No binary, no streaming `fetch`, no WebSockets.
+- Private addresses are blocked unless the host is marked as on the home network. Loopback (`127.0.0.0/8`, `::1`) is always blocked, marked or not. The check is on the addresses the connection uses, so a lookup cannot change between check and connect.
+- Text bodies only. No binary, no streaming `fetch`, no WebSockets, no way for an app to cancel a call.
 - Not in this plan: the generator and its prompt, tokens or logins for services, binary bodies, the WebRTC gap (issue 17).
 
 ## Spec changes
 
-- `docs/spec/bridge.md` (new): the JavaScript API, model assignment, domain approval, limits, errors. Listed in `overview.md`'s feature table, and taken off Runtime's "Covers".
-- `docs/spec/overview.md`: the core rules on keys, models, and the network lose *(planned)*. The network rule gains the local-host mark and the loopback block. The roadmap's bridge note moves into `bridge.md`.
-- `docs/spec/runtime.md`: "Apps reach nothing outside their own origin" becomes "except through the bridge", with a link.
+- `docs/spec/bridge.md` (new): the JavaScript API and its error codes, model assignment, host approval and the home-network mark, limits, the dialogs and the app settings sheet, and what keeps approvals. Listed in `overview.md`'s feature table; Runtime's "Covers" loses "the bridge".
+- `docs/spec/overview.md`: the core rules on keys, models, and the network lose *(planned)*. The network rule becomes: "Apps reach the network only through Any. The user approves each host. Private addresses are blocked unless the user marks the host as on their home network, and loopback always is. No cookies are sent." Its "until the bridge" sentence goes. The roadmap's bridge note moves into `bridge.md`.
+- `docs/spec/runtime.md`: "Apps reach nothing outside their own origin" gains "except through the bridge (`bridge.md`)". The sample list names the three new samples.
 
 ## The JavaScript API
 
@@ -29,50 +28,115 @@ const text = await any.llm({ system, messages: [{ role: "user", text }], onText:
 const res = await any.fetch(url, { method, headers, body }); // { status, headers, text }
 ```
 
-A failure rejects with an `Error` whose `code` is one of `no-model`, `denied`, `offline`, `timeout`, `rate-limit`, `too-big`, `failed` (final list in `bridge.md`).
+A failure rejects with an `Error` whose `code` says why:
 
-## Phases (outline)
-
-1. **Bridge script and LLM calls.** The shell adds `any`. The first `any.llm` call asks which model the app uses (default preselected), and saves it. The top bar gets a menu to change it. Proof: the chat app.
-2. **`fetch` with domain approval.** The first call to a host asks "Let *name* reach *host*?". Allow or Deny is saved per app. Private addresses blocked. Proof: the weather app.
-3. **Local hosts.** The approval dialog's "This is on my home network" lets that host reach private addresses, checked when connecting. Proof: the dashboard app.
+| Code | When |
+| --- | --- |
+| `no-model` | The user cancelled the model question, or has no saved models |
+| `denied` | The user denied the host |
+| `private-address` | The host resolves to a private address and is not marked as on the home network, or to loopback |
+| `offline`, `timeout`, `rate-limit`, `too-big` | As named. `too-big` is `fetch` only |
+| `bad-request` | The call itself is wrong: not HTTPS, a bad URL, method, or header, or `messages` empty |
+| `failed` | Anything else. The message says what, in plain words, with the provider's text if it sent any |
 
 ## Starting point
 
-- `runtime/AppPage.kt` builds the shell. The bridge script goes in `<head>`, beside the error hook.
-- `runtime/AppWebView.kt` adds the `anyErrors` `WebMessageListener`, limited to the app's origin. The bridge uses one of its own, which can also reply to the page.
-- `ui/app/AppViewModel.kt` is the page's `PageListener`. Dialogs already survive rotation (`JsDialog.kt`).
-- `:llm`'s `LlmClient.stream` streams text, never throws, and keeps keys out of errors.
-- `apps/App.kt`: `AppInfo` is Any's copy of `app.json`.
-- `:app`'s `OkHttpClient` is for imports only.
+Kotlin paths are relative to `app/src/main/kotlin/com/stungeye/any/`.
 
-The dashboard's server is `arrakis` (repo `arrakis-server`): `https://frame.stungeye.com`, Caddy with a Let's Encrypt certificate (Cloudflare DNS-01), LAN clients only. APIs: `GET /api/air/readings`, `GET /api/net/readings`, `GET /api/pihole/blocking`, `POST /api/pihole/pause`. Pi-hole and Cloudflare both resolve the name to `192.168.1.230`. CORS does not matter, because Any makes the call, not the page.
+- `runtime/AppPage.kt` builds the shell. The bridge script goes in `<head>`, after the error hook.
+- `runtime/AppWebView.kt` adds the `anyErrors` `WebMessageListener`, limited to the app's origin. The bridge gets one of its own, `anyBridge`, and replies through the listener's `JavaScriptReplyProxy`.
+- `ui/app/AppViewModel.kt` is the page's `PageListener`, with one open JavaScript dialog in `AppUiState.Running`. `onClosed` runs when the WebView is destroyed, including a reload for a theme change.
+- `apps/FileAppStore.kt` keeps each app in `filesDir/apps/<id>/`, backed up. Saving an app rewrites only `app.html` and `app.json`.
+- `:llm`'s `LlmClient.stream` streams text, never throws, and scrubs keys from errors (`KeyLeakTest`). `LlmSettings` lists saved models and the default.
+- `:app`'s `OkHttpClient` is for imports only. The bridge gets its own.
+- Device tests: `testing/AppPages.kt` runs JavaScript in an app's page; `testing/OutsideServer.kt` counts TCP connections on loopback; `AppNetworkTest` proves the page alone reaches nothing.
+
+The dashboard's server is `arrakis` (repo `arrakis-server`): `https://frame.stungeye.com`, Caddy with a Let's Encrypt certificate (Cloudflare DNS-01), LAN clients only. APIs: `GET /api/air/readings`, `GET /api/net/readings`, `GET /api/pihole/blocking`, `POST /api/pihole/pause`. CORS does not matter, because Any makes the call, not the page.
 
 Open-Meteo needs no key: `api.open-meteo.com` for forecasts, `geocoding-api.open-meteo.com` for place names (a second host to approve).
+
+## Phases
+
+### Phase 1: Bridge script and LLM calls
+
+Goal: an app streams an LLM reply through Any, from the model the user assigned to it.
+Needs from the human: none at the start. At the end, try the chat sample on the phone.
+Core rules: *Generated apps never see API keys* and *Each app that needs an LLM uses one saved model, which the user assigns.* Tests named below.
+
+- [ ] `docs/spec/bridge.md`: write the Phase 1 rules; the rest stay *(planned)*.
+- [ ] `runtime/BridgeMessages.kt`: the JSON between page and Any. A call has an ID, a kind, and its arguments. Any answers with text parts, then one end: the result or an error code and message. JVM tests first: each kind and answer round-trips; a malformed call, an unknown kind, or a missing field reads as `bad-request` with the call's ID if it has one, and never throws.
+- [ ] `runtime/AppPage.kt`: the shell defines `any.llm` and `any.fetch` on a frozen `any`, after the error hook. Each call posts to `anyBridge` and settles from the answers; `onText` gets each part. JVM test first: the page has the script, and the fragment's line numbers still match `app.html`. `any.fetch` answers `failed` ("not built yet") until Phase 2.
+- [ ] `apps/AppGrants.kt` and `FileAppStore`: an app's assigned model and hosts, in `grants.json` in its folder. Saving the app (a re-import) leaves it alone; deleting the app deletes it. JVM tests first: read, write, missing file reads as empty, damaged file reads as empty and is replaced on the next write, survives a save, gone after delete.
+- [ ] `runtime/BridgeCalls.kt`: runs calls for one open app. Takes `LlmClient`, `LlmSettings`, the grants store, and a `BridgeQuestions` interface that asks the user and suspends for the answer. JVM tests first, with fakes:
+  - The first `llm` call asks for a model, with the default picked. The answer is saved and later calls do not ask.
+  - Cancel fails the call with `no-model`, and the next call asks again.
+  - No saved models: a notice, then `no-model`.
+  - An assigned model that was deleted counts as none, so the next call asks.
+  - Two calls waiting on the model share one question.
+  - Parts stream in order, then the full text. Each `LlmError` maps to its code. `BAD_KEY`'s message has no provider text.
+  - Closing the page cancels every call and every open question.
+- [ ] Key rule test: run `BridgeCalls` with the real `HttpLlmClient` against a fake provider that echoes the key in text and errors, and check that no answer to the page holds it. Reuse `:llm`'s test harness through test fixtures, or copy the smallest part.
+- [ ] `runtime/AppWebView.kt` and `ui/app/AppViewModel.kt`: wire `anyBridge` (app's origin only) to `BridgeCalls`, with the ViewModel as `BridgeQuestions`. Its questions wait in a queue, one shown at a time, in `AppUiState.Running`. Calls run in `viewModelScope`, so they carry on in the background and stop when the app is left. JVM tests first for the queue and for `onClosed`.
+- [ ] `ui/app/`: the model dialog ("Which model should *name* use?", Use / Cancel, the list readable by TalkBack and at large fonts), the no-model notice, and a top-bar menu with "App settings", which opens a sheet showing and changing the model. Robolectric tests first for each, from the stateless screen. Rotation keeps an open question (device test, beside `AppDialogsTest`).
+- [ ] Device test: `any.llm` round-trips from a page with a fake `LlmClient`, the reply streams to `onText`, and the page's own network is still blocked (`AppNetworkTest` passes unchanged).
+- [ ] Sample `chat`: a short chat that keeps the conversation in `localStorage` and streams replies. `app/src/main/assets/samples/chat/`.
+
+### Phase 2: `fetch` with host approval
+
+Goal: an app reads a public API through Any, on hosts the user allowed.
+Needs from the human: at the end, try the weather sample on the phone.
+Core rules: *Apps reach the network only through Any …* (the user approves each host; private addresses and loopback blocked; no cookies). Tests named below.
+
+- [ ] `docs/spec/bridge.md`: the Phase 2 rules lose *(planned)*.
+- [ ] `runtime/BridgeHttp.kt`: makes one `fetch`. Its own `OkHttpClient`: `Proxy.NO_PROXY`, no cookie jar, redirects off, 15 s to connect, 30 s in all, no retries. A `Dns` that drops calls whose addresses are private or loopback (`private-address`). JVM tests first, over HTTPS with `mockwebserver3` and `okhttp-tls`, and a fake `Dns`:
+  - Method, headers, and body reach the server; status, headers, and text come back.
+  - `http:`, a bad URL, a method not in the list, or a `Cookie` or `Host` header is `bad-request` before any connection.
+  - `Set-Cookie` never reaches the page, and no later call sends a cookie.
+  - A 3xx comes back as is, with its `Location`, and is not followed.
+  - Body over 1 MB or reply over 5 MB is `too-big`; a slow reply is `timeout`; no route is `offline`.
+  - A host resolving to `10/8`, `172.16/12`, `192.168/16`, `100.64/10`, `169.254/16`, `fc00::/7`, `fe80::/10`, IPv4-mapped forms, or loopback is `private-address`, with no connection made.
+  - A certificate the phone does not trust fails, with no way around it.
+- [ ] `runtime/BridgeCalls.kt`: `fetch` asks "Let *name* reach *host*?" for a new host, saves Allow or Deny in the grants, and fails a denied host with `denied` without asking again. Calls waiting on the same host share one question. JVM tests first.
+- [ ] `ui/app/`: the host dialog (Allow / Deny), and the app settings sheet's host list: Allowed or Denied, each removable. Robolectric tests first.
+- [ ] Device tests, the core rule on the real device: a page whose host is denied makes no connection (`OutsideServer` counts zero); a page whose host is allowed but resolves to loopback gets `private-address` and makes no connection.
+- [ ] Sample `weather`: search a place on `geocoding-api.open-meteo.com`, then show the current weather and a few days ahead from `api.open-meteo.com`. Saves the last place.
+
+### Phase 3: Home-network hosts
+
+Goal: an app reads the owner's LAN services, and only hosts the user marked can reach private addresses.
+Needs from the human: at the end, the dashboard sample on the phone on home Wi-Fi, then on mobile data.
+Core rules: the network rule's home-network mark and its loopback block. Tests named below.
+
+- [ ] `docs/spec/bridge.md` and `overview.md`: the Phase 3 rules lose *(planned)*.
+- [ ] `runtime/BridgeHttp.kt`: a host marked as on the home network may reach private addresses; loopback stays blocked. JVM tests first: marked host to `192.168.1.230` connects; unmarked is `private-address`; marked host to `127.0.0.1` is `private-address`.
+- [ ] The host dialog's "This is on my home network" box (unticked), and a "Home network" switch on each allowed host in the app settings sheet. Robolectric tests first. JVM test that the mark is saved and used by the next call.
+- [ ] Sample `home`: the dashboard. Air readings, internet health, and Pi-hole blocking from `frame.stungeye.com`, with a button for the 3-minute pause. Off the home network it shows a plain "Can't reach home" message.
+- [ ] Owner's check on the phone: on home Wi-Fi the dashboard fills in and the pause works; on mobile data it shows the message and nothing else breaks.
 
 ## Open questions
 
 1. Decided 2026-12-04: three proof apps: the home dashboard, an Open-Meteo weather app, and a small LLM chat.
-2. Decided 2026-12-04: one plan, three phases: LLM, then `fetch` with approval, then local hosts.
+2. Decided 2026-12-04: one plan, three phases: LLM, then `fetch` with approval, then home-network hosts.
 3. Decided 2026-12-04: the JavaScript API above.
 4. Decided 2026-12-04: the first LLM call asks for a model, default preselected. Cancel fails the call with `no-model`. A top-bar menu changes it.
 5. Decided 2026-12-04: the first call to a host asks Allow or Deny, with a "home network" checkbox. Saved per app, denials too. HTTPS only; the home services have real certificates.
 6. Decided 2026-12-04: the three proof apps are samples in `app/src/main/assets/samples/`. The repo (`stungeye/Any`) is public, so a phone that already copied the samples imports them from there once pushed.
-7. Decided 2026-12-04: the top-bar menu opens an app settings sheet: the model (change), and each host as Allowed, Allowed (home network), or Denied, each removable. A removed host asks again.
+7. Decided 2026-12-04: the top-bar menu opens an app settings sheet: the model (change), and each host as Allowed or Denied, each removable. A removed host asks again.
 8. Decided 2026-12-04: methods GET, POST, PUT, PATCH, DELETE, HEAD. Any header but `Cookie` and `Host`. Request body up to 1 MB, reply up to 5 MB, else `too-big`. 15 s to connect, 30 s in all, else `timeout`. Redirects are not followed; the app gets the 3xx and its `Location`.
 9. Decided 2026-12-04: no rate limit of Any's own. Calls carry on while Any is in the background. Leaving the app, or Android killing it, cancels them.
 10. Decided 2026-12-04: approvals and the model move with backup, like the app. Re-importing an app keeps them, like its saved data. Deleting the app deletes them.
-11. Open: dialog wording? Suggested: model: "Which model should *name* use?", saved models listed with the default picked, Use / Cancel. With no saved models: "*name* needs a model. Add one in Settings.", OK, and the call fails `no-model`. Host: "Let *name* reach *host*?", then "It can send what it holds there and read the answer.", an unticked "This is on my home network" box, Allow / Deny.
-12. Open: calls waiting on the same question? Suggested: one dialog at a time, the rest wait in turn. Calls waiting on the same host or the model share one answer. No sign that an app is calling.
-13. Open: an allowed host, not marked local, that resolves to a private address? Suggested: the call fails with code `private-address`. The app settings sheet's host row has a "Home network" switch, so the user can fix it there without removing the host.
-14. Open: how is it checked? Suggested: JVM tests, with HTTPS from `mockwebserver3` and `okhttp-tls`, for the address rules (through a fake DNS), limits, redirects, and headers. Robolectric for the dialogs and sheet. Device tests for the page-to-Kotlin path with a fake network behind it, and that the page still reaches nothing on its own and never sees a key. The owner checks the three apps on the phone: the dashboard on home Wi-Fi, and that it fails plainly on mobile data.
-15. Open: anything to cut? Suggested: nothing. Phase 3 is small, and the dashboard is the first app that needs it.
+11. Decided 2026-12-04: dialog wording: "Which model should *name* use?" (Use / Cancel); "*name* needs a model. Add one in Settings." (OK); "Let *name* reach *host*?" with "It can send what it holds there and read the answer." and an unticked "This is on my home network" (Allow / Deny).
+12. Decided 2026-12-04: one dialog at a time; calls waiting on the same host or the model share one answer. No sign that an app is calling.
+13. Decided 2026-12-04: an allowed, unmarked host that resolves to a private address fails with `private-address`. Each allowed host in the sheet has a "Home network" switch.
+14. Decided 2026-12-04: checks as in the phases: JVM for the network rules over HTTPS, Robolectric for dialogs and the sheet, device tests for the page path and the core rules, the owner on the phone for the three samples.
+15. Decided 2026-12-04: nothing cut.
+16. Decided 2026-12-04 (in writing the phases): a host is approved by name alone, lower case, so any port on it is covered. An IP address in the URL is a host like any other, still under the address rules. The `bad-request` code covers a call that is wrong in itself.
 
 ## Progress log
 
 - 2026-12-04: round 1 answered; draft started.
-- 2026-12-04: round 2 answered, all as suggested.
+- 2026-12-04: rounds 2 and 3 answered, all as suggested. Phases written.
 
 ## Handoff
 
-Planning, after round 2. Next: get answers to open questions 11 to 15. Then write the phases in full (tasks, tests first, core rules each touches) and ask for review.
+Planning is done; the plan waits for the human's review. Once accepted: set the status to `ACCEPTED`, write `docs/spec/bridge.md` and the `overview.md` and `runtime.md` changes with unbuilt rules marked *(planned)*, and commit them with the plan as `[docs] Plan the bridge`. Then a fresh session starts Phase 1 with `docs/feature-forge.md`: its first test is `BridgeMessages` round-tripping a call and its answers.
