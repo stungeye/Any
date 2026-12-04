@@ -64,19 +64,27 @@ fun newAppWebView(
     }
 
 /**
- * Stops the app while Any is out of sight: its timers, media, and other work. `onPause` alone does
- * not stop JavaScript. `pauseTimers` stops it in every WebView in Any, which is fine while only one
- * app runs at a time.
+ * Stops the app while Any is out of sight: its timers and other work. `onPause` alone does not stop
+ * JavaScript. `pauseTimers` stops it in every WebView in Any, which is fine while only one app runs
+ * at a time. Neither stops audio, so it is muted; it plays on silently.
  */
 fun WebView.pauseApp() {
     onPause()
     pauseTimers()
+    setMuted(true)
 }
 
 /** Undoes [pauseApp]. */
 fun WebView.resumeApp() {
+    setMuted(false)
     resumeTimers()
     onResume()
+}
+
+private fun WebView.setMuted(muted: Boolean) {
+    if (WebViewFeature.isFeatureSupported(WebViewFeature.MUTE_AUDIO)) {
+        WebViewCompat.setAudioMuted(this, muted)
+    }
 }
 
 /**

@@ -20,7 +20,7 @@ Running an app:
 - Tapping an app opens it full-screen under a thin top bar with its name and a back arrow. Back returns to the list.
 - Any builds the page from its own shell and the app's fragment. The base CSS styles plain HTML in Any's colours, light or dark as the phone is. Text follows the phone's font size.
 - Rotation keeps the app as it is. If Android kills Any in the background, the app starts again from the beginning. Switching between light and dark, or changing the font size, also starts it again, in the new colours or size.
-- While Any is in the background, the running app's timers stop. They go on when Any comes back. Audio keeps playing (issue 22).
+- While Any is in the background, the running app's timers stop. They go on when Any comes back. Audio is muted, but plays on silently, so it comes back further along.
 - An app whose files cannot be read shows "This app could not be opened."
 - `alert`, `confirm`, and `prompt` show as Any's own dialogs. The app waits until one is answered. Rotation keeps an open dialog.
 - An uncaught error or rejected promise shows a bar: "Something went wrong in this app." More errors before it is dismissed add a count, such as "(3 errors)". The bar floats over the bottom of the app. Details shows the first error's message, its line and column in `app.html`, and the named functions that led to it. The X dismisses the bar.

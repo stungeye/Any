@@ -8,6 +8,10 @@ import androidx.compose.ui.test.performClick
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
+import com.stungeye.any.apps.AppId
+import com.stungeye.any.testing.appWebView
 import com.stungeye.any.testing.awaitInApp
 import com.stungeye.any.testing.deviceTestApp
 import com.stungeye.any.testing.evaluateInApp
@@ -16,7 +20,9 @@ import com.stungeye.any.testing.tapAppInList
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -110,6 +116,27 @@ class RunAppTest {
             val longestGap = scenario.evaluateInApp(ticker.info.id, "longestGap")!!.toInt()
             assertTrue("The longest gap was $longestGap ms", longestGap >= 4_000)
         }
+    }
+
+    @Test
+    fun goingToTheBackground_mutesTheApp_andComingBack_unmutesIt() {
+        assumeTrue(WebViewFeature.isFeatureSupported(WebViewFeature.MUTE_AUDIO))
+        runBlocking { any.apps.save(counter) }
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            openCounter(scenario)
+
+            scenario.moveToState(Lifecycle.State.CREATED)
+            assertTrue("Muted while away", scenario.isAppMuted(counter.info.id))
+
+            scenario.moveToState(Lifecycle.State.RESUMED)
+            assertFalse("Muted after coming back", scenario.isAppMuted(counter.info.id))
+        }
+    }
+
+    private fun ActivityScenario<MainActivity>.isAppMuted(id: AppId): Boolean {
+        var muted = false
+        onActivity { muted = WebViewCompat.isAudioMuted(checkNotNull(it.appWebView(id))) }
+        return muted
     }
 
     private fun openCounter(scenario: ActivityScenario<MainActivity>) {
