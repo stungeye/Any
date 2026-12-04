@@ -11,6 +11,7 @@ import androidx.navigation3.ui.NavDisplay
 import com.stungeye.any.apps.AppId
 import com.stungeye.any.apps.AppStore
 import com.stungeye.any.apps.AssetReader
+import com.stungeye.any.apps.ImportResult
 import com.stungeye.any.runtime.NetworkLock
 import com.stungeye.any.ui.app.AppRoute
 import com.stungeye.any.ui.app.AppViewModel
@@ -34,6 +35,7 @@ fun MainNavigation(
     apps: AppStore,
     copySamples: suspend () -> Unit,
     wipeAppData: suspend (AppId) -> Unit,
+    importApp: suspend (String) -> ImportResult,
     networkLock: NetworkLock,
     assets: AssetReader,
 ) {
@@ -52,7 +54,8 @@ fun MainNavigation(
             entryProvider {
                 entry<Main> {
                     MainRoute(
-                        viewModel = viewModel { MainViewModel(apps, copySamples, wipeAppData) },
+                        viewModel =
+                            viewModel { MainViewModel(apps, copySamples, wipeAppData, importApp) },
                         onOpenSettings = { backStack.open(from = Main, to = Settings) },
                         onOpenApp = { backStack.open(from = Main, to = OpenApp.of(it)) },
                     )

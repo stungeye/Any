@@ -1,6 +1,6 @@
 # Plan: App runtime
 
-Status: ACCEPTED 2026-12-02. Phase 5 is next.
+Status: Phase 5 awaiting review.
 
 ## Goal
 
@@ -160,12 +160,21 @@ Findings:
 ### Phase 5: Import from GitHub
 
 Goal: paste a public GitHub folder URL and get the app.
-Needs from the human: a public repo folder to try on the phone.
+Needs from the human: a public repo folder to try on the phone. Decided 2026-12-03: Any's own Tally sample, `https://github.com/stungeye/Any/tree/main/app/src/main/assets/samples/tally`.
 Core rules: none.
 
-- [ ] `apps/GitHubFolder.kt`: parses `github.com/<owner>/<repo>/tree/<branch>/<path>` into raw file URLs. Tests: good URLs, a branch with `/`, other hosts, and junk.
-- [ ] `apps/AppImporter.kt`: fetches both files with OkHttp, checks them, and saves or updates the app. Tests with `MockWebServer`: each rejection in Constraints, a new import, and a re-import that keeps the ID.
-- [ ] An Import action on the main screen, with a URL field, progress, and the error messages.
+- [x] `apps/GitHubFolder.kt`: parses `github.com/<owner>/<repo>/tree/<branch>/<path>` into raw file URLs. Tests: good URLs, a branch with `/`, other hosts, and junk.
+- [x] `apps/AppImporter.kt`: fetches both files with OkHttp, checks them, and saves or updates the app. Tests with `MockWebServer`: each rejection in Constraints, a new import, and a re-import that keeps the ID.
+- [x] An Import action on the main screen, with a URL field, progress, and the error messages.
+
+Findings:
+
+- A tidying first: `AppManifest.toInfo` builds Any's copy, for the samples and imports.
+- In `app.json`, only `name` is required now; `formatVersion` defaults to 1 and `description` to empty. Unknown fields, such as an `id`, are ignored. The plan rejects only a missing name, so the rest needed defaults.
+- GitHub answers 404 for a private repo, so "not found" and "not public" share one message. Two more failures had no message in the plan: GitHub answering with another error (such as 429), and a failed save.
+- A done message ("Imported *name*." or "Updated *name*.") shows after an import, so a re-import that changes nothing visible still says it worked. Not in the plan's task list.
+- `MainViewModel` used to replace the whole state when it re-read the list, which would close an open import dialog when a delete finished. It now updates only the list.
+- Not checked: the release build, still (see Phase 1). The smoke test gains an import step, which also checks R8 with `AppManifest`'s defaults and OkHttp in `:app`.
 
 ## Open questions
 
@@ -194,9 +203,11 @@ Core rules: none.
 - 2026-12-03: Phase 4 built: Material dialogs, the error bar, and a crashed page no longer takes Any down (issue 19 fixed).
 - 2026-12-03: from the human's review, the error bar became a floating card in a banner layout, with clearer details. A second pass dropped the stack's places and the Hide details button, and centred the headline on its icon. A third put the X on the headline row. Sending errors to an LLM for repair is noted under the Generator in the roadmap.
 - 2026-12-03: Phase 4 approved by the human.
+- 2026-12-03: Phase 5 started. The human picked Any's own Tally sample folder for the phone check.
+- 2026-12-03: Phase 5 built: import from a public GitHub folder, with a done message and a message for each failure.
 
 ## Handoff
 
-Phase 5 is next, in a fresh session, with `docs/feature-forge.md`. It is the last phase; after it, finish the plan (`docs/feature-forge.md`, step 7).
+Phase 5 awaits the human's review. It is the last phase; once it is approved, finish the plan (`docs/feature-forge.md`, step 7), and delete the `spike/app-origins` branch.
 
-Phase 5 starts from: `AppStore.save` (`apps/`) and `AppInfo.sourceUrl`, which an import sets; `AppId.random()`, the only source of IDs (see Phase 2 findings); and `MainScreen` and `MainViewModel` (`ui/main/`) for the Import action. OkHttp and `mockwebserver3` are in the version catalog and used by `:llm`; `:app` needs them as its own dependencies. Ask the human for a public repo folder to try on the phone before starting. The spike code is on `spike/app-origins`; delete that branch when the plan is finished.
+To try it: tap the import button on the main screen and paste `https://github.com/stungeye/Any/tree/main/app/src/main/assets/samples/tally`.

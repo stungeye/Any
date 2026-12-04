@@ -14,6 +14,21 @@
     <string name="main_app_options">Options for %1$s</string>
     <string name="main_delete_question">Delete %1$s?</string>
     <string name="main_delete_explanation">Its saved data is deleted too. The data cannot be restored.</string>
+    <string name="main_import">Import from GitHub</string>
+    <string name="main_import_explanation">Paste the URL of a folder in a public GitHub repo. It must hold app.json and app.html.</string>
+    <string name="main_import_url">Folder URL</string>
+    <string name="main_import_button">Import</string>
+    <string name="main_importing">Importing</string>
+    <string name="main_imported">Imported %1$s.</string>
+    <string name="main_import_updated">Updated %1$s.</string>
+    <string name="import_not_a_github_folder">This is not the URL of a GitHub folder. It looks like https://github.com/owner/repo/tree/main/folder</string>
+    <string name="import_not_found">No app was found there. Check the URL, and that the repo is public.</string>
+    <string name="import_offline">Could not reach GitHub. Check the connection.</string>
+    <string name="import_github_error">GitHub did not send the app. Try again later.</string>
+    <string name="import_html_too_big">app.html is over 1 MB.</string>
+    <string name="import_bad_manifest">app.json could not be read, or has no name.</string>
+    <string name="import_whole_page">app.html is a whole page. It must be only what goes inside &lt;body&gt;.</string>
+    <string name="import_not_saved">The app could not be saved.</string>
 
     <string name="app_could_not_open">This app could not be opened.</string>
     <string name="app_cannot_keep_offline">Apps cannot open, because this phone\'s WebView cannot keep them offline. Updating Android System WebView may fix this.</string>

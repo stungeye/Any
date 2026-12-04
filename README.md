@@ -1,10 +1,10 @@
 # Any
 
-Any is a Kotlin Android app that makes small personal apps from a text description. What it does and why is in `docs/spec/overview.md`. Today it lists stored apps, with three samples on first launch, runs each in its own WebView origin, and has the LLM provider and model settings. Apps cannot reach the network or LLMs yet.
+Any is a Kotlin Android app that makes small personal apps from a text description. What it does and why is in `docs/spec/overview.md`. Today it lists stored apps, with three samples on first launch, imports apps from public GitHub folders, runs each in its own WebView origin, and has the LLM provider and model settings. Apps cannot reach the network or LLMs yet.
 
 ## Screens
 
-- **Main:** lists apps by name, with each one's description. Tapping a row opens the app. A row's menu deletes the app and its saved data after a confirm. The gear opens Settings.
+- **Main:** lists apps by name, with each one's description. Tapping a row opens the app. A row's menu deletes the app and its saved data after a confirm. The import button imports an app from a public GitHub folder. The gear opens Settings.
 - **App:** runs one app full-screen in a WebView, under a thin bar with its name and a back arrow.
 - **Settings:** lists LLM providers and whether each has a key, then saved models. A radio button picks the default model.
 - **Provider:** adds, edits, or deletes a provider and its key.
@@ -36,7 +36,7 @@ There are two modules. `:app` is the app. `:llm` is a library that talks to LLM 
 Kotlin source root: `app/src/main/kotlin/com/stungeye/any/`.
 
 - Entry point: `MainActivity.kt`, with `AnyApplication.kt` holding the `Llm` and the app store
-- Stored apps: `apps/`, with the samples in `app/src/main/assets/samples/`
+- Stored apps: `apps/` (the store, the samples, and import), with the samples in `app/src/main/assets/samples/`
 - Running apps: `runtime/` (the page, its requests, the WebView, the data wipe), with the base CSS in `app/src/main/assets/any/`
 - Navigation: `Navigation.kt` (back stack and destinations) and `NavigationKeys.kt` (one key per destination)
 - Screens: `ui/<feature>/`, with the theme in `ui/theme/`

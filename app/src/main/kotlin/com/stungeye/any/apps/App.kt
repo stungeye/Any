@@ -16,9 +16,13 @@ value class AppId(val value: String) {
 /** The version of Any's shell that new apps are written for. */
 const val SHELL_VERSION = 1
 
-/** `app.json` as the app's author writes it. */
+/** `app.json` as the app's author writes it. Only the name is required. */
 @Serializable
-data class AppManifest(val formatVersion: Int, val name: String, val description: String) {
+data class AppManifest(
+    val formatVersion: Int = 1,
+    val name: String,
+    val description: String = "",
+) {
     /** Any's copy, written for the current shell. */
     fun toInfo(id: AppId, created: Instant, updated: Instant, sourceUrl: String? = null) =
         AppInfo(

@@ -15,8 +15,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -30,6 +33,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.stungeye.any.R
 import com.stungeye.any.apps.AppId
+import com.stungeye.any.apps.ImportProblem
 import com.stungeye.any.ui.common.DeleteDialog
 import com.stungeye.any.ui.theme.AnyTheme
 
@@ -48,6 +52,10 @@ fun MainRoute(
         onAskToDelete = viewModel::askToDelete,
         onCancelDelete = viewModel::cancelDelete,
         onConfirmDelete = viewModel::confirmDelete,
+        onOpenImport = viewModel::openImport,
+        onImport = viewModel::import,
+        onCancelImport = viewModel::cancelImport,
+        onImportedShown = viewModel::importedShown,
         modifier = modifier,
     )
 }
@@ -61,14 +69,39 @@ fun MainScreen(
     onAskToDelete: (AppId) -> Unit,
     onCancelDelete: () -> Unit,
     onConfirmDelete: () -> Unit,
+    onOpenImport: () -> Unit,
+    onImport: (String) -> Unit,
+    onCancelImport: () -> Unit,
+    onImportedShown: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val snackbarHostState = remember { SnackbarHostState() }
+    val imported = (state as? MainUiState.Content)?.imported
+    val importedText = imported?.let {
+        stringResource(
+            if (it.isUpdate) R.string.main_import_updated else R.string.main_imported,
+            it.name,
+        )
+    }
+    LaunchedEffect(imported) {
+        if (importedText != null) {
+            snackbarHostState.showSnackbar(importedText)
+            onImportedShown()
+        }
+    }
     Scaffold(
         modifier = modifier,
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             CenterAlignedTopAppBar(
                 title = { Text(stringResource(R.string.app_name)) },
                 actions = {
+                    IconButton(onClick = onOpenImport) {
+                        Icon(
+                            painterResource(R.drawable.ic_import),
+                            stringResource(R.string.main_import),
+                        )
+                    }
                     IconButton(onClick = onOpenSettings) {
                         Icon(
                             painterResource(R.drawable.ic_settings),
@@ -107,6 +140,9 @@ fun MainScreen(
                         onYes = onConfirmDelete,
                         onNo = onCancelDelete,
                     )
+                }
+                state.importForm?.let { form ->
+                    ImportDialog(form = form, onImport = onImport, onCancel = onCancelImport)
                 }
             }
         }
@@ -164,13 +200,13 @@ private fun MainScreenPreview() {
             AppItem(AppId("a1"), "Grid Flip", "Tap a tile to flip it and its neighbours."),
             AppItem(AppId("a2"), "Tally", "Count things with one tap."),
         )
-    AnyTheme { MainScreen(MainUiState.Content(apps), {}, {}, {}, {}, {}) }
+    AnyTheme { MainScreen(MainUiState.Content(apps), {}, {}, {}, {}, {}, {}, {}, {}, {}) }
 }
 
 @Preview(name = "Empty", showSystemUi = true)
 @Composable
 private fun MainScreenEmptyPreview() {
-    AnyTheme { MainScreen(MainUiState.Content(emptyList()), {}, {}, {}, {}, {}) }
+    AnyTheme { MainScreen(MainUiState.Content(emptyList()), {}, {}, {}, {}, {}, {}, {}, {}, {}) }
 }
 
 @Preview(name = "Asking to delete", showSystemUi = true)
@@ -178,6 +214,57 @@ private fun MainScreenEmptyPreview() {
 private fun MainScreenAskingPreview() {
     val tally = AppItem(AppId("a1"), "Tally", "Count things with one tap.")
     AnyTheme {
-        MainScreen(MainUiState.Content(listOf(tally), askingToDelete = tally), {}, {}, {}, {}, {})
+        MainScreen(
+            MainUiState.Content(listOf(tally), askingToDelete = tally),
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+        )
+    }
+}
+
+@Preview(name = "Import failed", showSystemUi = true)
+@Composable
+private fun MainScreenImportFailedPreview() {
+    val form = ImportForm(problem = ImportProblem.NOT_FOUND)
+    AnyTheme {
+        MainScreen(
+            MainUiState.Content(emptyList(), importForm = form),
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+        )
+    }
+}
+
+@Preview(name = "Importing", showSystemUi = true)
+@Composable
+private fun MainScreenImportingPreview() {
+    val form = ImportForm(inProgress = true)
+    AnyTheme {
+        MainScreen(
+            MainUiState.Content(emptyList(), importForm = form),
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+        )
     }
 }

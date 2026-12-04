@@ -139,6 +139,7 @@ dependencies {
     val composeBom = platform(libs.androidx.compose.bom)
     implementation(project(":llm"))
     implementation(libs.kotlinx.serialization.json)
+    implementation(libs.okhttp)
 
     implementation(composeBom)
     androidTestImplementation(composeBom)
@@ -164,6 +165,7 @@ dependencies {
     testImplementation(libs.androidx.test.ext.junit)
     testImplementation(libs.robolectric)
     testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.okhttp.mockwebserver3)
 
     // Instrumented tests: jUnit rules and runners
     androidTestImplementation(libs.androidx.test.runner)

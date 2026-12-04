@@ -36,9 +36,10 @@ Isolation and network:
 
 Import:
 
-- Pasting the URL of a folder in a public GitHub repo imports the app in it. Only branch names without `/` work. *(planned)*
-- Importing the same URL again updates that app and keeps its saved data. A different URL makes a new app, even with the same name. *(planned)*
-- An import fails with a plain message if the folder is not found, the repo is not public, the phone is offline, `app.html` is over 1 MB, `app.json` does not parse or has no name, or `app.html` is a whole page rather than a fragment. *(planned)*
+- The main screen's import button asks for the URL of a folder in a public GitHub repo, such as `https://github.com/owner/repo/tree/main/apps/tally`, and imports the app in it. Only branch names without `/` work. A bar shows while it imports; Cancel stops it.
+- Importing the same folder again updates that app and keeps its saved data. The same folder written another way (without `https://`, with `www.` or a trailing `/`) counts as the same. A different folder makes a new app, even with the same name.
+- When it is done, the dialog closes and a message says "Imported *name*." or "Updated *name*."
+- An import fails with a plain message under the URL, and changes nothing, if the URL is not a GitHub folder, the folder or a file is not found or the repo is not public (GitHub answers the same for both), the phone is offline, GitHub answers with another error, `app.html` is over 1 MB, `app.json` does not parse or has no name, or `app.html` is a whole page rather than a fragment (it has `<!doctype` or an `<html>` tag).
 
 ## Contracts
 
@@ -49,6 +50,8 @@ An app is a folder with two files. The author writes:
 ```json
 { "formatVersion": 1, "name": "Tally", "description": "Count things with one tap." }
 ```
+
+Only `name` is needed. `formatVersion` is 1 if left out, and `description` is empty. Other fields are ignored, so an `id` in an imported `app.json` is never used.
 
 `app.html`, a fragment that Any puts inside `<body>`. Use `header`, `main`, and `footer` for the frame; only `main` scrolls. Any's top bar shows the app's name, so the page does not repeat it.
 
@@ -82,3 +85,4 @@ Any adds its own fields to its copy of `app.json`: the app's ID, created and upd
 - 2026-12-02: import from public repos only. Private repos need a stored token, which waits for Sync.
 - 2026-12-02: the WebRTC gap is accepted for now, because the only full fix is a second APK with no `INTERNET` permission. Revisit before any public release.
 - 2026-12-03: the error bar keeps the first error since it was last dismissed, and counts the rest. The first is usually the cause.
+- 2026-12-03: an imported app is matched to an earlier import by its folder URL, written one way. GitHub's own names (owner, repo, branch, path) are kept as typed, so a change of case makes a new app.

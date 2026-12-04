@@ -15,13 +15,15 @@ The main screen lists apps from `AppStore`, and the App screen runs one in a Web
 
 | Piece              | File                    | Job                                              |
 | ------------------ | ----------------------- | ------------------------------------------------ |
-| `AnyApplication`   | `AnyApplication.kt`     | Builds the one `Llm`, the `AppStore`, `SampleApps`, the asset reader, `AppDataWiper`, and `NetworkLock` in the process |
+| `AnyApplication`   | `AnyApplication.kt`     | Builds the one `Llm`, the `AppStore`, `SampleApps`, `AppImporter`, the asset reader, `AppDataWiper`, and `NetworkLock` in the process |
 | `MainActivity`     | `MainActivity.kt`       | Edge-to-edge, `AnyTheme`, hosts `MainNavigation` with the `Llm` settings, keys, and client, and the apps' pieces |
 | `MainNavigation`   | `Navigation.kt`         | Navigation 3 back stack, `NavDisplay` entries, a ViewModel store for each entry |
 | Navigation keys    | `NavigationKeys.kt`     | One `@Serializable` `NavKey` per destination     |
 | App types          | `apps/App.kt`           | `AppId`, `AppManifest` (the author's `app.json`), `AppInfo` (Any's copy), `App`, and `SHELL_VERSION` |
 | `AppStore`         | `apps/AppStore.kt`, `apps/FileAppStore.kt` | List, read, save, and delete apps in their folders |
 | `SampleApps`       | `apps/SampleApps.kt`    | Copies the samples from `assets/samples/` on first launch |
+| `GitHubFolder`     | `apps/GitHubFolder.kt`  | Reads a GitHub folder URL, writes it one way, and gives its files' raw URLs |
+| `AppImporter`      | `apps/AppImporter.kt`   | Fetches a folder's `app.json` and `app.html`, checks them, and saves a new app or updates the one from the same folder |
 | App page           | `runtime/AppPage.kt`    | Builds the whole page: Any's shell, the theme's colours as `--any-*` CSS variables, and the app's fragment |
 | `AppRequests`      | `runtime/AppRequests.kt` | The app's origin, the answer to every request its page makes (the page, the base CSS, or 404), and the CSP header sent with each |
 | App WebView        | `runtime/AppWebView.kt` | Builds a WebView for one app: its settings, request interceptor, navigation block, the script that removes WebRTC, and the hooks for dialogs, errors, and crashes |
@@ -29,7 +31,7 @@ The main screen lists apps from `AppStore`, and the App screen runs one in a Web
 | `NetworkLock`      | `runtime/NetworkLock.kt` | Sets WebView's dead proxy once. No app opens until it has |
 | `AppDataWiper`     | `runtime/AppDataWiper.kt` | Deletes an app's WebView data: a wipe page at its origin, then `deleteOrigin` |
 | Base CSS           | `assets/any/`           | Pico 2.1.1's classless build (MIT, unmodified), and `any.css`: Any's colours over Pico's, and the app frame |
-| Main screen        | `ui/main/`              | Lists apps. A tap opens one; a row menu deletes one after a confirm. The gear opens Settings |
+| Main screen        | `ui/main/`              | Lists apps. A tap opens one; a row menu deletes one after a confirm. The import dialog (`ImportDialog.kt`) imports one. The gear opens Settings |
 | App screen         | `ui/app/`               | Runs one app under a thin top bar, with its dialogs (`JsDialog.kt`) and error bar (`ErrorBar.kt`). `PageThemes.kt` maps Material's colours to the page's |
 | Settings           | `ui/settings/`          | Lists providers and whether each has a key, and models with the default |
 | Provider form      | `ui/provider/`          | Adds, edits, and deletes a provider and its key  |
@@ -124,6 +126,7 @@ These are the target shape for all new code, and the one place they are written 
 - A format names the header the key goes in, but never holds the key. A key is trimmed when read. One with any character that is not visible ASCII is a bad key, and is never put in a header, because OkHttp's error for a bad header value would quote it.
 - `:llm` declares `INTERNET`. OkHttp's Android build declares it too, and adds an `androidx.startup` initializer to the merged manifest.
 - JVM tests call a fake provider over HTTPS with `mockwebserver3` and `okhttp-tls` (`ClientHarness`). `LlmClientFormatTest` and `KeyLeakTest` run once for each format in `FormatFixture.kt`.
+- `:app` has its own `OkHttpClient`, with OkHttp's defaults, for imports only. `AppImporter` fetches from `raw.githubusercontent.com`; tests pass a `MockWebServer` URL in its place. It reads at most 1 MB and one byte of each file, so a large file is never held whole. A blocking call is not stopped by Cancel: the import runs on until the call ends, and its result is dropped.
 
 ## App runtime
 
@@ -144,6 +147,8 @@ These are the target shape for all new code, and the one place they are written 
 - `AppDataWiper` runs its wipe page in a WebView that is never shown, with a JavaScript interface it calls when done. It waits at most 10 seconds, then calls `deleteOrigin` either way. An app's ID is never reused, so data a failed wipe leaves cannot be reached by any app.
 - `MainViewModel` takes an app off the list as soon as the delete is confirmed, so it cannot be opened or deleted again while its data is wiped. It wipes the data before deleting the folder, so if Any stops halfway the app is listed again on the next launch, and deleting it again finishes the job. A wipe that throws, such as with no WebView, still lets the folder be deleted.
 - `OpenApp` carries a `visit`, like the form keys, so an app that is still closing is never reused.
+- `MainViewModel` updates only the list when it reads the apps again, so a delete that ends while a dialog is open leaves the dialog alone. When an import is cancelled, it waits for the import to stop, then reads the list, because the app may have been saved by then.
+- An imported app's ID comes from `AppId.random()`, like every other. `AppImporter` matches an earlier import by `AppInfo.sourceUrl`, which is `GitHubFolder.url`.
 
 ## Manifest
 

@@ -40,6 +40,7 @@ class MainNavigationTest {
                     FakeAppStore(),
                     copySamples = {},
                     wipeAppData = {},
+                    importApp = { error("Not expected") },
                     networkLock = { true },
                     assets = { "" },
                 )

@@ -1,6 +1,7 @@
 package com.stungeye.any
 
 import android.app.Application
+import com.stungeye.any.apps.AppImporter
 import com.stungeye.any.apps.AppStore
 import com.stungeye.any.apps.AssetReader
 import com.stungeye.any.apps.FileAppStore
@@ -10,6 +11,7 @@ import com.stungeye.any.runtime.NetworkLock
 import com.stungeye.any.runtime.WebViewNetworkLock
 import com.stungeye.llm.Llm
 import java.io.File
+import okhttp3.OkHttpClient
 
 class AnyApplication : Application() {
     /** The only one in the process, because it caches what it reads. */
@@ -28,6 +30,8 @@ class AnyApplication : Application() {
             copiedMarker = File(filesDir, "samples-copied"),
         )
     }
+
+    val appImporter: AppImporter by lazy { AppImporter(apps, OkHttpClient()) }
 
     val appDataWiper: AppDataWiper by lazy { AppDataWiper(this, assetReader) }
 
