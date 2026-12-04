@@ -95,18 +95,20 @@ class AppViewModel(
     }
 
     override suspend fun askForModel(models: List<SavedModel>, picked: SavedModelId?) =
-        ask(BridgeQuestion.Model(models, picked))
+        (ask(BridgeQuestion.Model(models, picked)) as? QuestionAnswer.UseModel)?.model
 
     override suspend fun tellNoModels() {
         ask(BridgeQuestion.NoModels)
     }
 
-    /** Answers the question shown: with the model picked, or null for Cancel or OK. */
-    fun answerQuestion(model: SavedModelId?) {
+    /** Answers the question shown. */
+    fun answerQuestion(answer: QuestionAnswer) {
         val open = questions.removeFirstOrNull() ?: return
         showFirstQuestion()
-        if (model != null) updateRunning { it.copy(settings = it.settings?.copy(model = model)) }
-        open.answer.complete(model)
+        if (answer is QuestionAnswer.UseModel) {
+            updateRunning { it.copy(settings = it.settings?.copy(model = answer.model)) }
+        }
+        open.answer.complete(answer)
     }
 
     fun openAppSettings() {
@@ -147,7 +149,7 @@ class AppViewModel(
     /**
      * Waits in turn, then until the user answers. A call that is cancelled takes its question away.
      */
-    private suspend fun ask(question: BridgeQuestion): SavedModelId? {
+    private suspend fun ask(question: BridgeQuestion): QuestionAnswer {
         val open = OpenQuestion(question)
         questions.addLast(open)
         showFirstQuestion()
@@ -167,6 +169,6 @@ class AppViewModel(
     }
 
     private class OpenQuestion(val question: BridgeQuestion) {
-        val answer = CompletableDeferred<SavedModelId?>()
+        val answer = CompletableDeferred<QuestionAnswer>()
     }
 }

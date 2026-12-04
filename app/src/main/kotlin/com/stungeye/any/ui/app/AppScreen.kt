@@ -77,7 +77,7 @@ fun AppScreen(
     onBack: () -> Unit,
     onAnswerDialog: (String?) -> Unit,
     onDismissErrors: () -> Unit,
-    onAnswerQuestion: (SavedModelId?) -> Unit,
+    onAnswerQuestion: (QuestionAnswer) -> Unit,
     onOpenAppSettings: () -> Unit,
     onChooseModel: (SavedModelId) -> Unit,
     onCloseAppSettings: () -> Unit,

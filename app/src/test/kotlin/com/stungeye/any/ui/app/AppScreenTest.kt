@@ -35,7 +35,7 @@ class AppScreenTest {
     private var backs = 0
     private val answers = mutableListOf<String?>()
     private var dismissals = 0
-    private val questionAnswers = mutableListOf<SavedModelId?>()
+    private val questionAnswers = mutableListOf<QuestionAnswer>()
     private var settingsOpened = 0
     private val modelsChosen = mutableListOf<SavedModelId>()
     private var settingsClosed = 0
@@ -199,7 +199,7 @@ class AppScreenTest {
         composeTestRule.onNodeWithText("Fast").performClick()
         composeTestRule.onNodeWithText("Use").performClick()
 
-        assertEquals(listOf<SavedModelId?>(FAST.id), questionAnswers)
+        assertEquals(listOf<QuestionAnswer>(QuestionAnswer.UseModel(FAST.id)), questionAnswers)
     }
 
     @Test
@@ -208,7 +208,7 @@ class AppScreenTest {
 
         composeTestRule.onNodeWithText("Cancel").performClick()
 
-        assertEquals(listOf<SavedModelId?>(null), questionAnswers)
+        assertEquals(listOf<QuestionAnswer>(QuestionAnswer.Dismissed), questionAnswers)
     }
 
     @Test
@@ -219,7 +219,7 @@ class AppScreenTest {
         composeTestRule.onNodeWithText("Smart").performClick()
         composeTestRule.onNodeWithText("Use").performClick()
 
-        assertEquals(listOf<SavedModelId?>(SMART.id), questionAnswers)
+        assertEquals(listOf<QuestionAnswer>(QuestionAnswer.UseModel(SMART.id)), questionAnswers)
     }
 
     @Test
@@ -234,7 +234,10 @@ class AppScreenTest {
         composeTestRule.onNodeWithText("Model 12").performScrollTo().performClick()
         composeTestRule.onNodeWithText("Use").assertIsDisplayed().performClick()
 
-        assertEquals(listOf<SavedModelId?>(models.last().id), questionAnswers)
+        assertEquals(
+            listOf<QuestionAnswer>(QuestionAnswer.UseModel(models.last().id)),
+            questionAnswers,
+        )
     }
 
     @Test
@@ -246,7 +249,7 @@ class AppScreenTest {
             .assertIsDisplayed()
         composeTestRule.onNodeWithText("OK").performClick()
 
-        assertEquals(listOf<SavedModelId?>(null), questionAnswers)
+        assertEquals(listOf<QuestionAnswer>(QuestionAnswer.Dismissed), questionAnswers)
     }
 
     @Test

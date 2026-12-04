@@ -44,5 +44,14 @@ sealed interface BridgeQuestion {
     data object NoModels : BridgeQuestion
 }
 
+/** How the user answered a [BridgeQuestion]. */
+sealed interface QuestionAnswer {
+    /** Use, with the model picked. */
+    data class UseModel(val model: SavedModelId) : QuestionAnswer
+
+    /** Cancel, OK, or the dialog dismissed. */
+    data object Dismissed : QuestionAnswer
+}
+
 /** The App settings sheet: the saved [models], and the app's [model], if it has one. */
 data class AppSettings(val models: List<SavedModel>, val model: SavedModelId?)

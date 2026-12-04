@@ -236,7 +236,7 @@ class AppViewModelTest {
             viewModel.running().question,
         )
 
-        viewModel.answerQuestion(FAST.id)
+        viewModel.answerQuestion(QuestionAnswer.UseModel(FAST.id))
         runCurrent()
 
         assertEquals(FAST.id, answer.await())
@@ -252,7 +252,7 @@ class AppViewModelTest {
         assertEquals(BridgeQuestion.NoModels, viewModel.running().question)
         assertFalse(told.isCompleted)
 
-        viewModel.answerQuestion(null)
+        viewModel.answerQuestion(QuestionAnswer.Dismissed)
         runCurrent()
 
         assertTrue(told.isCompleted)
@@ -268,14 +268,14 @@ class AppViewModelTest {
 
         assertEquals(BridgeQuestion.Model(listOf(FAST), FAST.id), viewModel.running().question)
 
-        viewModel.answerQuestion(FAST.id)
+        viewModel.answerQuestion(QuestionAnswer.UseModel(FAST.id))
         runCurrent()
 
         assertEquals(FAST.id, first.await())
         assertEquals(BridgeQuestion.NoModels, viewModel.running().question)
         assertFalse(second.isCompleted)
 
-        viewModel.answerQuestion(null)
+        viewModel.answerQuestion(QuestionAnswer.Dismissed)
         runCurrent()
         assertTrue(second.isCompleted)
     }
@@ -284,7 +284,7 @@ class AppViewModelTest {
     fun answerQuestion_withNoneOpen_doesNothing() = runTest {
         val viewModel = running()
 
-        viewModel.answerQuestion(FAST.id)
+        viewModel.answerQuestion(QuestionAnswer.UseModel(FAST.id))
 
         assertNull(viewModel.running().question)
     }
@@ -337,7 +337,7 @@ class AppViewModelTest {
         viewModel.onBridgeCall(LLM_CALL) {}
         runCurrent()
 
-        viewModel.answerQuestion(SMART.id)
+        viewModel.answerQuestion(QuestionAnswer.UseModel(SMART.id))
         runCurrent()
 
         assertEquals(AppSettings(listOf(FAST, SMART), SMART.id), viewModel.running().settings)

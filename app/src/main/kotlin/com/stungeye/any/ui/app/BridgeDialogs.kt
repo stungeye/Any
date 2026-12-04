@@ -22,24 +22,23 @@ import com.stungeye.llm.ProviderId
 import com.stungeye.llm.SavedModel
 import com.stungeye.llm.SavedModelId
 
-/**
- * What a call through the bridge asks the user, for the app [appName]. [onAnswer] gets the model
- * picked, or null for Cancel or OK.
- */
+/** What a call through the bridge asks the user, for the app [appName]. */
 @Composable
 fun BridgeQuestionDialog(
     question: BridgeQuestion,
     appName: String,
-    onAnswer: (SavedModelId?) -> Unit,
+    onAnswer: (QuestionAnswer) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     when (question) {
         is BridgeQuestion.Model -> ModelQuestionDialog(question, appName, onAnswer, modifier)
         BridgeQuestion.NoModels ->
             AlertDialog(
-                onDismissRequest = { onAnswer(null) },
+                onDismissRequest = { onAnswer(QuestionAnswer.Dismissed) },
                 confirmButton = {
-                    TextButton(onClick = { onAnswer(null) }) { Text(stringResource(R.string.ok)) }
+                    TextButton(onClick = { onAnswer(QuestionAnswer.Dismissed) }) {
+                        Text(stringResource(R.string.ok))
+                    }
                 },
                 text = { Text(stringResource(R.string.bridge_no_models, appName)) },
                 modifier = modifier,
@@ -52,22 +51,24 @@ fun BridgeQuestionDialog(
 private fun ModelQuestionDialog(
     question: BridgeQuestion.Model,
     appName: String,
-    onAnswer: (SavedModelId?) -> Unit,
+    onAnswer: (QuestionAnswer) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var picked by rememberSaveable(question) { mutableStateOf(question.picked?.value) }
     AlertDialog(
-        onDismissRequest = { onAnswer(null) },
+        onDismissRequest = { onAnswer(QuestionAnswer.Dismissed) },
         confirmButton = {
             TextButton(
-                onClick = { onAnswer(picked?.let(::SavedModelId)) },
+                onClick = { picked?.let { onAnswer(QuestionAnswer.UseModel(SavedModelId(it))) } },
                 enabled = picked != null,
             ) {
                 Text(stringResource(R.string.bridge_use))
             }
         },
         dismissButton = {
-            TextButton(onClick = { onAnswer(null) }) { Text(stringResource(R.string.cancel)) }
+            TextButton(onClick = { onAnswer(QuestionAnswer.Dismissed) }) {
+                Text(stringResource(R.string.cancel))
+            }
         },
         title = { Text(stringResource(R.string.bridge_model_question, appName)) },
         text = {
