@@ -50,44 +50,40 @@ fun ErrorBar(errors: PageErrors, onDismiss: () -> Unit, modifier: Modifier = Mod
         contentColor = MaterialTheme.colorScheme.onErrorContainer,
         shadowElevation = 6.dp,
     ) {
-        Column(Modifier.padding(start = 16.dp, top = 16.dp, end = 8.dp, bottom = 4.dp)) {
-            Row(Modifier.padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.padding(start = 16.dp, top = 4.dp, end = 4.dp, bottom = 4.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(painterResource(R.drawable.ic_error), contentDescription = null)
                 Text(
                     pluralStringResource(R.plurals.app_error_headline, errors.count, errors.count),
-                    Modifier.padding(start = 12.dp),
+                    Modifier.weight(1f).padding(start = 12.dp),
                     style = MaterialTheme.typography.bodyLarge,
                 )
+                IconButton(onClick = onDismiss) {
+                    Icon(
+                        painterResource(R.drawable.ic_close),
+                        stringResource(R.string.app_error_dismiss),
+                    )
+                }
             }
             if (expanded) {
                 HorizontalDivider(
-                    Modifier.padding(top = 12.dp, end = 8.dp),
+                    Modifier.padding(top = 4.dp, end = 12.dp),
                     color = LocalContentColor.current.copy(alpha = 0.2f),
                 )
                 ErrorDetails(
                     errors.first,
                     Modifier.heightIn(max = 280.dp)
                         .verticalScroll(rememberScrollState())
-                        .padding(top = 12.dp, end = 8.dp),
+                        .padding(top = 12.dp, end = 12.dp, bottom = 12.dp),
                 )
-            }
-            Row(Modifier.align(Alignment.End), verticalAlignment = Alignment.CenterVertically) {
-                if (!expanded) {
-                    TextButton(
-                        onClick = { expanded = true },
-                        colors =
-                            ButtonDefaults.textButtonColors(
-                                contentColor = LocalContentColor.current
-                            ),
-                    ) {
-                        Text(stringResource(R.string.app_error_details))
-                    }
-                }
-                IconButton(onClick = onDismiss) {
-                    Icon(
-                        painterResource(R.drawable.ic_close),
-                        stringResource(R.string.app_error_dismiss),
-                    )
+            } else {
+                TextButton(
+                    onClick = { expanded = true },
+                    modifier = Modifier.align(Alignment.End),
+                    colors =
+                        ButtonDefaults.textButtonColors(contentColor = LocalContentColor.current),
+                ) {
+                    Text(stringResource(R.string.app_error_details))
                 }
             }
         }
