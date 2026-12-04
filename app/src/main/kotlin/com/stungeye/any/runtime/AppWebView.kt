@@ -5,6 +5,10 @@ import android.content.Context
 import android.view.ViewGroup
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.webkit.CookieManager
+import android.webkit.JsPromptResult
+import android.webkit.JsResult
+import android.webkit.RenderProcessGoneDetail
+import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
@@ -15,13 +19,19 @@ import androidx.webkit.WebViewFeature
 import kotlin.math.roundToInt
 
 /**
- * A WebView set up to run one app. [requests] answers everything it asks for. [fontScale] is the
- * phone's font size, which the app's text follows. Open an app only once [NetworkLock.lock] is
- * true, which also means this WebView can run the script that removes WebRTC.
+ * A WebView set up to run one app. [requests] answers everything it asks for, and [listener] hears
+ * the page's dialogs, errors, and crashes. [fontScale] is the phone's font size, which the app's
+ * text follows. Open an app only once [NetworkLock.lock] is true, which also means this WebView can
+ * run the script that removes WebRTC.
  */
 // JavaScript is what apps are written in.
 @SuppressLint("SetJavaScriptEnabled")
-fun newAppWebView(context: Context, requests: AppRequests, fontScale: Float = 1f): WebView =
+fun newAppWebView(
+    context: Context,
+    requests: AppRequests,
+    listener: PageListener,
+    fontScale: Float = 1f,
+): WebView =
     WebView(context).apply {
         // With wrap-content, the page's viewport is only as tall as its content.
         layoutParams = ViewGroup.LayoutParams(MATCH_PARENT, MATCH_PARENT)
@@ -39,7 +49,18 @@ fun newAppWebView(context: Context, requests: AppRequests, fontScale: Float = 1f
         // A cookie for the parent domain would be shared by every app.
         CookieManager.getInstance().setAcceptCookie(false)
         CookieManager.getInstance().setAcceptThirdPartyCookies(this, false)
-        webViewClient = AppWebViewClient(requests)
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
+            WebViewCompat.addWebMessageListener(this, ERROR_HOOK_OBJECT, setOf(requests.origin)) {
+                _,
+                message,
+                _,
+                _,
+                _ ->
+                message.data?.let(::parsePageError)?.let(listener::onError)
+            }
+        }
+        webViewClient = AppWebViewClient(requests, listener)
+        webChromeClient = AppChromeClient(listener)
     }
 
 /**
@@ -51,9 +72,16 @@ private const val REMOVE_WEBRTC =
   if (/^(webkit)?RTC/.test(name)) delete window[name];
 }"""
 
-// Issue 19: a crashed page still takes Any down with it.
-@SuppressLint("MissingOnRenderProcessGone")
-private class AppWebViewClient(private val requests: AppRequests) : WebViewClient() {
+private class AppWebViewClient(
+    private val requests: AppRequests,
+    private val listener: PageListener,
+) : WebViewClient() {
+    /** Without this, Android kills Any along with the page's renderer. */
+    override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+        listener.onCrash()
+        return true
+    }
+
     /** Blocks every navigation the page starts: links, forms, and `location` changes. */
     override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) = true
 
@@ -70,5 +98,38 @@ private class AppWebViewClient(private val requests: AppRequests) : WebViewClien
             requests.headers,
             answer.body.byteInputStream(),
         )
+    }
+}
+
+/** Shows the page's dialogs through [listener]. The page waits until each is answered. */
+private class AppChromeClient(private val listener: PageListener) : WebChromeClient() {
+    override fun onJsAlert(view: WebView, url: String, message: String, result: JsResult): Boolean {
+        listener.onDialog(PageDialog.Alert(message)) { result.confirm() }
+        return true
+    }
+
+    override fun onJsConfirm(
+        view: WebView,
+        url: String,
+        message: String,
+        result: JsResult,
+    ): Boolean {
+        listener.onDialog(PageDialog.Confirm(message)) {
+            if (it == null) result.cancel() else result.confirm()
+        }
+        return true
+    }
+
+    override fun onJsPrompt(
+        view: WebView,
+        url: String,
+        message: String,
+        defaultValue: String?,
+        result: JsPromptResult,
+    ): Boolean {
+        listener.onDialog(PageDialog.Prompt(message, defaultValue.orEmpty())) {
+            if (it == null) result.cancel() else result.confirm(it)
+        }
+        return true
     }
 }

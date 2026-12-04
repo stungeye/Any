@@ -4,6 +4,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
@@ -22,6 +23,7 @@ import com.stungeye.any.R
 import com.stungeye.any.apps.App
 import com.stungeye.any.apps.AssetReader
 import com.stungeye.any.runtime.AppRequests
+import com.stungeye.any.runtime.PageListener
 import com.stungeye.any.runtime.buildAppPage
 import com.stungeye.any.runtime.newAppWebView
 import com.stungeye.any.ui.common.BackTopBar
@@ -34,15 +36,29 @@ fun AppRoute(
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    AppScreen(state, assets, onBack, modifier)
+    AppScreen(
+        state = state,
+        assets = assets,
+        page = viewModel,
+        onBack = onBack,
+        onAnswerDialog = viewModel::answerDialog,
+        onDismissErrors = viewModel::dismissErrors,
+        modifier = modifier,
+    )
 }
 
-/** The app's page, full-screen under a thin top bar with its name. */
+/**
+ * The app's page, full-screen under a thin top bar with its name. [page] hears what the page tells
+ * Any.
+ */
 @Composable
 fun AppScreen(
     state: AppUiState,
     assets: AssetReader,
+    page: PageListener,
     onBack: () -> Unit,
+    onAnswerDialog: (String?) -> Unit,
+    onDismissErrors: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Scaffold(
@@ -62,11 +78,23 @@ fun AppScreen(
                 .imePadding()
         when (state) {
             AppUiState.Loading -> {}
-            is AppUiState.Running -> AppPage(state.app, assets, contentModifier)
+            is AppUiState.Running ->
+                Box(contentModifier) {
+                    AppPage(state.app, assets, page, Modifier.fillMaxSize())
+                    state.errors?.let {
+                        ErrorBar(
+                            it,
+                            onDismissErrors,
+                            Modifier.align(Alignment.BottomCenter).fillMaxWidth(),
+                        )
+                    }
+                    state.dialog?.let { JsDialog(it, onAnswerDialog) }
+                }
             AppUiState.CouldNotOpen ->
                 Message(stringResource(R.string.app_could_not_open), contentModifier)
             AppUiState.CannotKeepOffline ->
                 Message(stringResource(R.string.app_cannot_keep_offline), contentModifier)
+            AppUiState.Stopped -> Message(stringResource(R.string.app_stopped), contentModifier)
         }
     }
 }
@@ -81,15 +109,23 @@ private fun Message(text: String, modifier: Modifier = Modifier) {
  * the activity, which builds it again.
  */
 @Composable
-private fun AppPage(app: App, assets: AssetReader, modifier: Modifier = Modifier) {
+private fun AppPage(
+    app: App,
+    assets: AssetReader,
+    page: PageListener,
+    modifier: Modifier = Modifier,
+) {
     val theme = pageThemeOf(MaterialTheme.colorScheme, isSystemInDarkTheme())
     val fontScale = LocalDensity.current.fontScale
     AndroidView(
         factory = { context ->
             val requests = AppRequests(app.info.id, buildAppPage(app, theme), assets)
-            newAppWebView(context, requests, fontScale).apply { loadUrl(requests.pageUrl) }
+            newAppWebView(context, requests, page, fontScale).apply { loadUrl(requests.pageUrl) }
         },
         modifier = modifier,
-        onRelease = { it.destroy() },
+        onRelease = {
+            page.onClosed()
+            it.destroy()
+        },
     )
 }

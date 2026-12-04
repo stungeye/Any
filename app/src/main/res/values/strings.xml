@@ -4,6 +4,7 @@
     <string name="back">Back</string>
     <string name="save">Save</string>
     <string name="cancel">Cancel</string>
+    <string name="ok">OK</string>
     <string name="delete">Delete</string>
     <string name="key_saved">Key saved</string>
     <string name="key_needed">Key needed</string>
@@ -16,6 +17,15 @@
 
     <string name="app_could_not_open">This app could not be opened.</string>
     <string name="app_cannot_keep_offline">Apps cannot open, because this phone\'s WebView cannot keep them offline. Updating Android System WebView may fix this.</string>
+    <string name="app_stopped">This app stopped.</string>
+    <plurals name="app_error_headline">
+        <item quantity="one">Something went wrong in this app.</item>
+        <item quantity="other">Something went wrong in this app (%d errors).</item>
+    </plurals>
+    <string name="app_error_details">Details</string>
+    <string name="app_error_hide_details">Hide details</string>
+    <string name="app_error_dismiss">Dismiss</string>
+    <string name="app_error_place">Line %1$d, column %2$d</string>
 
     <string name="settings_title">Settings</string>
     <string name="settings_providers">Providers</string>

@@ -2,7 +2,7 @@
 
 Open issues only. Each entry gives just enough context to fix it without repeating the investigation. Fix one with a mend brief from `docs/mind-meld.md`, or schedule it in a plan.
 
-Next issue number: 21. Numbers are never reused.
+Next issue number: 22. Numbers are never reused.
 
 Statuses:
 
@@ -38,15 +38,6 @@ Status: OPEN. Identified: 2026-12-03. Effort: Small.
 - Possible direction: a lifecycle observer in the App screen that pauses and resumes the WebView. Decide first what an app should do in the background.
 - Acceptance: a device test with an app that counts with `setInterval` shows the count stops while Any is in the background, and goes on when it returns.
 
-## Issue 19: A crashed page takes Any down with it (Medium)
-
-Status: OPEN. Identified: 2026-12-03. Effort: Small.
-
-- Files: `runtime/AppWebView.kt`, `ui/app/`
-- `AppWebViewClient` does not override `onRenderProcessGone`. If WebView's page renderer crashes or runs out of memory, for example in an app with a runaway loop that allocates, Android kills Any too. Lint's `MissingOnRenderProcessGone` (from androidx.webkit) found it in Phase 3; it is suppressed there until this is fixed.
-- Possible direction: return `true`, destroy that WebView, and show the App screen in a new state such as "This app stopped." Phase 4 (errors) is a natural home.
-- Acceptance: a device test that opens an app, then loads `chrome://crash` into its WebView, shows Any still running and the App screen saying the app stopped.
-
 ## Issue 20: Unchecked whether an app can leak data through DNS lookups (Medium)
 
 Status: OPEN. Identified: 2026-12-03. Effort: Small.
@@ -55,3 +46,13 @@ Status: OPEN. Identified: 2026-12-03. Effort: Small.
 - `AppNetworkTest` counts TCP connections to an IP address, so it cannot see a DNS lookup. A page could add `<link rel="dns-prefetch" href="https://<data>.example.com">`. CSP does not cover `dns-prefetch`. With the proxy set, WebView should leave lookups to the proxy, but nobody has checked. Found in the Phase 3 code review.
 - Possible direction: on the emulator, watch DNS queries (for example with `tcpdump` on the emulator's network, or a DNS server the emulator is pointed at) while an app prefetches a made-up host. If lookups happen, find a WebView setting or header that stops them, or log it with issue 17.
 - Acceptance: a recorded check, and a device test if a lookup can be caught from the device.
+
+## Issue 21: The main screen uses a deprecated `ListItem` (Low)
+
+Status: OPEN. Identified: 2026-12-03. Effort: Small.
+
+- Files: `ui/main/MainScreen.kt`
+- The Kotlin compiler warns that the `ListItem` overload with `headlineContent` is deprecated, in favour of one where the headline is a trailing `content` lambda. Seen while building Phase 4; the warning was there before it. It does not fail the build, but a later Compose release may remove the overload.
+- Possible direction: move to the new overload. Check the row still shows the name and the description.
+- Acceptance: the build has no deprecation warning, and `MainScreenTest` passes.
+

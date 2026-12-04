@@ -11,7 +11,7 @@ data class PageTheme(val dark: Boolean, val colours: Map<String, Int>)
  */
 fun buildAppPage(app: App, theme: PageTheme): String {
     val scheme = if (theme.dark) "dark" else "light"
-    return buildString {
+    val head = buildString {
         appendLine("<!doctype html>")
         appendLine("<html data-theme=\"$scheme\">")
         appendLine("<head>")
@@ -28,13 +28,58 @@ fun buildAppPage(app: App, theme: PageTheme): String {
         }
         appendLine("}")
         appendLine("</style>")
+        appendLine("<script>")
+        appendLine(ERROR_HOOK)
+        appendLine("</script>")
         appendLine("</head>")
         appendLine("<body>")
+    }
+    val fragmentFirstLine = head.lines().size
+    return buildString {
+        append(head.replace(FIRST_LINE, fragmentFirstLine.toString()))
         appendLine(app.html)
         appendLine("</body>")
         appendLine("</html>")
     }
 }
+
+/** The name of the object the error hook posts to. Any adds it to the page. */
+const val ERROR_HOOK_OBJECT = "anyErrors"
+
+/** Stands in for the fragment's first line until it is known. The escaped title cannot hold it. */
+private const val FIRST_LINE = "<first-line>"
+
+/**
+ * Sends each uncaught error and rejected promise to Any, as [parsePageError] reads it. Line numbers
+ * count from the fragment's first line, so they match the app's `app.html`.
+ */
+private const val ERROR_HOOK =
+    """(() => {
+  const firstLine = $FIRST_LINE;
+  const text = (value) => {
+    if (value == null) return undefined;
+    try {
+      return String(value);
+    } catch {
+      return "(an object with no text)";
+    }
+  };
+  const report = (error) => {
+    try {
+      $ERROR_HOOK_OBJECT.postMessage(JSON.stringify(error));
+    } catch {}
+  };
+  addEventListener("error", (event) => report({
+    message: text(event.message) ?? "Error",
+    line: event.lineno - firstLine + 1,
+    column: event.colno,
+    stack: text(event.error?.stack),
+  }));
+  addEventListener("unhandledrejection", (event) => report({
+    message: "Uncaught (in promise) " + text(event.reason),
+    stack: text(event.reason?.stack),
+  }));
+})();"""
 
 private fun escapeHtml(text: String) =
     text

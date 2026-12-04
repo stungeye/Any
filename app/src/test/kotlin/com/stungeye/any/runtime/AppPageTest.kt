@@ -1,6 +1,7 @@
 package com.stungeye.any.runtime
 
 import com.stungeye.any.testing.testApp
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -88,5 +89,33 @@ class AppPageTest {
         val page = buildAppPage(app.copy(info = app.info.copy(shellVersion = 7)), light)
 
         assertTrue(page, page.contains("<meta name=\"any-shell-version\" content=\"7\">"))
+    }
+
+    @Test
+    fun buildAppPage_hooksErrors_beforeTheAppsCode() {
+        val page = buildAppPage(testApp(html = "<main id=\"first\"></main>"), light)
+
+        val hook = page.indexOf("addEventListener(\"error\"")
+        assertTrue(page, hook >= 0)
+        assertTrue(page, page.indexOf("addEventListener(\"unhandledrejection\"") >= 0)
+        assertTrue(page, hook < page.indexOf("<main id=\"first\">"))
+    }
+
+    @Test
+    fun buildAppPage_errorHook_countsLinesFromTheFragmentsFirstLine() {
+        val theme =
+            PageTheme(
+                dark = false,
+                colours = mapOf("primary" to 0, "on-primary" to 0, "surface" to 0),
+            )
+        val app = testApp(name = "Two\nlines", html = "<main id=\"first\"></main>\n<p>2</p>")
+
+        val page = buildAppPage(app, theme)
+
+        val fragmentLine = page.lines().indexOf("<main id=\"first\"></main>") + 1
+        assertEquals(
+            "const firstLine = $fragmentLine;",
+            page.lines().single { it.trim().startsWith("const firstLine") }.trim(),
+        )
     }
 }

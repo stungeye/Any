@@ -24,12 +24,13 @@ The main screen lists apps from `AppStore`, and the App screen runs one in a Web
 | `SampleApps`       | `apps/SampleApps.kt`    | Copies the samples from `assets/samples/` on first launch |
 | App page           | `runtime/AppPage.kt`    | Builds the whole page: Any's shell, the theme's colours as `--any-*` CSS variables, and the app's fragment |
 | `AppRequests`      | `runtime/AppRequests.kt` | The app's origin, the answer to every request its page makes (the page, the base CSS, or 404), and the CSP header sent with each |
-| App WebView        | `runtime/AppWebView.kt` | Builds a WebView for one app: its settings, request interceptor, navigation block, and the script that removes WebRTC |
+| App WebView        | `runtime/AppWebView.kt` | Builds a WebView for one app: its settings, request interceptor, navigation block, the script that removes WebRTC, and the hooks for dialogs, errors, and crashes |
+| Page events        | `runtime/PageEvents.kt`, `runtime/PageError.kt` | `PageListener`: what the page tells Any (dialogs, errors, a crash, closing). `parsePageError` reads what the shell's error hook sends |
 | `NetworkLock`      | `runtime/NetworkLock.kt` | Sets WebView's dead proxy once. No app opens until it has |
 | `AppDataWiper`     | `runtime/AppDataWiper.kt` | Deletes an app's WebView data: a wipe page at its origin, then `deleteOrigin` |
 | Base CSS           | `assets/any/`           | Pico 2.1.1's classless build (MIT, unmodified), and `any.css`: Any's colours over Pico's, and the app frame |
 | Main screen        | `ui/main/`              | Lists apps. A tap opens one; a row menu deletes one after a confirm. The gear opens Settings |
-| App screen         | `ui/app/`               | Runs one app under a thin top bar. `PageThemes.kt` maps Material's colours to the page's |
+| App screen         | `ui/app/`               | Runs one app under a thin top bar, with its dialogs (`JsDialog.kt`) and error bar (`ErrorBar.kt`). `PageThemes.kt` maps Material's colours to the page's |
 | Settings           | `ui/settings/`          | Lists providers and whether each has a key, and models with the default |
 | Provider form      | `ui/provider/`          | Adds, edits, and deletes a provider and its key  |
 | Model form         | `ui/model/`             | Adds, edits, deletes, and tests a saved model. Effort labels, and error words in `TestSection.kt` |
@@ -107,7 +108,7 @@ These are the target shape for all new code, and the one place they are written 
   - `app/src/test/kotlin/`, plain JUnit: logic, mapping, ViewModels. No Robolectric.
   - `app/src/test/kotlin/`, on Robolectric: stateless screens and theme resources. Use `@RunWith(AndroidJUnit4::class)`, and the v2 `createComposeRule()` for screens. They run on SDK 37.
   - `app/src/androidTest/kotlin/`, on a device: navigation, app launch, and what Robolectric cannot do for real, such as the WebView, edge-to-edge, key storage, and networking.
-- **WebView in device tests:** `testing/AppPages.kt` opens an app from the list and runs JavaScript in its page. `testing/OutsideServer.kt` counts every TCP connection made to it, for network tests. Wait for a page with `awaitInApp`, which waits through the Compose rule. A plain loop stops Compose drawing frames in a test, so a tap never opens the app.
+- **WebView in device tests:** `testing/AppPages.kt` opens an app from the list, finds its WebView, and runs JavaScript in its page. A script that opens a dialog must open it from a timer, because the page waits on the dialog. `testing/Rotation.kt` turns the screen. `testing/OutsideServer.kt` counts every TCP connection made to it, for network tests. Wait for a page with `awaitInApp`, which waits through the Compose rule. A plain loop stops Compose drawing frames in a test, so a tap never opens the app.
 - **Names** state the behaviour: `refresh_withNetworkError_showsError`. Backtick names with spaces work in `app/src/test/` only, not in `androidTest`.
 - **One behaviour per test.** No duplicate tests.
 - **Shared fakes and rules** live in one place, not copied into each test file.
@@ -136,6 +137,10 @@ These are the target shape for all new code, and the one place they are written 
 - One WebView per open app, built by `newAppWebView`: JavaScript and DOM storage on, file and content access off, and `textZoom` set from the phone's font scale. Its layout params are match-parent: with wrap-content, the page's viewport is only as tall as its content.
 - The App screen builds the page once, with the colours and font scale of the moment, and destroys the WebView when it leaves composition.
 - Rotation must not reload the page, so `MainActivity` handles size and orientation changes itself (`configChanges`). A change of light or dark, font scale, or locale still recreates the activity, which reloads the page with the new values.
+- What the page tells Any goes to a `PageListener`, which is the App screen's ViewModel. It lives as long as the WebView: the screen calls `onClosed` when it destroys the WebView, which cancels an open dialog and clears the errors.
+  - `alert`, `confirm`, and `prompt` come through `WebChromeClient`. The page's script waits until the answer callback runs, so the ViewModel calls it once, and cancels an open dialog when the page closes.
+  - The shell's error hook, an inline script in `<head>` before the app's code, posts each `error` and `unhandledrejection` as JSON to `anyErrors`, a `WebMessageListener` limited to the app's origin. The hook subtracts the line the fragment starts on, which `buildAppPage` writes into it once the head is built.
+  - `onRenderProcessGone` returns `true`, so a crashed renderer does not take Any down. The WebView cannot be used after that, so the screen drops it and shows `Stopped`.
 - `AppDataWiper` runs its wipe page in a WebView that is never shown, with a JavaScript interface it calls when done. It waits at most 10 seconds, then calls `deleteOrigin` either way. An app's ID is never reused, so data a failed wipe leaves cannot be reached by any app.
 - `MainViewModel` takes an app off the list as soon as the delete is confirmed, so it cannot be opened or deleted again while its data is wiped. It wipes the data before deleting the folder, so if Any stops halfway the app is listed again on the next launch, and deleting it again finishes the job. A wipe that throws, such as with no WebView, still lets the folder be deleted.
 - `OpenApp` carries a `visit`, like the form keys, so an app that is still closing is never reused.

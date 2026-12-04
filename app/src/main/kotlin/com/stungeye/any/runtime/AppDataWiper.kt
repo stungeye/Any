@@ -25,7 +25,7 @@ class AppDataWiper(private val context: Context, private val assets: AssetReader
         withContext(Dispatchers.Main) {
             val done = CompletableDeferred<Unit>()
             val requests = AppRequests(id, WIPE_PAGE, assets)
-            val webView = newAppWebView(context, requests)
+            val webView = newAppWebView(context, requests, WipePage)
             try {
                 webView.addJavascriptInterface(
                     object {
@@ -41,6 +41,17 @@ class AppDataWiper(private val context: Context, private val assets: AssetReader
                 webView.destroy()
             }
         }
+
+    /** The wipe page opens no dialogs. If its renderer crashes, the wipe times out. */
+    private object WipePage : PageListener {
+        override fun onDialog(dialog: PageDialog, answer: (String?) -> Unit) = answer(null)
+
+        override fun onError(error: PageError) {}
+
+        override fun onCrash() {}
+
+        override fun onClosed() {}
+    }
 
     private companion object {
         val TIMEOUT = 10.seconds

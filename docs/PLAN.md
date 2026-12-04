@@ -1,6 +1,6 @@
 # Plan: App runtime
 
-Status: ACCEPTED 2026-12-02. Phase 4 is next.
+Status: Phase 4 awaiting review.
 
 ## Goal
 
@@ -144,11 +144,21 @@ Findings:
 ### Phase 4: Dialogs and errors
 
 Goal: JS dialogs look native, and app errors show instead of failing silently.
-Needs from the human: the wording of the error bar.
+Needs from the human: the wording of the error bar. Decided 2026-12-03: "Something went wrong in this app." The bar keeps the first error since it was last dismissed, and counts the rest. Issue 19 joins this phase.
 Core rules: none.
 
-- [ ] `alert`, `confirm`, and `prompt` as Material dialogs, through `WebChromeClient`. Rotation with a dialog open does not leave the page stuck.
-- [ ] The shell's error hook (`error` and `unhandledrejection`) reports to Any. The error bar can be dismissed and expanded. Tests: the parsing in plain Kotlin; the bar in Robolectric; a device test with an app that throws.
+- [x] `alert`, `confirm`, and `prompt` as Material dialogs, through `WebChromeClient`. Rotation with a dialog open does not leave the page stuck.
+- [x] The shell's error hook (`error` and `unhandledrejection`) reports to Any. The error bar can be dismissed and expanded. Tests: the parsing in plain Kotlin; the bar in Robolectric; a device test with an app that throws.
+- [x] Issue 19: a crashed renderer no longer takes Any down. The App screen says "This app stopped." Device test: load `chrome://crash` into an app's WebView.
+
+Findings:
+
+- Dialogs, errors, and crashes reach the ViewModel through `PageListener`. Its state lives only as long as the WebView: `onClosed` cancels an open dialog and clears the errors.
+- The error hook reports lines in `app.html`, not in the page. `buildAppPage` writes the fragment's first line into the hook once the head is built.
+- Errors reach Any through a `WebMessageListener` named `anyErrors`, limited to the app's origin. The bridge can use the same mechanism.
+- Each device test was checked to fail when its behaviour is broken: a crash handler returning `false` took the test run down, and a line count off by one failed the line test.
+- The compiler warns that `MainScreen` uses a deprecated `ListItem`. It was there before this phase; logged as issue 21.
+- Not checked: the release build, still (see Phase 1).
 
 ### Phase 5: Import from GitHub
 
@@ -183,9 +193,11 @@ Core rules: none.
 - 2026-12-03: Phase 2 approved by the human.
 - 2026-12-03: Phase 3 built: CSP, dead proxy, navigation block, cookies off, and WebRTC removed. The network device test uses a plain socket server instead of `MockWebServer` (see Phase 3 findings).
 - 2026-12-03: Phase 3 approved by the human.
+- 2026-12-03: Phase 4 started. Error bar wording from the human. Issue 19 joins Phase 4.
+- 2026-12-03: Phase 4 built: Material dialogs, the error bar, and a crashed page no longer takes Any down (issue 19 fixed).
 
 ## Handoff
 
-Phase 4 is next, in a fresh session, with `docs/feature-forge.md`.
+Phase 4 awaits the human's review. After their OK, Phase 5 is next, in a fresh session, with `docs/feature-forge.md`.
 
-Phase 4 starts from: `newAppWebView` (`runtime/AppWebView.kt`), where a `WebChromeClient` for the dialogs goes next to the `WebViewClient`; `buildAppPage` (`runtime/AppPage.kt`), the shell, where the error hook goes (the CSP allows inline scripts; a document-start script, as for WebRTC, would also run before app code); and `AppUiState` and `AppScreen` (`ui/app/`) for the error bar. Issue 19 (a crashed renderer takes Any down) fits this phase; ask the human whether it joins. Device tests drive app pages with `testing/AppPages.kt`; run one class with the command in `docs/build-and-release.md`. The spike code is on `spike/app-origins`; delete that branch when the plan is finished.
+Phase 5 starts from: `AppStore.save` (`apps/`) and `AppInfo.sourceUrl`, which an import sets; `AppId.random()`, the only source of IDs (see Phase 2 findings); and `MainScreen` and `MainViewModel` (`ui/main/`) for the Import action. OkHttp and `mockwebserver3` are in the version catalog and used by `:llm`; `:app` needs them as its own dependencies. Ask the human for a public repo folder to try on the phone before starting. The spike code is on `spike/app-origins`; delete that branch when the plan is finished.

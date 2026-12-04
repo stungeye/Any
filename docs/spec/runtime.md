@@ -21,8 +21,9 @@ Running an app:
 - Any builds the page from its own shell and the app's fragment. The base CSS styles plain HTML in Any's colours, light or dark as the phone is. Text follows the phone's font size.
 - Rotation keeps the app as it is. If Android kills Any in the background, the app starts again from the beginning. Switching between light and dark, or changing the font size, also starts it again, in the new colours or size.
 - An app whose files cannot be read shows "This app could not be opened."
-- `alert`, `confirm`, and `prompt` show as Any's own dialogs. *(planned)*
-- An uncaught error shows a bar that can be dismissed or expanded to show the message. *(planned)*
+- `alert`, `confirm`, and `prompt` show as Any's own dialogs. The app waits until one is answered. Rotation keeps an open dialog.
+- An uncaught error or rejected promise shows a bar: "Something went wrong in this app." More errors before it is dismissed add a count, such as "(3 errors)". Details shows the first error's message, its line and column in `app.html`, and its stack.
+- If the page crashes or runs out of memory, Any keeps running, and the App screen says "This app stopped." Opening the app again starts it afresh.
 
 Isolation and network:
 
@@ -65,6 +66,8 @@ An app is a folder with two files. The author writes:
 </script>
 ```
 
+Uncaught errors and rejected promises are reported with their line in `app.html`, so line 1 is the fragment's first line.
+
 The page may load only from its own origin, and may use inline `<style>` and `<script>`, plus `data:` and `blob:` images and media. It cannot load frames or workers, submit forms, use `eval`, or follow links.
 
 The base CSS is Pico's classless build, which styles elements, not classes. A `type="reset"` button gets the secondary colours. Any's colours are CSS variables named after Material's colour roles, such as `--any-primary` and `--any-on-surface`. Pico's own variables, such as `--pico-primary-background`, are set from them.
@@ -78,3 +81,4 @@ Any adds its own fields to its copy of `app.json`: the app's ID, created and upd
 - 2026-12-02: apps do not suggest models. The user assigns one to each app that needs an LLM.
 - 2026-12-02: import from public repos only. Private repos need a stored token, which waits for Sync.
 - 2026-12-02: the WebRTC gap is accepted for now, because the only full fix is a second APK with no `INTERNET` permission. Revisit before any public release.
+- 2026-12-03: the error bar keeps the first error since it was last dismissed, and counts the rest. The first is usually the cause.

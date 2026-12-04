@@ -23,7 +23,7 @@ data class AppResponse(val status: Int, val mimeType: String, val body: String)
  * does not know is answered 404.
  */
 class AppRequests(id: AppId, private val page: String, private val assets: AssetReader) {
-    private val origin = id.origin
+    val origin = id.origin
 
     val pageUrl = "$origin/"
 
