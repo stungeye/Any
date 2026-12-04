@@ -48,7 +48,7 @@ class AppErrorsTest {
     }
 
     @Test
-    fun anUncaughtError_showsTheBar_withItsMessageAndLine() {
+    fun anUncaughtError_showsTheBar_withItsMessageLineAndStackInAppHtml() {
         withFailingOpen { scenario ->
             scenario.evaluateInApp(failing.info.id, "fail()")
 
@@ -57,6 +57,7 @@ class AppErrorsTest {
 
             composeTestRule.onNodeWithText("Uncaught Error: boom").assertIsDisplayed()
             composeTestRule.onNodeWithText("Line 4, column", substring = true).assertIsDisplayed()
+            composeTestRule.onNodeWithText("app.html:4:", substring = true).assertIsDisplayed()
         }
     }
 

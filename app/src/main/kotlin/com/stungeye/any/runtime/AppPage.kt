@@ -50,8 +50,8 @@ const val ERROR_HOOK_OBJECT = "anyErrors"
 private const val FIRST_LINE = "<first-line>"
 
 /**
- * Sends each uncaught error and rejected promise to Any, as [parsePageError] reads it. Line numbers
- * count from the fragment's first line, so they match the app's `app.html`.
+ * Sends each uncaught error and rejected promise to Any, as [parsePageError] reads it, with the
+ * line the fragment starts on, so Any can give places in the app's `app.html`.
  */
 private const val ERROR_HOOK =
     """(() => {
@@ -71,13 +71,15 @@ private const val ERROR_HOOK =
   };
   addEventListener("error", (event) => report({
     message: text(event.message) ?? "Error",
-    line: event.lineno - firstLine + 1,
+    line: event.lineno,
     column: event.colno,
     stack: text(event.error?.stack),
+    firstLine,
   }));
   addEventListener("unhandledrejection", (event) => report({
     message: "Uncaught (in promise) " + text(event.reason),
     stack: text(event.reason?.stack),
+    firstLine,
   }));
 })();"""
 

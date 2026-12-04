@@ -30,7 +30,7 @@ Each step is one plan, built in this order.
 1. **LLM library** (done): talk to LLM providers, with keys and settings stored on the phone.
 2. **App runtime:** store apps and run them in a WebView.
 3. **Bridge:** let apps call LLMs and the network through Any. Noted 2026-12-03: the owner's home services use real domains that resolve to `192.168.x.x`. When approving a domain, the user can mark it as allowed to be local. Check the IP at connect time, so only marked domains reach private addresses. The private-address core rule changes to match. These services need no token or login today.
-4. **Generator:** turn a prompt into an app, then check and fix it.
+4. **Generator:** turn a prompt into an app, then check and fix it. Noted 2026-12-03: the App screen's error bar should let the user send the error, with any others that came with it, to an LLM to repair the app. The bar keeps only the first error and a count today, so this needs all of them kept.
 5. **Sync:** install apps that Claude Code pushes to a shared repo.
 
 ## Features

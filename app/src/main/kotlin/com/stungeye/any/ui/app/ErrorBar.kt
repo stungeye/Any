@@ -1,13 +1,16 @@
 package com.stungeye.any.ui.app
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
@@ -26,27 +29,49 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.stungeye.any.R
 import com.stungeye.any.runtime.PageError
 import com.stungeye.any.ui.theme.AnyTheme
 
-/** Says the page hit errors. Details shows the first one. */
+/**
+ * Says the page hit errors, as a card that floats over the page. Details shows the first one: its
+ * message, its place in `app.html`, and its stack.
+ */
 @Composable
 fun ErrorBar(errors: PageErrors, onDismiss: () -> Unit, modifier: Modifier = Modifier) {
     var expanded by remember { mutableStateOf(false) }
     Surface(
         modifier = modifier,
+        shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.errorContainer,
         contentColor = MaterialTheme.colorScheme.onErrorContainer,
+        shadowElevation = 6.dp,
     ) {
-        Column(Modifier.padding(start = 16.dp, end = 4.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.padding(start = 16.dp, top = 16.dp, end = 8.dp, bottom = 4.dp)) {
+            Row(Modifier.padding(end = 8.dp)) {
+                Icon(painterResource(R.drawable.ic_error), contentDescription = null)
                 Text(
                     pluralStringResource(R.plurals.app_error_headline, errors.count, errors.count),
-                    Modifier.weight(1f),
+                    Modifier.padding(start = 12.dp),
+                    style = MaterialTheme.typography.bodyLarge,
                 )
+            }
+            if (expanded) {
+                HorizontalDivider(
+                    Modifier.padding(top = 12.dp, end = 8.dp),
+                    color = LocalContentColor.current.copy(alpha = 0.2f),
+                )
+                ErrorDetails(
+                    errors.first,
+                    Modifier.heightIn(max = 280.dp)
+                        .verticalScroll(rememberScrollState())
+                        .padding(top = 12.dp, end = 8.dp),
+                )
+            }
+            Row(Modifier.align(Alignment.End), verticalAlignment = Alignment.CenterVertically) {
                 TextButton(
                     onClick = { expanded = !expanded },
                     colors =
@@ -66,14 +91,6 @@ fun ErrorBar(errors: PageErrors, onDismiss: () -> Unit, modifier: Modifier = Mod
                     )
                 }
             }
-            if (expanded) {
-                ErrorDetails(
-                    errors.first,
-                    Modifier.heightIn(max = 240.dp)
-                        .verticalScroll(rememberScrollState())
-                        .padding(end = 12.dp, bottom = 12.dp),
-                )
-            }
         }
     }
 }
@@ -82,17 +99,28 @@ fun ErrorBar(errors: PageErrors, onDismiss: () -> Unit, modifier: Modifier = Mod
 private fun ErrorDetails(error: PageError, modifier: Modifier = Modifier) {
     SelectionContainer(modifier) {
         Column {
-            Text(error.message)
+            Text(
+                error.message,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold,
+            )
             if (error.line != null && error.column != null) {
                 Text(
                     stringResource(R.string.app_error_place, error.line, error.column),
-                    style = MaterialTheme.typography.bodySmall,
+                    Modifier.padding(top = 4.dp),
+                    style = MaterialTheme.typography.labelMedium,
                 )
             }
             if (error.stack != null) {
                 Text(
                     error.stack,
-                    Modifier.padding(top = 8.dp),
+                    Modifier.padding(top = 12.dp)
+                        .fillMaxWidth()
+                        .background(
+                            LocalContentColor.current.copy(alpha = 0.08f),
+                            MaterialTheme.shapes.small,
+                        )
+                        .padding(12.dp),
                     fontFamily = FontFamily.Monospace,
                     style = MaterialTheme.typography.bodySmall,
                 )
@@ -101,9 +129,15 @@ private fun ErrorDetails(error: PageError, modifier: Modifier = Modifier) {
     }
 }
 
-@Preview(name = "Error bar")
+@Preview(name = "Error bar", widthDp = 380)
 @Composable
 private fun ErrorBarPreview() {
-    val error = PageError("Uncaught TypeError: x is undefined", 12, 5, null)
+    val error =
+        PageError(
+            "Uncaught TypeError: Cannot read properties of null (reading 'boom')",
+            10,
+            58,
+            "at document.getElementById.onclick (app.html:10:58)",
+        )
     AnyTheme { ErrorBar(PageErrors(error, count = 2), {}) }
 }

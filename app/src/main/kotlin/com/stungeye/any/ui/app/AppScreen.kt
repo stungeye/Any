@@ -85,7 +85,7 @@ fun AppScreen(
                         ErrorBar(
                             it,
                             onDismissErrors,
-                            Modifier.align(Alignment.BottomCenter).fillMaxWidth(),
+                            Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(12.dp),
                         )
                     }
                     state.dialog?.let { JsDialog(it, onAnswerDialog) }
