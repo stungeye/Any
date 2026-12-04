@@ -1,6 +1,6 @@
 # Plan: App runtime
 
-Status: Phase 5 awaiting review.
+Status: COMPLETE 2026-12-03.
 
 ## Goal
 
@@ -205,9 +205,8 @@ Findings:
 - 2026-12-03: Phase 4 approved by the human.
 - 2026-12-03: Phase 5 started. The human picked Any's own Tally sample folder for the phone check.
 - 2026-12-03: Phase 5 built: import from a public GitHub folder, with a done message and a message for each failure.
+- 2026-12-03: Phase 5 approved by the human. Docs tidied, and the plan archived.
 
 ## Handoff
 
-Phase 5 awaits the human's review. It is the last phase; once it is approved, finish the plan (`docs/feature-forge.md`, step 7), and delete the `spike/app-origins` branch.
-
-To try it: tap the import button on the main screen and paste `https://github.com/stungeye/Any/tree/main/app/src/main/assets/samples/tally`.
+None. The plan is complete. The next step on the roadmap is the bridge.
