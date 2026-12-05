@@ -1,6 +1,6 @@
 # Plan: Bridge
 
-Status: Phase 2 awaiting review.
+Status: ACCEPTED 2026-12-04. Phase 3 is next.
 
 ## Goal
 
@@ -105,35 +105,11 @@ Core rules: *Apps reach the network only through Any …* (the user approves eac
   - A host resolving to `10/8`, `172.16/12`, `192.168/16`, `100.64/10`, `169.254/16`, `fc00::/7`, `fe80::/10`, IPv4-mapped forms, or loopback is `private-address`, with no connection made.
   - A certificate the phone does not trust fails, with no way around it.
 
-Findings for 2b and later:
-
-- The address check is in `BridgeHttp`'s `SocketFactory`, not a `Dns`: OkHttp never asks the `Dns` about an IP address in the URL. A host with a private and a public address connects to the public one only.
-- `0/8` and `::` are blocked as loopback, because a connection to them reaches the phone. IPv6 forms that carry an IPv4 address (IPv4-compatible, NAT64, 6to4) are checked as that IPv4 address, and `fec0::/10` and `64:ff9b:1::/48` are private. `bridge.md` says so.
-- The 30 s limit is a coroutine `withTimeoutOrNull`, not OkHttp's call timeout, which starts only when a call leaves OkHttp's queue (5 at a time per host), and cannot stop a slow lookup.
-- Request bodies are one-shot, so OkHttp never sends one again (it would after a 421 on a shared HTTP/2 connection). A body-less call may still be sent again after a 421. A 407 from a server comes back `failed`, not as a status, because OkHttp reads it as a proxy error.
-- `BridgeHttp.fetch` takes `FetchRequest` (URL, method, headers as a map, body or null) and returns `FetchResult.Done` (status, headers with lower-case names and repeats joined by ", ", text) or `FetchResult.Failed` (code, message). It never throws, and cancelling the coroutine cancels the call. `BridgeHttp` is a class; 2b puts an interface in front of it for `BridgeCalls`' fakes.
-- A 503's `Retry-After` is dropped when it is 0, because OkHttp would send the call again, or too big for an `Int`, because OkHttp would throw on its own thread and end Any. Other values reach the app.
-- Teredo (`2001::/32`) is not unwrapped: it is almost unused, so the risk is low.
-- Phase 3: one `OkHttpClient` pools connections across apps. Once a host can be marked for one app only, a pooled connection to a private address must not serve an app that did not mark it. Check this before Phase 3 widens the address rule.
-
 #### Checkpoint 2b: Wiring and the host question
 
 - [x] `runtime/BridgeMessages.kt` and the shell in `runtime/AppPage.kt`: a `fetch` kind with its URL and options, and `any.fetch` posting to `anyBridge` like `any.llm`. JVM tests first: a `fetch` call and its answer round-trip; a malformed `fetch` call reads as `bad-request`.
 - [x] `runtime/BridgeCalls.kt`: `fetch` asks "Let *name* reach *host*?" for a new host, saves Allow or Deny in the grants, and fails a denied host with `denied` without asking again. Calls waiting on the same host share one question. JVM tests first.
 - [x] `ui/app/`: the host dialog (Allow / Deny), and the app settings sheet's host list: Allowed or Denied, each removable. Robolectric tests first.
-
-Findings for 2c and later:
-
-- `AppGrantsStore.saveGrants` became `updateGrants(id, change)`, run under one lock in `FileAppStore`. A read-then-save from `BridgeCalls` and one from App settings could undo each other, such as bringing back a host the user had just removed.
-- Dismissing the host question (Back, or a tap outside) fails the call with `denied` and saves nothing, so the next call asks again. `bridge.md` says so.
-- `BridgeHttp`'s request rules are one function, `checkFetch`. `BridgeCalls` runs it before asking, so a call that is wrong in itself (`bad-request`, or a body over 1 MB) never asks, and the grant names the host OkHttp connects to, with one trailing dot dropped.
-- An answer names the question it answers (`answerQuestion(question, answer)`), and is dropped unless that question (by equality, since the screen may hold an earlier copy) is the one shown, so a second tap cannot answer the next question unseen. Each question gets a fresh dialog (`key`).
-- App settings show grants as saved, read back after each save, never the answer before it is saved.
-- The shell turns `fetch`'s headers through `new Headers(...)`, so a `Headers` object works as in the page's own `fetch`. Names reach Any in lower case.
-- Code review found two older gaps in `FileAppStore`, logged as issues 23 and 24.
-- The App settings sheet now opens fully (`skipPartiallyExpanded`), so the hosts under the model are in sight.
-- `BridgeCalls` takes a `FetchClient`, which `BridgeHttp` implements. `AppBridgeTest` already has a `fetch` round trip from a real page with a fake `FetchClient`; 2c's device tests can use its `inAppRoute` helper.
-- The host question is beside the model question in `BridgeQuestionDialog`. Phase 3's home-network box goes there, and `QuestionAnswer.AllowHost` gains the mark.
 
 #### Checkpoint 2c: Device tests, sample, and specs
 
@@ -141,10 +117,15 @@ Findings for 2c and later:
 - [x] Sample `weather`: search a place on `geocoding-api.open-meteo.com`, then show the current weather and a few days ahead from `api.open-meteo.com`. Saves the last place.
 - [x] `docs/spec/bridge.md`: the Phase 2 rules lose *(planned)*, and so do runtime's bridge line and the network core rule in `overview.md`, except the home-network mark.
 
-Findings for Phase 3:
+Findings for later phases:
 
-- The two core-rule tests are in `AppBridgeTest`. The denied-host test uses a `BridgeHttp` that allows every address, because with the real one the loopback block alone would keep the call off `OutsideServer`, and the test would not prove the denial. The loopback test uses `any.bridgeHttp`, with `localhost` as the host. Both were seen to fail when the rule was broken (host allowed; every address allowed).
-- Samples are copied only on first launch. A phone that already has them gets Weather by importing `app/src/main/assets/samples/weather` from GitHub, once pushed (open question 6). Phase 3's `home` sample is the same.
+- The address check is `BridgeHttp`'s `addressAllowed`, run in its `SocketFactory`, not a `Dns`: OkHttp never asks the `Dns` about an IP address in the URL. A host with a private and a public address connects to the public one only. `0/8` and `::` count as loopback, and IPv6 forms that carry an IPv4 address are checked as that IPv4 address; a marked host must still never reach any of them.
+- One `OkHttpClient` pools connections across apps. Once a host can be marked for one app only, a pooled connection to a private address must not serve an app that did not mark it. Check this before widening the address rule.
+- `BridgeCalls` takes a `FetchClient`, which `BridgeHttp` implements. `checkFetch` runs before the host question, and the grant names the host OkHttp connects to, lower case, with one trailing dot dropped.
+- Grants change only through `AppGrantsStore.updateGrants(id, change)`, under one lock, so App settings and `BridgeCalls` cannot undo each other. App settings show grants as saved, read back after each save.
+- The host question is beside the model question in `BridgeQuestionDialog`. The home-network box goes there, and `QuestionAnswer.AllowHost` gains the mark. An answer names its question and is dropped unless that question is the one shown.
+- The core-rule device tests are in `AppBridgeTest`; `inAppRoute` opens an app with any `FetchClient`. `OutsideServer` listens on loopback only.
+- Samples are copied only on first launch, so a phone that has them imports a new sample from GitHub once pushed.
 
 ### Phase 3: Home-network hosts
 
@@ -188,7 +169,8 @@ Core rules: the network rule's home-network mark and its loopback block. Tests n
 - 2026-12-04: Checkpoint 2a built: `BridgeHttp`. Changes in how: the address check moved from a `Dns` to the socket factory, because OkHttp skips the `Dns` for IP addresses in URLs; `0/8` and `::` count as loopback. After code review: IPv4 inside IPv6 forms checked, the time limit moved off OkHttp, more headers refused (open question 8, the owner's answer), bodies one-shot, `Retry-After` dropped only when OkHttp would mishandle it, and tests pass a trust manager instead of a client builder.
 - 2026-12-04: Checkpoint 2b built: `any.fetch` wired to `BridgeHttp`, the host question, and hosts in App settings. Changes in how: `saveGrants` became a locked `updateGrants`; a dismissed host question denies the call without saving; all request checks run before the question; the App settings sheet opens fully. After code review: answers name their question, the sheet shows only saved grants, `Headers` objects work, trailing dots are dropped from hosts, and two store issues logged (23, 24). `SettingsNavigationTest` failed now and then on the emulator in this checkpoint; logged as issue 25.
 - 2026-12-04: Checkpoint 2c built: device tests for the network core rule (a denied host and a loopback host make no connection), the Weather sample, and the Phase 2 specs. After code review: the sample keeps only the latest answer, keeps the forecast after a failed search, and shows a dash for a missing reading. Phase 2 awaits the owner's review.
+- 2026-12-04: Phase 2 approved.
 
 ## Handoff
 
-Phase 2 is built and awaits the owner's review: try the Weather sample on the phone (import it from GitHub once pushed, as the phone already has the samples). Allow both Open-Meteo hosts, find a place, and reopen the app to see it kept. After the OK, record it (step 6 of `docs/feature-forge.md`), then build Phase 3 in a fresh session. Read Phase 2's findings first, in particular the one on pooled connections from 2a.
+Phase 2 is approved. Start Phase 3 in a fresh session with `docs/feature-forge.md`: set the status to `Phase 3 in progress`, read Phase 2's findings, then the tidy-first step. The first test: `BridgeHttp` connects a marked host to `192.168.1.230`. Settle the pooled-connection finding before the address rule widens.
