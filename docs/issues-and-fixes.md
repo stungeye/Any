@@ -2,7 +2,7 @@
 
 Open issues only. Each entry gives just enough context to fix it without repeating the investigation. Fix one with a mend brief from `docs/mind-meld.md`, or schedule it in a plan.
 
-Next issue number: 26. Numbers are never reused.
+Next issue number: 27. Numbers are never reused.
 
 Statuses:
 
@@ -55,3 +55,12 @@ Status: OPEN. Identified: 2026-12-04. Effort: Small.
 - In building Checkpoint 2b, the class failed 3 times in 6 runs on the emulator and passed 2 of 2 on the commit before. Each failure was a 15 s `waitUntil` timeout, in a different test: `modelTest_afterRotation_stillShowsTheResult` waiting for the provider row (twice), and `addProvider_againWhileTheLastFormIsClosing_staysOpen`. Each passes alone. The failures came while the emulator was busy, such as with unit tests running beside it. 2b did not change the settings screens; its one new work at launch is building `BridgeHttp`'s `OkHttpClient` as `MainActivity` composes.
 - Possible direction: run the class 10 times on the commit before 2b and on 2b to see if the rate differs. If it does, build `BridgeHttp` on first use. If not, find what the waits race with.
 - Acceptance: the class passes 10 runs in a row.
+
+## Issue 26: Some addresses that reach the phone itself are not blocked (Low)
+
+Status: OPEN. Identified: 2026-12-05. Effort: Small.
+
+- Files: `runtime/BridgeHttp.kt` (`isNotThisDevice`, `ipv4Inside`)
+- Found in Phase 3's code review, not tested. `isNotThisDevice` blocks the phone's own addresses through `NetworkInterface`, which lists unicast addresses only. While the phone is a hotspot, Linux also gives it the subnet-router anycast address of each IPv6 prefix it serves (the prefix with the last 64 bits zero). That address looks public, so even an unmarked host resolving to it passes, if a TCP connection to it is answered. Also, `ipv4Inside` does not read the local NAT64 prefix `64:ff9b:1::/48` or a network's own NAT64 prefix, so the phone's own IPv4 address in those forms is not seen as its own. That needs a translator on the LAN to send traffic back in.
+- Possible direction: also block an IPv6 address with the last 64 bits zero whose prefix matches one of the phone's own (`InterfaceAddress.networkPrefixLength`). First check on a phone with its hotspot on whether such a connection is answered at all.
+- Acceptance: a test that a marked and an unmarked host at the phone's subnet-router anycast address get `private-address`.

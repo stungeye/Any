@@ -8,11 +8,11 @@ import java.util.concurrent.atomic.AtomicInteger
 import kotlin.concurrent.thread
 
 /**
- * A server outside every app, on the device. It counts each TCP connection, whatever is sent over
- * it, so a request blocked only after it connected still counts.
+ * A server outside every app, on the device, listening on [host]. It counts each TCP connection,
+ * whatever is sent over it, so a request blocked only after it connected still counts.
  */
-class OutsideServer : Closeable {
-    private val socket = ServerSocket(0, 50, InetAddress.getByName(HOST))
+class OutsideServer(val host: String = HOST) : Closeable {
+    private val socket = ServerSocket(0, 50, InetAddress.getByName(host))
     private val connections = AtomicInteger()
 
     val port: Int = socket.localPort
@@ -35,7 +35,7 @@ class OutsideServer : Closeable {
 
     /** Connects from the test, not from an app: proof that the server can be reached. */
     fun connectFromTest() {
-        Socket(HOST, port).close()
+        Socket(host, port).close()
     }
 
     override fun close() = socket.close()

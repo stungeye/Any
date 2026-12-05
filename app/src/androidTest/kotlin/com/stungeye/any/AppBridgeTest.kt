@@ -39,6 +39,8 @@ import com.stungeye.llm.SavedModel
 import com.stungeye.llm.SavedModelId
 import com.stungeye.llm.SettingsSnapshot
 import com.stungeye.llm.StopReason
+import java.net.Inet4Address
+import java.net.NetworkInterface
 import java.util.Collections
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
@@ -105,7 +107,7 @@ class AppBridgeTest {
             any.apps.save(app)
             any.appGrants.updateGrants(app.info.id) { AppGrants(model = MODEL.id) }
         }
-        inAppRoute(client, { error("Not expected") }) { scenario ->
+        inAppRoute(client, { _, _ -> error("Not expected") }) { scenario ->
             scenario.evaluateInApp(app.info.id, "ask()")
 
             assertEquals(
@@ -122,8 +124,8 @@ class AppBridgeTest {
     @Test
     fun fetch_toAnAllowedHost_sendsTheRequest_andGivesTheReply() {
         val requests = Collections.synchronizedList(mutableListOf<FetchRequest>())
-        val fetch = FetchClient {
-            requests += it
+        val fetch = FetchClient { request, _ ->
+            requests += request
             FetchResult.Done(201, mapOf("content-type" to "text/plain"), "Made")
         }
         runBlocking {
@@ -190,6 +192,64 @@ class AppBridgeTest {
             }
             inAppRoute(NO_LLM, any.bridgeHttp) { scenario ->
                 scenario.evaluateInApp(app.info.id, "fetchUrl('https://localhost:${server.port}/')")
+
+                assertEquals(
+                    "\"failed: private-address\"",
+                    composeTestRule.awaitInApp(scenario, app.info.id, "window.result"),
+                )
+                Thread.sleep(SETTLE_MILLIS)
+                assertEquals("connections from the app", 1, server.connectionCount)
+            }
+        }
+    }
+
+    // Core rule: the home-network mark never opens loopback.
+    @Test
+    fun fetch_toAHostOnTheHomeNetworkOnLoopback_failsWithPrivateAddress_andMakesNoConnection() {
+        OutsideServer().use { server ->
+            showTheServerCanBeReached(server)
+            runBlocking {
+                any.apps.save(app)
+                any.appGrants.updateGrants(app.info.id) {
+                    AppGrants(
+                        hosts = mapOf("localhost" to HostGrant(allowed = true, homeNetwork = true))
+                    )
+                }
+            }
+            inAppRoute(NO_LLM, any.bridgeHttp) { scenario ->
+                scenario.evaluateInApp(app.info.id, "fetchUrl('https://localhost:${server.port}/')")
+
+                assertEquals(
+                    "\"failed: private-address\"",
+                    composeTestRule.awaitInApp(scenario, app.info.id, "window.result"),
+                )
+                Thread.sleep(SETTLE_MILLIS)
+                assertEquals("connections from the app", 1, server.connectionCount)
+            }
+        }
+    }
+
+    // Core rule: the device's own Wi-Fi address reaches the device, so it counts as loopback.
+    @Test
+    fun fetch_toAHostOnTheHomeNetworkAtTheDevicesOwnAddress_failsWithPrivateAddress() {
+        val own =
+            NetworkInterface.getNetworkInterfaces()
+                .asSequence()
+                .filter { it.isUp && !it.isLoopback }
+                .flatMap { it.inetAddresses.asSequence() }
+                .firstOrNull { it is Inet4Address }
+                ?.hostAddress
+                ?: error("The device needs an IPv4 address other than loopback for this test.")
+        OutsideServer(own).use { server ->
+            showTheServerCanBeReached(server)
+            runBlocking {
+                any.apps.save(app)
+                any.appGrants.updateGrants(app.info.id) {
+                    AppGrants(hosts = mapOf(own to HostGrant(allowed = true, homeNetwork = true)))
+                }
+            }
+            inAppRoute(NO_LLM, any.bridgeHttp) { scenario ->
+                scenario.evaluateInApp(app.info.id, "fetchUrl('https://$own:${server.port}/')")
 
                 assertEquals(
                     "\"failed: private-address\"",

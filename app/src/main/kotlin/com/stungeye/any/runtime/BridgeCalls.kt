@@ -31,13 +31,11 @@ interface BridgeQuestions {
     /** Tells the user the app needs a model, and none are saved. Returns once they have read it. */
     suspend fun tellNoModels()
 
-    /** Whether the app may reach [host]. Null if the user dismissed the question. */
-    suspend fun askForHost(host: String): HostChoice?
-}
-
-enum class HostChoice {
-    ALLOW,
-    DENY,
+    /**
+     * Whether the app may reach [host], and whether it is on the home network. Null if the user
+     * dismissed the question.
+     */
+    suspend fun askForHost(host: String): HostGrant?
 }
 
 /**
@@ -61,7 +59,7 @@ class BridgeCalls(
     private var modelLookup: Deferred<SavedModelId?>? = null
 
     /** Each host lookup under way, which every call to that host waits on. */
-    private val hostLookups = mutableMapOf<String, Deferred<Boolean>>()
+    private val hostLookups = mutableMapOf<String, Deferred<HostGrant>>()
 
     /** Runs the call in [json], sending each answer to [reply] as JSON. */
     fun call(json: String, reply: (String) -> Unit) {
@@ -105,7 +103,8 @@ class BridgeCalls(
                 // OkHttp keeps a trailing dot, but it names the same host.
                 is CheckedFetch.Good -> checked.request.url.host.removeSuffix(".")
             }
-        if (!allowed(host)) {
+        val grant = grantFor(host)
+        if (!grant.allowed) {
             return answer(
                 BridgeAnswer.Failed(
                     call.id,
@@ -115,7 +114,7 @@ class BridgeCalls(
             )
         }
         val result =
-            when (val result = http.fetch(call.request)) {
+            when (val result = http.fetch(call.request, grant.homeNetwork)) {
                 is FetchResult.Done ->
                     BridgeAnswer.FetchDone(call.id, result.status, result.headers, result.text)
                 is FetchResult.Failed -> BridgeAnswer.Failed(call.id, result.error, result.message)
@@ -124,9 +123,10 @@ class BridgeCalls(
     }
 
     /**
-     * Whether the app may reach [host]. Calls to the same host while it is asked share the answer.
+     * What the user let the app do with [host]. Calls to the same host while it is asked share the
+     * answer.
      */
-    private suspend fun allowed(host: String): Boolean {
+    private suspend fun grantFor(host: String): HostGrant {
         val lookup =
             hostLookups[host]
                 ?: callScope
@@ -140,19 +140,14 @@ class BridgeCalls(
         return lookup.await()
     }
 
-    /** A dismissed question saves nothing, so the next call asks again. */
-    private suspend fun lookUpOrAskForHost(host: String): Boolean {
+    /** A dismissed question denies the call and saves nothing, so the next call asks again. */
+    private suspend fun lookUpOrAskForHost(host: String): HostGrant {
         grants.readGrants(app).hosts[host]?.let {
-            return it.allowed
+            return it
         }
-        val allowed =
-            when (questions.askForHost(host)) {
-                HostChoice.ALLOW -> true
-                HostChoice.DENY -> false
-                null -> return false
-            }
-        grants.updateGrants(app) { it.copy(hosts = it.hosts + (host to HostGrant(allowed))) }
-        return allowed
+        val grant = questions.askForHost(host) ?: return HostGrant(allowed = false)
+        grants.updateGrants(app) { it.copy(hosts = it.hosts + (host to grant)) }
+        return grant
     }
 
     private suspend fun runLlm(call: BridgeCall.Llm, answer: (BridgeAnswer) -> Unit) {

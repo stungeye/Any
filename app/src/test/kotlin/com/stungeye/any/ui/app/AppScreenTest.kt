@@ -3,12 +3,17 @@ package com.stungeye.any.ui.app
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.FontScale
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -43,6 +48,7 @@ class AppScreenTest {
     private val modelsChosen = mutableListOf<SavedModelId>()
     private var settingsClosed = 0
     private val hostsRemoved = mutableListOf<String>()
+    private val homeNetworkSet = mutableListOf<Pair<String, Boolean>>()
 
     @Test
     fun appScreen_running_showsTheAppsNameInTheTopBar() {
@@ -272,8 +278,44 @@ class AppScreenTest {
 
         composeTestRule.onNodeWithText("Allow").performClick()
 
-        assertEquals(listOf<QuestionAnswer>(QuestionAnswer.AllowHost), questionAnswers)
+        assertEquals(
+            listOf<QuestionAnswer>(QuestionAnswer.AllowHost(homeNetwork = false)),
+            questionAnswers,
+        )
         assertEquals(listOf(BridgeQuestion.Host("api.example.com")), questionsAnswered)
+    }
+
+    @Test
+    fun hostQuestion_homeNetworkBox_startsUnticked() {
+        show(running(BridgeQuestion.Host("frame.example")))
+
+        composeTestRule.onNodeWithText("This is on my home network").assertIsOff()
+    }
+
+    @Test
+    fun hostQuestion_homeNetworkTicked_thenAllow_answersAllowOnTheHomeNetwork() {
+        show(running(BridgeQuestion.Host("frame.example")))
+
+        composeTestRule.onNodeWithText("This is on my home network").performClick()
+        composeTestRule.onNodeWithText("Allow").performClick()
+
+        assertEquals(
+            listOf<QuestionAnswer>(QuestionAnswer.AllowHost(homeNetwork = true)),
+            questionAnswers,
+        )
+    }
+
+    @Test
+    fun hostQuestion_homeNetworkTicked_staysTicked_whenTheScreenIsRecreated() {
+        val restoration = StateRestorationTester(composeTestRule)
+        restoration.setContent {
+            AnyTheme { Screen(running(BridgeQuestion.Host("frame.example"))) }
+        }
+
+        composeTestRule.onNodeWithText("This is on my home network").performClick()
+        restoration.emulateSavedInstanceStateRestore()
+
+        composeTestRule.onNodeWithText("This is on my home network").assertIsOn()
     }
 
     @Test
@@ -295,7 +337,10 @@ class AppScreenTest {
 
         composeTestRule.onNodeWithText("Allow").assertIsDisplayed().performClick()
 
-        assertEquals(listOf<QuestionAnswer>(QuestionAnswer.AllowHost), questionAnswers)
+        assertEquals(
+            listOf<QuestionAnswer>(QuestionAnswer.AllowHost(homeNetwork = false)),
+            questionAnswers,
+        )
     }
 
     @Test
@@ -379,6 +424,48 @@ class AppScreenTest {
     }
 
     @Test
+    fun appSettings_onlyAllowedHosts_haveAHomeNetworkSwitch_off() {
+        show(AppUiState.Running(testApp(), settings = withHosts()))
+
+        composeTestRule.onAllNodesWithText("Home network").assertCountEquals(1)
+        composeTestRule.onNodeWithText("Home network").performScrollTo().assertIsOff()
+    }
+
+    @Test
+    fun appSettings_homeNetworkSwitch_namesItsHost() {
+        show(AppUiState.Running(testApp(), settings = withHosts()))
+
+        composeTestRule
+            .onNodeWithContentDescription("Home network for a.example")
+            .performScrollTo()
+            .assertIsDisplayed()
+    }
+
+    @Test
+    fun appSettings_homeNetworkSwitch_marksTheHost() {
+        show(AppUiState.Running(testApp(), settings = withHosts()))
+
+        composeTestRule.onNodeWithText("Home network").performScrollTo().performClick()
+
+        assertEquals(listOf("a.example" to true), homeNetworkSet)
+    }
+
+    @Test
+    fun appSettings_hostOnTheHomeNetwork_hasItsSwitchOn_andTurningItOffUnmarksIt() {
+        val marked = HostGrant(allowed = true, homeNetwork = true)
+        show(
+            AppUiState.Running(
+                testApp(),
+                settings = withHosts().copy(hosts = mapOf("a.example" to marked)),
+            )
+        )
+
+        composeTestRule.onNodeWithText("Home network").performScrollTo().assertIsOn().performClick()
+
+        assertEquals(listOf("a.example" to false), homeNetworkSet)
+    }
+
+    @Test
     fun appSettings_withNoHosts_saysTheAppAsksFirst() {
         show(
             AppUiState.Running(
@@ -423,6 +510,7 @@ class AppScreenTest {
             onOpenAppSettings = { settingsOpened++ },
             onChooseModel = { modelsChosen += it },
             onRemoveHost = { hostsRemoved += it },
+            onSetHomeNetwork = { host, on -> homeNetworkSet += host to on },
             onCloseAppSettings = { settingsClosed++ },
         )
     }

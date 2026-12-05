@@ -131,6 +131,7 @@ class FileAppStoreTest {
                     mapOf(
                         "a.example" to HostGrant(allowed = true),
                         "b.example" to HostGrant(allowed = false),
+                        "c.example" to HostGrant(allowed = true, homeNetwork = true),
                     )
             )
 
@@ -206,6 +207,17 @@ class FileAppStoreTest {
         File(temp.root, "a1/grants.json").writeText("""{"model":"m1","later":true}""")
 
         assertEquals(AppGrants(model = SavedModelId("m1")), store.readGrants(AppId("a1")))
+    }
+
+    @Test
+    fun readGrants_savedBeforeTheHomeNetworkMark_readsTheHostsAsNotOnIt() = runTest {
+        store.save(testApp(id = "a1"))
+        File(temp.root, "a1/grants.json").writeText("""{"hosts":{"a.example":{"allowed":true}}}""")
+
+        assertEquals(
+            mapOf("a.example" to HostGrant(allowed = true, homeNetwork = false)),
+            store.readGrants(AppId("a1")).hosts,
+        )
     }
 
     @Test

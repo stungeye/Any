@@ -50,6 +50,8 @@
     <string name="app_settings_host_allowed">Allowed</string>
     <string name="app_settings_host_denied">Denied</string>
     <string name="app_settings_remove_host">Remove %1$s</string>
+    <string name="app_settings_home_network">Home network</string>
+    <string name="app_settings_home_network_for">Home network for %1$s</string>
     <string name="bridge_model_question">Which model should %1$s use?</string>
     <string name="bridge_use">Use</string>
     <string name="bridge_no_models">%1$s needs a model. Add one in Settings.</string>
@@ -57,6 +59,7 @@
     <string name="bridge_host_question_detail">It can send what it holds there and read the answer.</string>
     <string name="bridge_allow">Allow</string>
     <string name="bridge_deny">Deny</string>
+    <string name="bridge_home_network">This is on my home network</string>
 
     <string name="settings_title">Settings</string>
     <string name="settings_providers">Providers</string>

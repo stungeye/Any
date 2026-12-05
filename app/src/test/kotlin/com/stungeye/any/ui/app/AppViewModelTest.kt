@@ -6,7 +6,6 @@ import com.stungeye.any.apps.HostGrant
 import com.stungeye.any.runtime.BridgeAnswer
 import com.stungeye.any.runtime.FetchClient
 import com.stungeye.any.runtime.FetchResult
-import com.stungeye.any.runtime.HostChoice
 import com.stungeye.any.runtime.NetworkLock
 import com.stungeye.any.runtime.PageDialog
 import com.stungeye.any.runtime.PageError
@@ -41,8 +40,10 @@ class AppViewModelTest {
     private val store = FakeAppStore()
     private val llm = FakeLlm()
     private val fetched = mutableListOf<String>()
-    private val fetch = FetchClient {
-        fetched += it.url
+    private val fetchedOnHomeNetwork = mutableListOf<Boolean>()
+    private val fetch = FetchClient { request, homeNetwork ->
+        fetched += request.url
+        fetchedOnHomeNetwork += homeNetwork
         FetchResult.Done(200, emptyMap(), "")
     }
 
@@ -308,8 +309,8 @@ class AppViewModelTest {
         runCurrent()
         val first = checkNotNull(viewModel.running().question)
 
-        viewModel.answerQuestion(first, QuestionAnswer.AllowHost)
-        viewModel.answerQuestion(first, QuestionAnswer.AllowHost)
+        viewModel.answerQuestion(first, ALLOW)
+        viewModel.answerQuestion(first, ALLOW)
         runCurrent()
 
         assertEquals(BridgeQuestion.Host("b.example"), viewModel.running().question)
@@ -326,7 +327,7 @@ class AppViewModelTest {
         viewModel.answerQuestion(BridgeQuestion.Host("a.example"), QuestionAnswer.DenyHost)
         runCurrent()
 
-        assertEquals(HostChoice.DENY, answer.await())
+        assertEquals(DENIED, answer.await())
     }
 
     @Test
@@ -337,7 +338,7 @@ class AppViewModelTest {
         runCurrent()
         store.updateGrantsFailure = IOException("made-up failure")
 
-        viewModel.answerShown(QuestionAnswer.AllowHost)
+        viewModel.answerShown(ALLOW)
         runCurrent()
 
         assertEquals(emptyMap<String, HostGrant>(), viewModel.running().settings?.hosts)
@@ -462,11 +463,23 @@ class AppViewModelTest {
 
         assertEquals(BridgeQuestion.Host("api.example.com"), viewModel.running().question)
 
-        viewModel.answerShown(QuestionAnswer.AllowHost)
+        viewModel.answerShown(ALLOW)
         runCurrent()
 
-        assertEquals(HostChoice.ALLOW, answer.await())
+        assertEquals(ALLOWED, answer.await())
         assertNull(viewModel.running().question)
+    }
+
+    @Test
+    fun askForHost_allowOnTheHomeNetwork_answersWithTheMark() = runTest {
+        val viewModel = running()
+        val answer = async { viewModel.askForHost("frame.example") }
+        runCurrent()
+
+        viewModel.answerShown(QuestionAnswer.AllowHost(homeNetwork = true))
+        runCurrent()
+
+        assertEquals(HostGrant(allowed = true, homeNetwork = true), answer.await())
     }
 
     @Test
@@ -481,7 +494,7 @@ class AppViewModelTest {
         viewModel.answerShown(QuestionAnswer.Dismissed)
         runCurrent()
 
-        assertEquals(HostChoice.DENY, denied.await())
+        assertEquals(DENIED, denied.await())
         assertNull(dismissed.await())
     }
 
@@ -493,7 +506,7 @@ class AppViewModelTest {
         viewModel.onBridgeCall(FETCH_CALL) { replies += it }
         runCurrent()
         assertEquals(BridgeQuestion.Host("api.example.com"), viewModel.running().question)
-        viewModel.answerShown(QuestionAnswer.AllowHost)
+        viewModel.answerShown(ALLOW)
         runCurrent()
 
         assertEquals(listOf("https://api.example.com/a"), fetched)
@@ -545,6 +558,64 @@ class AppViewModelTest {
         assertEquals(mapOf("b.example" to DENIED), viewModel.running().settings?.hosts)
     }
 
+    @Test
+    fun setHomeNetwork_savesTheMark_andShowsItOnTheSheet() = runTest {
+        val viewModel = running()
+        store.updateGrants(AppId("a1")) {
+            AppGrants(hosts = mapOf("a.example" to ALLOWED, "b.example" to DENIED))
+        }
+        viewModel.openAppSettings()
+        runCurrent()
+
+        viewModel.setHomeNetwork("a.example", true)
+        runCurrent()
+
+        val marked = mapOf("a.example" to ALLOWED.copy(homeNetwork = true), "b.example" to DENIED)
+        assertEquals(marked, store.readGrants(AppId("a1")).hosts)
+        assertEquals(marked, viewModel.running().settings?.hosts)
+
+        viewModel.setHomeNetwork("a.example", false)
+        runCurrent()
+
+        assertEquals(ALLOWED, store.readGrants(AppId("a1")).hosts["a.example"])
+    }
+
+    @Test
+    fun setHomeNetwork_forAHostNoLongerSaved_addsNothing() = runTest {
+        val viewModel = running()
+        viewModel.openAppSettings()
+        runCurrent()
+
+        viewModel.setHomeNetwork("a.example", true)
+        runCurrent()
+
+        assertEquals(emptyMap<String, HostGrant>(), store.readGrants(AppId("a1")).hosts)
+    }
+
+    @Test
+    fun setHomeNetwork_forADeniedHost_changesNothing() = runTest {
+        val viewModel = running()
+        store.updateGrants(AppId("a1")) { AppGrants(hosts = mapOf("a.example" to DENIED)) }
+
+        viewModel.setHomeNetwork("a.example", true)
+        runCurrent()
+
+        assertEquals(mapOf("a.example" to DENIED), store.readGrants(AppId("a1")).hosts)
+    }
+
+    @Test
+    fun setHomeNetwork_isUsedByTheNextCall() = runTest {
+        val viewModel = running()
+        store.updateGrants(AppId("a1")) { AppGrants(hosts = mapOf("api.example.com" to ALLOWED)) }
+
+        viewModel.setHomeNetwork("api.example.com", true)
+        runCurrent()
+        viewModel.onBridgeCall(FETCH_CALL) {}
+        runCurrent()
+
+        assertEquals(listOf(true), fetchedOnHomeNetwork)
+    }
+
     private suspend fun TestScope.withModels(assigned: SavedModel? = null): AppViewModel {
         llm.add(testProvider())
         llm.addModel(FAST)
@@ -576,6 +647,7 @@ class AppViewModelTest {
         val SMART = testModel(id = "m2", name = "Smart")
         val ALLOWED = HostGrant(allowed = true)
         val DENIED = HostGrant(allowed = false)
+        val ALLOW = QuestionAnswer.AllowHost(homeNetwork = false)
         const val FETCH_CALL = """{"id":1,"kind":"fetch","url":"https://api.example.com/a"}"""
         const val LLM_CALL = """{"id":1,"kind":"llm","messages":[{"role":"user","text":"Hi"}]}"""
     }

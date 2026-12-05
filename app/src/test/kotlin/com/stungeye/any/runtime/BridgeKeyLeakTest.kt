@@ -101,7 +101,7 @@ class BridgeKeyLeakTest {
                     app,
                     provider.client,
                     provider.settings,
-                    { error("No call reaches a host.") },
+                    { _, _ -> error("No call reaches a host.") },
                     store,
                     NO_QUESTIONS,
                     this,

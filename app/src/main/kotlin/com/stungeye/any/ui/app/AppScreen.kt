@@ -62,6 +62,7 @@ fun AppRoute(
         onOpenAppSettings = viewModel::openAppSettings,
         onChooseModel = viewModel::chooseModel,
         onRemoveHost = viewModel::removeHost,
+        onSetHomeNetwork = viewModel::setHomeNetwork,
         onCloseAppSettings = viewModel::closeAppSettings,
         modifier = modifier,
     )
@@ -83,6 +84,7 @@ fun AppScreen(
     onOpenAppSettings: () -> Unit,
     onChooseModel: (SavedModelId) -> Unit,
     onRemoveHost: (String) -> Unit,
+    onSetHomeNetwork: (String, Boolean) -> Unit,
     onCloseAppSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -123,7 +125,14 @@ fun AppScreen(
                         }
                     }
                     state.settings?.let {
-                        AppSettingsSheet(it, name, onChooseModel, onRemoveHost, onCloseAppSettings)
+                        AppSettingsSheet(
+                            it,
+                            name,
+                            onChooseModel,
+                            onRemoveHost,
+                            onSetHomeNetwork,
+                            onCloseAppSettings,
+                        )
                     }
                 }
             AppUiState.CouldNotOpen ->

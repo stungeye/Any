@@ -10,7 +10,6 @@ import com.stungeye.any.apps.HostGrant
 import com.stungeye.any.runtime.BridgeCalls
 import com.stungeye.any.runtime.BridgeQuestions
 import com.stungeye.any.runtime.FetchClient
-import com.stungeye.any.runtime.HostChoice
 import com.stungeye.any.runtime.NetworkLock
 import com.stungeye.any.runtime.PageDialog
 import com.stungeye.any.runtime.PageError
@@ -116,9 +115,9 @@ class AppViewModel(
     }
 
     override suspend fun askForHost(host: String) =
-        when (ask(BridgeQuestion.Host(host))) {
-            QuestionAnswer.AllowHost -> HostChoice.ALLOW
-            QuestionAnswer.DenyHost -> HostChoice.DENY
+        when (val answer = ask(BridgeQuestion.Host(host))) {
+            is QuestionAnswer.AllowHost -> HostGrant(allowed = true, answer.homeNetwork)
+            QuestionAnswer.DenyHost -> HostGrant(allowed = false)
             else -> null
         }
 
@@ -164,6 +163,22 @@ class AppViewModel(
         viewModelScope.launch {
             try {
                 grants.updateGrants(id) { it.copy(hosts = it.hosts - host) }
+            } catch (_: IOException) {
+                return@launch
+            }
+            showSavedGrants()
+        }
+    }
+
+    /** Marks [host] as on the home network, or not, if the app is still allowed to reach it. */
+    fun setHomeNetwork(host: String, on: Boolean) {
+        viewModelScope.launch {
+            try {
+                grants.updateGrants(id) { saved ->
+                    val grant =
+                        saved.hosts[host]?.takeIf { it.allowed } ?: return@updateGrants saved
+                    saved.copy(hosts = saved.hosts + (host to grant.copy(homeNetwork = on)))
+                }
             } catch (_: IOException) {
                 return@launch
             }

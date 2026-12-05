@@ -53,7 +53,8 @@ sealed interface QuestionAnswer {
     /** Use, with the model picked. */
     data class UseModel(val model: SavedModelId) : QuestionAnswer
 
-    data object AllowHost : QuestionAnswer
+    /** Allow, with whether the user ticked that the host is on their home network. */
+    data class AllowHost(val homeNetwork: Boolean) : QuestionAnswer
 
     data object DenyHost : QuestionAnswer
 

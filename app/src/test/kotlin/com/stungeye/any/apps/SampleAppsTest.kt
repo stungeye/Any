@@ -46,10 +46,10 @@ class SampleAppsTest {
         sampleApps().copyOnFirstLaunch()
 
         assertEquals(
-            setOf("tally", "todo", "grid-game", "chat", "weather"),
+            setOf("tally", "todo", "grid-game", "chat", "weather", "home"),
             store.apps.values.map { it.info.name }.toSet(),
         )
-        assertEquals(5, store.apps.keys.size)
+        assertEquals(6, store.apps.keys.size)
     }
 
     @Test
@@ -61,7 +61,7 @@ class SampleAppsTest {
         sampleApps().copyOnFirstLaunch()
 
         assertEquals(
-            setOf("todo", "grid-game", "chat", "weather"),
+            setOf("todo", "grid-game", "chat", "weather", "home"),
             store.apps.values.map { it.info.name }.toSet(),
         )
     }

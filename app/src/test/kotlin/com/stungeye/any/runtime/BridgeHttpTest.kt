@@ -17,6 +17,7 @@ import okhttp3.tls.HeldCertificate
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 
 class BridgeHttpTest {
@@ -31,11 +32,13 @@ class BridgeHttpTest {
 
     private fun bridgeHttp(
         addressAllowed: (InetAddress) -> Boolean = { true },
+        homeAddressAllowed: (InetAddress) -> Boolean = { true },
         dns: Dns = Dns.SYSTEM,
         callTimeout: Duration = 30.seconds,
     ) =
         BridgeHttp(
             addressAllowed = addressAllowed,
+            homeAddressAllowed = homeAddressAllowed,
             dns = dns,
             callTimeout = callTimeout,
             trustManager = TestTls.client.trustManager,
@@ -328,6 +331,82 @@ class BridgeHttpTest {
         bridgeHttp(addressAllowed = ::isPublicAddress, dns = dns)
 
     @Test
+    fun fetch_toAHostOnTheHomeNetwork_isCheckedByTheHomeRule() {
+        val tried = mutableListOf<InetAddress>()
+        val http =
+            bridgeHttp(
+                addressAllowed = { false },
+                homeAddressAllowed = {
+                    tried += it
+                    true
+                },
+            )
+        server.enqueue(MockResponse.Builder().build())
+
+        val result = fetch(get(url("/")), with = http, homeNetwork = true)
+
+        assertTrue(result is FetchResult.Done)
+        assertTrue(tried.isNotEmpty())
+    }
+
+    @Test
+    fun fetch_toAHostOnTheHomeNetwork_resolvingToLoopback_isPrivateAddressWithNoConnection() {
+        val http =
+            bridgeHttp(addressAllowed = ::isPublicAddress, homeAddressAllowed = ::isNotThisDevice)
+        val urls =
+            listOf(url("/"), "https://127.0.0.1:${server.port}/", "https://[::1]:${server.port}/")
+
+        for (url in urls) {
+            val result = fetch(get(url), with = http, homeNetwork = true)
+
+            assertEquals(url, BridgeError.PRIVATE_ADDRESS, (result as FetchResult.Failed).error)
+        }
+        assertEquals(0, server.requestCount)
+    }
+
+    @Test
+    fun fetch_toAHostOnTheHomeNetwork_atThisDevicesOwnAddress_isPrivateAddressWithNoConnection() {
+        val own = ownAddress()
+        assumeTrue("This machine has no address but loopback.", own != null)
+        val ownServer =
+            MockWebServer().apply {
+                useHttps(TestTls.server.sslSocketFactory())
+                start(own!!, 0)
+            }
+        ownServer.use {
+            val http =
+                bridgeHttp(
+                    addressAllowed = ::isPublicAddress,
+                    homeAddressAllowed = ::isNotThisDevice,
+                )
+
+            val result =
+                fetch(
+                    get("https://${own!!.hostAddress}:${it.port}/"),
+                    with = http,
+                    homeNetwork = true,
+                )
+
+            assertEquals(BridgeError.PRIVATE_ADDRESS, (result as FetchResult.Failed).error)
+            assertEquals(0, it.requestCount)
+        }
+    }
+
+    @Test
+    fun fetch_connectionMadeForAHostOnTheHomeNetwork_isNeverReusedForOneThatIsNot() {
+        val http = bridgeHttp(addressAllowed = { false }, homeAddressAllowed = { true })
+        server.enqueue(MockResponse.Builder().build())
+        server.enqueue(MockResponse.Builder().build())
+
+        val marked = fetch(get(url("/")), with = http, homeNetwork = true)
+        val unmarked = fetch(get(url("/")), with = http)
+
+        assertTrue(marked is FetchResult.Done)
+        assertEquals(BridgeError.PRIVATE_ADDRESS, (unmarked as FetchResult.Failed).error)
+        assertEquals(1, server.requestCount)
+    }
+
+    @Test
     fun fetch_unavailableWithRetryAfterSeconds_keepsIt() {
         server.enqueue(MockResponse.Builder().code(503).addHeader("Retry-After", "5").build())
 
@@ -352,9 +431,11 @@ class BridgeHttpTest {
 
     private fun url(path: String) = server.url(path).toString()
 
-    private fun fetch(request: FetchRequest, with: BridgeHttp = http): FetchResult = runBlocking {
-        withTimeout(20.seconds) { with.fetch(request) }
-    }
+    private fun fetch(
+        request: FetchRequest,
+        with: BridgeHttp = http,
+        homeNetwork: Boolean = false,
+    ): FetchResult = runBlocking { withTimeout(20.seconds) { with.fetch(request, homeNetwork) } }
 
     private fun takeRequest(): RecordedRequest =
         checkNotNull(server.takeRequest(5, TimeUnit.SECONDS)) { "The server got no request." }

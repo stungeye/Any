@@ -281,7 +281,7 @@ class BridgeCallsTest {
         bridge.call(fetchCall(1, "https://api.example.com/a"), ::answer)
         runCurrent()
 
-        questions.hostAnswers.send(HostChoice.ALLOW)
+        questions.hostAnswers.send(HostGrant(allowed = true))
         runCurrent()
         bridge.call(fetchCall(2, "https://api.example.com/b"), ::answer)
         runCurrent()
@@ -295,6 +295,42 @@ class BridgeCallsTest {
             listOf("https://api.example.com/a", "https://api.example.com/b"),
             fetch.requests.map { it.url },
         )
+        assertEquals(listOf(false, false), fetch.homeNetworks)
+    }
+
+    @Test
+    fun fetch_allowOnTheHomeNetwork_isSaved_andTheCallsAreMadeOnIt() = runTest {
+        withApp()
+        val bridge = bridge()
+        bridge.call(fetchCall(1, "https://frame.example/a"), ::answer)
+        runCurrent()
+
+        questions.hostAnswers.send(HostGrant(allowed = true, homeNetwork = true))
+        runCurrent()
+        bridge.call(fetchCall(2, "https://frame.example/b"), ::answer)
+        runCurrent()
+
+        assertEquals(
+            mapOf("frame.example" to HostGrant(allowed = true, homeNetwork = true)),
+            store.readGrants(app).hosts,
+        )
+        assertEquals(listOf(true, true), fetch.homeNetworks)
+    }
+
+    @Test
+    fun fetch_afterTheHomeNetworkMarkChanges_usesTheNewMark() = runTest {
+        withApp(allowed = "frame.example")
+        val bridge = bridge()
+        bridge.call(fetchCall(1, "https://frame.example/a"), ::answer)
+        runCurrent()
+
+        store.updateGrants(app) {
+            it.copy(hosts = mapOf("frame.example" to HostGrant(true, homeNetwork = true)))
+        }
+        bridge.call(fetchCall(2, "https://frame.example/b"), ::answer)
+        runCurrent()
+
+        assertEquals(listOf(false, true), fetch.homeNetworks)
     }
 
     @Test
@@ -332,7 +368,7 @@ class BridgeCallsTest {
         bridge.call(fetchCall(1, "https://api.example.com/a"), ::answer)
         runCurrent()
 
-        questions.hostAnswers.send(HostChoice.DENY)
+        questions.hostAnswers.send(HostGrant(allowed = false))
         runCurrent()
         bridge.call(fetchCall(2, "https://api.example.com/b"), ::answer)
         runCurrent()
@@ -374,7 +410,7 @@ class BridgeCallsTest {
         bridge.call(fetchCall(2, "https://api.example.com/b"), ::answer)
         runCurrent()
 
-        questions.hostAnswers.send(HostChoice.DENY)
+        questions.hostAnswers.send(HostGrant(allowed = false))
         runCurrent()
 
         assertEquals(1, questions.hostsAsked.size)
@@ -587,7 +623,7 @@ private class FakeQuestions : BridgeQuestions {
     val asked = mutableListOf<ModelQuestion>()
     val answers = Channel<SavedModelId?>(Channel.UNLIMITED)
     val hostsAsked = mutableListOf<String>()
-    val hostAnswers = Channel<HostChoice?>(Channel.UNLIMITED)
+    val hostAnswers = Channel<HostGrant?>(Channel.UNLIMITED)
     var noModelNotices = 0
     var open = 0
 
@@ -608,7 +644,7 @@ private class FakeQuestions : BridgeQuestions {
         noModelNotices++
     }
 
-    override suspend fun askForHost(host: String): HostChoice? {
+    override suspend fun askForHost(host: String): HostGrant? {
         open++
         return try {
             hostsAsked += host
@@ -622,12 +658,14 @@ private class FakeQuestions : BridgeQuestions {
 /** Gives [result] for each request, or waits until cancelled if it [hangs]. */
 private class FakeFetch : FetchClient {
     val requests = mutableListOf<FetchRequest>()
+    val homeNetworks = mutableListOf<Boolean>()
     var result: FetchResult = FetchResult.Done(200, emptyMap(), "")
     var hangs = false
     var open = 0
 
-    override suspend fun fetch(request: FetchRequest): FetchResult {
+    override suspend fun fetch(request: FetchRequest, homeNetwork: Boolean): FetchResult {
         requests += request
+        homeNetworks += homeNetwork
         if (hangs) {
             open++
             try {

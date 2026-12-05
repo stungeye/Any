@@ -1,16 +1,20 @@
 package com.stungeye.any.ui.app
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -18,6 +22,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -33,6 +39,7 @@ fun AppSettingsSheet(
     appName: String,
     onChooseModel: (SavedModelId) -> Unit,
     onRemoveHost: (String) -> Unit,
+    onSetHomeNetwork: (String, Boolean) -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -73,20 +80,50 @@ fun AppSettingsSheet(
             if (settings.hosts.isEmpty()) {
                 Text(stringResource(R.string.app_settings_no_hosts, appName))
             }
-            settings.hosts.forEach { (host, grant) -> HostRow(host, grant, onRemoveHost) }
+            settings.hosts.forEach { (host, grant) ->
+                HostRow(host, grant, onRemoveHost, onSetHomeNetwork)
+            }
         }
     }
 }
 
-/** The host and the user's answer read as one item; Remove is its own. */
+/**
+ * The host and the user's answer read as one item; Remove is its own. An allowed host has a Home
+ * network switch below.
+ */
 @Composable
 private fun HostRow(
     host: String,
     grant: HostGrant,
     onRemove: (String) -> Unit,
+    onSetHomeNetwork: (String, Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    Column(modifier.fillMaxWidth()) {
+        HostAnswerRow(host, grant, onRemove)
+        if (grant.allowed) {
+            // Named for its host, so TalkBack tells one host's switch from another's.
+            val label = stringResource(R.string.app_settings_home_network_for, host)
+            Row(
+                Modifier.fillMaxWidth()
+                    .toggleable(grant.homeNetwork, role = Role.Switch) {
+                        onSetHomeNetwork(host, it)
+                    }
+                    .semantics { contentDescription = label }
+                    .heightIn(min = 48.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(stringResource(R.string.app_settings_home_network), Modifier.weight(1f))
+                Switch(checked = grant.homeNetwork, onCheckedChange = null)
+            }
+        }
+    }
+}
+
+@Composable
+private fun HostAnswerRow(host: String, grant: HostGrant, onRemove: (String) -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f).semantics(mergeDescendants = true) {}) {
             Text(host, style = MaterialTheme.typography.bodyLarge)
             Text(

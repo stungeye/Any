@@ -14,8 +14,11 @@ data class AppGrants(
     val hosts: Map<String, HostGrant> = emptyMap(),
 )
 
-/** The user's answer for one host. */
-@Serializable data class HostGrant(val allowed: Boolean)
+/**
+ * The user's answer for one host, and whether they marked it as on their [homeNetwork], which lets
+ * it reach private addresses.
+ */
+@Serializable data class HostGrant(val allowed: Boolean, val homeNetwork: Boolean = false)
 
 /** Each app's grants, kept with the app and deleted with it. */
 interface AppGrantsStore {

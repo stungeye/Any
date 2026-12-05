@@ -1,6 +1,6 @@
 # Plan: Bridge
 
-Status: ACCEPTED 2026-12-04. Phase 3 is next.
+Status: Phase 3 awaiting review.
 
 ## Goal
 
@@ -133,11 +133,20 @@ Goal: an app reads the owner's LAN services, and only hosts the user marked can 
 Needs from the human: at the end, the dashboard sample on the phone on home Wi-Fi, then on mobile data.
 Core rules: the network rule's home-network mark and its loopback block. Tests named below.
 
-- [ ] `docs/spec/bridge.md` and `overview.md`: the Phase 3 rules lose *(planned)*.
-- [ ] `runtime/BridgeHttp.kt`: a host marked as on the home network may reach private addresses; loopback stays blocked. JVM tests first: marked host to `192.168.1.230` connects; unmarked is `private-address`; marked host to `127.0.0.1` is `private-address`.
-- [ ] The host dialog's "This is on my home network" box (unticked), and a "Home network" switch on each allowed host in the app settings sheet. Robolectric tests first. JVM test that the mark is saved and used by the next call.
-- [ ] Sample `home`: the dashboard. Air readings, internet health, and Pi-hole blocking from `frame.stungeye.com`, with a button for the 3-minute pause. Off the home network it shows a plain "Can't reach home" message.
+- [x] `docs/spec/bridge.md` and `overview.md`: the Phase 3 rules lose *(planned)*.
+- [x] `runtime/BridgeHttp.kt`: a host marked as on the home network may reach private addresses; loopback stays blocked. JVM tests first: marked host to `192.168.1.230` connects; unmarked is `private-address`; marked host to `127.0.0.1` is `private-address`.
+- [x] The host dialog's "This is on my home network" box (unticked), and a "Home network" switch on each allowed host in the app settings sheet. Robolectric tests first. JVM test that the mark is saved and used by the next call.
+- [x] Sample `home`: the dashboard. Air readings, internet health, and Pi-hole blocking from `frame.stungeye.com`, with a button for the 3-minute pause. Off the home network it shows a plain "Can't reach home" message.
 - [ ] Owner's check on the phone: on home Wi-Fi the dashboard fills in and the pause works; on mobile data it shows the message and nothing else breaks.
+
+Findings:
+
+- A JVM test cannot reach `192.168.1.230`, so "marked host to `192.168.1.230` connects" is two tests: `isNotThisDevice` allows that address (and every private one), and a marked call goes through the home rule and connects. The owner's check on home Wi-Fi is the real one.
+- Marked calls use a second `OkHttpClient` from `newBuilder()`, with the home rule in its socket factory and its own `ConnectionPool`. A JVM test fails if the two share a pool. It shares the dispatcher and route database, which hold no connections.
+- `askForHost` answers with a `HostGrant`, so the `HostChoice` enum is gone. Deny saves the host unmarked whatever the box says.
+- Device tests: a marked host on loopback, or at the device's own address, with Any's own client, gets `private-address` and makes no connection.
+- Code review found that the phone's own addresses (its Wi-Fi IPv4, or a global IPv6, which even an unmarked host could reach since Phase 2) reach the phone itself. `isNotThisDevice` now asks `NetworkInterface` too, and says yes to "this device" if it cannot tell. `bridge.md` names them as loopback. The reviewer checked the fix. Two untested edge cases (IPv6 anycast while the phone is a hotspot, local NAT64 forms) are issue 26.
+- The pause service refuses a foreign `Origin` but not a missing one, and Any sends none, so the sample's pause needs only `Content-Type: application/json`.
 
 ## Open questions
 
@@ -170,7 +179,8 @@ Core rules: the network rule's home-network mark and its loopback block. Tests n
 - 2026-12-04: Checkpoint 2b built: `any.fetch` wired to `BridgeHttp`, the host question, and hosts in App settings. Changes in how: `saveGrants` became a locked `updateGrants`; a dismissed host question denies the call without saving; all request checks run before the question; the App settings sheet opens fully. After code review: answers name their question, the sheet shows only saved grants, `Headers` objects work, trailing dots are dropped from hosts, and two store issues logged (23, 24). `SettingsNavigationTest` failed now and then on the emulator in this checkpoint; logged as issue 25.
 - 2026-12-04: Checkpoint 2c built: device tests for the network core rule (a denied host and a loopback host make no connection), the Weather sample, and the Phase 2 specs. After code review: the sample keeps only the latest answer, keeps the forecast after a failed search, and shows a dash for a missing reading. Phase 2 awaits the owner's review.
 - 2026-12-04: Phase 2 approved.
+- 2026-12-05: Phase 3 built: the home-network mark (dialog box, App settings switch, a second client with its own pool for marked hosts) and the Home sample. Changes in how: the `192.168.1.230` test is a rule test plus a routing test, since a JVM test cannot reach that address; `askForHost` answers with a `HostGrant`. After code review: the phone's own addresses count as loopback, for every host; switches name their host for TalkBack; a denied host cannot be marked; the sample orders Pi-hole answers. Issue 26 logged. Awaiting the owner's check on the phone.
 
 ## Handoff
 
-Phase 2 is approved. Start Phase 3 in a fresh session with `docs/feature-forge.md`: set the status to `Phase 3 in progress`, read Phase 2's findings, then the tidy-first step. The first test: `BridgeHttp` connects a marked host to `192.168.1.230`. Settle the pooled-connection finding before the address rule widens.
+Phase 3 is built and awaits the owner's review. The owner's check: install the debug build on the phone, and import the Home sample from GitHub once pushed (the phone already copied the samples). On home Wi-Fi, open Home, Allow `frame.stungeye.com` with "This is on my home network" ticked: the dashboard fills in, and Pause turns ad blocking off for 3 minutes. On mobile data, Home says "Can't reach home" and nothing else breaks. After the OK, this is the last phase: go to step 7 of `docs/feature-forge.md` (finish the plan).

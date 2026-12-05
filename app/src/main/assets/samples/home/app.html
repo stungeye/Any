@@ -1,0 +1,172 @@
+<style>
+  #status { color: var(--pico-muted-color); text-align: center; }
+  #status.problem { color: var(--any-error); }
+  section h2 { margin-bottom: 0.5rem; }
+  dl { display: grid; grid-template-columns: auto 1fr; gap: 0.25rem 1rem; margin: 0 0 1rem; }
+  dt { color: var(--pico-muted-color); }
+  dd { margin: 0; }
+  .old { color: var(--pico-muted-color); }
+  #pause { width: 100%; }
+</style>
+<main>
+  <p id="status">Checking home…</p>
+  <section id="air" hidden>
+    <h2>Air</h2>
+    <dl id="air-values"></dl>
+  </section>
+  <section id="net" hidden>
+    <h2>Internet</h2>
+    <dl id="net-values"></dl>
+  </section>
+  <section id="pihole" hidden>
+    <h2>Ad blocking</h2>
+    <p id="blocking"></p>
+    <button id="pause" class="secondary">Pause for 3 minutes</button>
+  </section>
+  <button id="refresh" class="outline">Refresh</button>
+</main>
+<script>
+  const HOME = "https://frame.stungeye.com";
+  const note = document.getElementById("status");
+  const pauseButton = document.getElementById("pause");
+  let nextCheck;
+  let paused = false;
+  // Counts each Pi-hole answer asked for, so a late one cannot undo a newer one, such as a pause.
+  let latestBlocking = 0;
+
+  const problems = {
+    denied: "Home needs your OK to reach frame.stungeye.com. If you chose Deny, remove the host in App settings, then try again.",
+    "private-address": "Any blocked frame.stungeye.com's private address. In App settings, check that Home network is on for it, then try again.",
+  };
+  const CANNOT_REACH = "Can't reach home. This works only on your home Wi-Fi.";
+
+  function say(words, problem = false) {
+    note.textContent = words;
+    note.className = problem ? "problem" : "";
+    note.hidden = !words;
+  }
+
+  /** Calls home through Any. Throws the bridge's error, or one for a status that is not 200. */
+  async function call(path, options) {
+    const res = await any.fetch(HOME + path, options);
+    if (res.status !== 200) throw new Error(`Home answered ${res.status}.`);
+    return JSON.parse(res.text);
+  }
+
+  // A missing reading shows as a dash, not as zero.
+  const number = (value, digits = 0) => (typeof value === "number" ? value.toFixed(digits) : "–");
+
+  function rows(list, pairs) {
+    list.replaceChildren(...pairs.flatMap(([name, value, old]) => {
+      const term = document.createElement("dt");
+      const detail = document.createElement("dd");
+      term.textContent = name;
+      detail.textContent = old ? `${value} (old)` : value;
+      if (old) detail.className = "old";
+      return [term, detail];
+    }));
+  }
+
+  function showAir(air) {
+    const now = Date.parse(air.generated_at);
+    const reading = (sensor, name, unit, digits = 0) => {
+      const sensorData = air.sensors?.[sensor];
+      const value = sensorData?.measurements?.[name];
+      if (!value) return null;
+      const age = (now - Date.parse(value.observed_at)) / 1000;
+      return [number(value.value, digits) + unit, age > sensorData.stale_after_seconds];
+    };
+    const pairs = [
+      ["Temperature", reading("qingping", "temperature", " °C", 1)],
+      ["Humidity", reading("qingping", "humidity", "%")],
+      ["CO₂", reading("qingping", "co2", " ppm")],
+      ["PM2.5", reading("qingping", "pm25", " µg/m³")],
+      ["Radon", reading("airthings", "radon_short_term", " Bq/m³")],
+    ].filter(([, found]) => found).map(([name, [value, old]]) => [name, value, old]);
+    rows(document.getElementById("air-values"), pairs);
+    document.getElementById("air").hidden = false;
+  }
+
+  function showNet(net) {
+    const test = net.speed_test;
+    const ping = net.pings?.cloudflare;
+    const plan = net.plan ? ` (plan ${net.plan.down_mbps} / ${net.plan.up_mbps})` : "";
+    rows(document.getElementById("net-values"), [
+      ["Speed", test ? `${number(test.download?.mbps, 1)} down / ${number(test.upload?.mbps, 1)} up Mbps${plan}` : "Not tested yet"],
+      ["Ping", ping ? `${number(ping.avg_ms)} ms to Cloudflare, ${number(ping.loss_pct)}% lost` : "–"],
+      ["Link", net.link?.kind ?? "–"],
+    ]);
+    document.getElementById("net").hidden = false;
+  }
+
+  function showBlocking(state) {
+    const minutes = (seconds) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+    const words = {
+      enabled: "On.",
+      disabled: state.seconds_left != null ? `Paused, back on in ${minutes(state.seconds_left)}.` : "Off.",
+    };
+    document.getElementById("blocking").textContent = words[state.blocking] ?? "Pi-hole did not say.";
+    pauseButton.disabled = state.blocking !== "enabled";
+    paused = state.blocking === "disabled";
+    document.getElementById("pihole").hidden = false;
+  }
+
+  /** Shows Pi-hole's [answer], unless a newer one was asked for meanwhile. */
+  async function blocking(answer) {
+    const asked = ++latestBlocking;
+    const state = await answer;
+    if (asked === latestBlocking) showBlocking(state);
+  }
+
+  /** Checks again in a minute, or sooner while paused, so the screen sees blocking come back. */
+  function scheduleCheck() {
+    clearTimeout(nextCheck);
+    nextCheck = setTimeout(check, (paused ? 15 : 60) * 1000);
+  }
+
+  /** A bridge error means home did not answer. Without one, home answered with a problem. */
+  function failed(errors) {
+    const known = errors.map((error) => problems[error.code]).find(Boolean);
+    const unreachable = errors.some((error) => error.code);
+    say(known ?? (unreachable ? CANNOT_REACH : errors[0].message), true);
+  }
+
+  async function check() {
+    clearTimeout(nextCheck);
+    const results = await Promise.allSettled([
+      call("/api/air/readings").then(showAir),
+      call("/api/net/readings").then(showNet),
+      blocking(call("/api/pihole/blocking")),
+    ]);
+    const errors = results.filter((r) => r.status === "rejected").map((r) => r.reason);
+    if (errors.length === results.length) {
+      document.querySelectorAll("section").forEach((section) => (section.hidden = true));
+      failed(errors);
+    } else {
+      say(errors.length ? "Some readings did not load." : "");
+    }
+    scheduleCheck();
+  }
+
+  pauseButton.onclick = async () => {
+    pauseButton.disabled = true;
+    try {
+      await blocking(call("/api/pihole/pause", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: "{}",
+      }));
+      scheduleCheck();
+    } catch (error) {
+      pauseButton.disabled = false;
+      failed([error]);
+    }
+  };
+
+  document.getElementById("refresh").onclick = () => {
+    say("Checking home…");
+    check();
+  };
+
+  check();
+</script>

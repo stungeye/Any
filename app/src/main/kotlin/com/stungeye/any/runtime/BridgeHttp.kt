@@ -5,6 +5,7 @@ import java.io.InterruptedIOException
 import java.net.ConnectException
 import java.net.InetAddress
 import java.net.InetSocketAddress
+import java.net.NetworkInterface
 import java.net.NoRouteToHostException
 import java.net.Proxy
 import java.net.Socket
@@ -22,6 +23,7 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.Call
 import okhttp3.Callback
+import okhttp3.ConnectionPool
 import okhttp3.CookieJar
 import okhttp3.Dns
 import okhttp3.Headers
@@ -49,18 +51,23 @@ sealed interface FetchResult {
     data class Failed(val error: BridgeError, val message: String) : FetchResult
 }
 
-/** Makes one `any.fetch`. Never throws. */
+/**
+ * Makes one `any.fetch`. [homeNetwork] is true when the user marked the request's host as on their
+ * home network. Never throws.
+ */
 fun interface FetchClient {
-    suspend fun fetch(request: FetchRequest): FetchResult
+    suspend fun fetch(request: FetchRequest, homeNetwork: Boolean): FetchResult
 }
 
 /**
  * Makes `any.fetch` calls with the rules in `docs/spec/bridge.md`: HTTPS only, no proxy, no
- * cookies, no redirects, no retries, and only to addresses that [addressAllowed]. Never throws.
- * [trustManager] is for tests, to trust a test server. Without it, the phone's trust is used.
+ * cookies, no redirects, no retries, and only to addresses that [addressAllowed], or, for a host on
+ * the home network, [homeAddressAllowed]. Never throws. [trustManager] is for tests, to trust a
+ * test server. Without it, the phone's trust is used.
  */
 class BridgeHttp(
     addressAllowed: (InetAddress) -> Boolean = ::isPublicAddress,
+    homeAddressAllowed: (InetAddress) -> Boolean = ::isNotThisDevice,
     dns: Dns = Dns.SYSTEM,
     connectTimeout: Duration = 15.seconds,
     private val callTimeout: Duration = 30.seconds,
@@ -90,7 +97,18 @@ class BridgeHttp(
             .writeTimeout(java.time.Duration.ZERO)
             .build()
 
-    override suspend fun fetch(request: FetchRequest): FetchResult {
+    /**
+     * For hosts on the home network. Its own pool, so a connection it made to a private address
+     * never serves a call to a host that is not marked.
+     */
+    private val homeClient =
+        client
+            .newBuilder()
+            .socketFactory(CheckedSocketFactory(homeAddressAllowed))
+            .connectionPool(ConnectionPool())
+            .build()
+
+    override suspend fun fetch(request: FetchRequest, homeNetwork: Boolean): FetchResult {
         val httpRequest =
             when (val checked = checkFetch(request)) {
                 is CheckedFetch.Bad -> return checked.failure
@@ -99,6 +117,7 @@ class BridgeHttp(
         val host = httpRequest.url.host
         // Not OkHttp's call timeout: that starts only once a call leaves OkHttp's queue, and a
         // lookup cannot be stopped.
+        val client = if (homeNetwork) homeClient else client
         return withTimeoutOrNull(callTimeout) { call(client.newCall(httpRequest), host) }
             ?: timedOut(host)
     }
@@ -264,13 +283,36 @@ private val FORBIDDEN_HEADERS =
 private const val MAX_BODY_BYTES = 1024 * 1024
 
 /**
- * False for private and loopback addresses, in any form. `0.0.0.0/8` and `::` count as loopback,
- * because connecting to them reaches this device.
+ * False for private and loopback addresses, in any form. `0.0.0.0/8`, `::`, and this device's own
+ * addresses count as loopback, because connecting to them reaches this device.
  */
-fun isPublicAddress(address: InetAddress): Boolean {
-    val bytes = address.address
+fun isPublicAddress(address: InetAddress): Boolean =
+    isNotThisDevice(address) && !address.isIn(PRIVATE)
+
+/**
+ * False for loopback, in any form, with `0.0.0.0/8`, `::`, and this device's own addresses counted
+ * as loopback. The rule for a host the user marked as on their home network.
+ */
+fun isNotThisDevice(address: InetAddress): Boolean =
+    !address.isIn(THIS_DEVICE) &&
+        !address.isOwn() &&
+        address.address.ipv4Inside()?.let { InetAddress.getByAddress(it).isOwn() } != true
+
+/**
+ * Whether one of this device's network interfaces has this address. If it cannot tell, yes. Nothing
+ * thrown may escape, because it would end Any on OkHttp's thread.
+ */
+private fun InetAddress.isOwn(): Boolean =
+    try {
+        NetworkInterface.getByInetAddress(this) != null
+    } catch (_: Exception) {
+        true
+    }
+
+private fun InetAddress.isIn(ranges: List<AddressRange>): Boolean {
+    val bytes = address
     val ipv4 = bytes.ipv4Inside()
-    return NOT_PUBLIC.none { it.contains(bytes) || ipv4 != null && it.contains(ipv4) }
+    return ranges.any { it.contains(bytes) || ipv4 != null && it.contains(ipv4) }
 }
 
 private class AddressRange(first: String, private val bits: Int) {
@@ -285,17 +327,22 @@ private class AddressRange(first: String, private val bits: Int) {
     }
 }
 
-private val NOT_PUBLIC =
+/** Connecting to these reaches this device. */
+private val THIS_DEVICE =
     listOf(
         AddressRange("0.0.0.0", 8),
+        AddressRange("127.0.0.0", 8),
+        AddressRange("::", 128),
+        AddressRange("::1", 128),
+    )
+
+private val PRIVATE =
+    listOf(
         AddressRange("10.0.0.0", 8),
         AddressRange("100.64.0.0", 10),
-        AddressRange("127.0.0.0", 8),
         AddressRange("169.254.0.0", 16),
         AddressRange("172.16.0.0", 12),
         AddressRange("192.168.0.0", 16),
-        AddressRange("::", 128),
-        AddressRange("::1", 128),
         AddressRange("64:ff9b:1::", 48), // NAT64 for local use
         AddressRange("fc00::", 7),
         AddressRange("fe80::", 10),

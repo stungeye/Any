@@ -1,9 +1,12 @@
 package com.stungeye.any.runtime
 
+import java.net.Inet4Address
 import java.net.Inet6Address
 import java.net.InetAddress
+import java.net.NetworkInterface
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 
 class PublicAddressTest {
@@ -102,9 +105,70 @@ class PublicAddressTest {
         }
     }
 
+    @Test
+    fun isNotThisDevice_privateAndPublicAddresses_are() {
+        val offDevice =
+            listOf(
+                "192.168.1.230",
+                "10.0.0.1",
+                "172.16.0.1",
+                "100.64.0.1",
+                "169.254.0.1",
+                "fd12:3456::1",
+                "fe80::1",
+                "8.8.8.8",
+                "2001:4860:4860::8888",
+                "2002:c0a8:1e6::", // 6to4 192.168.1.230
+            )
+
+        for (address in offDevice) {
+            assertTrue(address, isNotThisDevice(InetAddress.getByName(address)))
+        }
+        assertTrue(isNotThisDevice(mapped("192.168.1.230")))
+    }
+
+    @Test
+    fun isNotThisDevice_loopbackInAnyForm_isNot() {
+        val thisDevice =
+            listOf(
+                "127.0.0.1",
+                "127.255.255.255",
+                "0.0.0.0",
+                "0.1.2.3",
+                "::1",
+                "::",
+                "::7f00:1", // IPv4-compatible 127.0.0.1
+                "64:ff9b::7f00:1", // NAT64 127.0.0.1
+                "2002:7f00:1::", // 6to4 127.0.0.1
+            )
+
+        for (address in thisDevice) {
+            assertFalse(address, isNotThisDevice(InetAddress.getByName(address)))
+        }
+        assertFalse(isNotThisDevice(mapped("127.0.0.1")))
+        assertFalse(isNotThisDevice(mapped("0.0.0.0")))
+    }
+
+    @Test
+    fun anAddressOfThisDevice_isNotThisDevice_andIsNotPublic() {
+        val own = ownAddress()
+        assumeTrue("This machine has no address but loopback.", own != null)
+
+        assertFalse(isNotThisDevice(own!!))
+        assertFalse(isPublicAddress(own))
+    }
+
     /** Java reads `::ffff:a.b.c.d` as IPv4, so build the IPv6 form by its bytes. */
     private fun mapped(ipv4: String): InetAddress {
         val bytes = ByteArray(10) + byteArrayOf(-1, -1) + InetAddress.getByName(ipv4).address
         return Inet6Address.getByAddress(null, bytes, -1)
     }
 }
+
+/** One of this machine's own IPv4 addresses, other than loopback, if it has one. */
+internal fun ownAddress(): InetAddress? =
+    NetworkInterface.getNetworkInterfaces()
+        .asSequence()
+        .filter { it.isUp && !it.isLoopback }
+        .flatMap { it.inetAddresses.asSequence() }
+        .firstOrNull { it is Inet4Address }
