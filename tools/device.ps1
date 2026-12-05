@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-Gets a device ready for device tests, taking turns with other sessions.
+Gets a device ready and runs the device tests on it, taking turns with other sessions.
 
 .EXAMPLE
 .\tools\device.ps1 ready
@@ -13,13 +13,24 @@ Stops the emulator, cold-boots it, and returns once Android has booted.
 .EXAMPLE
 .\tools\device.ps1 ready -Device 38231FDJG00136
 Returns once the phone is attached and booted.
+
+.EXAMPLE
+.\tools\device.ps1 test
+Gets the emulator ready, runs every module's device tests on it, and fails unless tests ran
+and the emulator stayed up.
+
+.EXAMPLE
+.\tools\device.ps1 test -Class AppListTest
+Runs one device test class in :app. A name without a package is taken to be in com.stungeye.any.
 #>
 param(
-    [Parameter(Mandatory)][ValidateSet('ready', 'restart')][string]$Action,
-    [string]$Device = 'emulator-5554'
+    [Parameter(Mandatory)][ValidateSet('ready', 'restart', 'test')][string]$Action,
+    [string]$Device = 'emulator-5554',
+    [string]$Class
 )
 
 $Emulator = 'emulator-5554'
+$RepoRoot = Split-Path $PSScriptRoot
 $Avd = 'Medium_Phone_API_36.1'
 $WaitMinutes = 5
 
@@ -43,8 +54,7 @@ function Enter-DeviceLock {
     while ($true) {
         try {
             $lock = [IO.File]::Open($LockPath, 'OpenOrCreate', 'ReadWrite', 'Read')
-            $folder = Split-Path $PSScriptRoot
-            $bytes = [Text.Encoding]::UTF8.GetBytes("$folder (process $PID, since $(Get-Date -Format s))")
+            $bytes = [Text.Encoding]::UTF8.GetBytes("$RepoRoot (process $PID, since $(Get-Date -Format s))")
             $lock.SetLength(0)
             $lock.Write($bytes, 0, $bytes.Length)
             $lock.Flush()
@@ -76,6 +86,21 @@ function Test-EmulatorRunning {
 
 function Get-BootId {
     (adb -s $Device shell cat /proc/sys/kernel/random/boot_id 2>$null | Out-String).Trim()
+}
+
+# Changes if the device reboots. A snapshot start keeps the emulator's boot ID,
+# so the emulator's Windows process ID is part of it too.
+function Get-DeviceRun {
+    $bootId = Get-BootId
+    if (-not $bootId) { $bootId = 'none (not reachable)' }
+    $run = "boot ID $bootId"
+    if ($Device -eq $Emulator) {
+        $process = Get-CimInstance Win32_Process -Filter "Name LIKE 'qemu-system%'" |
+            Where-Object { $_.CommandLine -like "*$Avd*" }
+        $processId = if ($process) { $process.ProcessId } else { 'none' }
+        $run += ", emulator process $processId"
+    }
+    $run
 }
 
 function Start-Emulator([switch]$Cold) {
@@ -113,8 +138,78 @@ function Stop-Emulator {
     }
 }
 
+function Get-ResultFiles($module) {
+    $folder = Join-Path $RepoRoot "$module\build\outputs\androidTest-results\connected\debug"
+    Get-ChildItem $folder -Filter 'TEST-*.xml' -ErrorAction SilentlyContinue
+}
+
+# Returns the modules whose connectedDebugAndroidTest task ran, and Gradle's exit code.
+function Invoke-Gradle {
+    $arguments = @('--console=plain')
+    if ($Class) {
+        $fullName = if ($Class.Contains('.')) { $Class } else { "com.stungeye.any.$Class" }
+        $arguments += ':app:connectedDebugAndroidTest', "-Pandroid.testInstrumentationRunnerArguments.class=$fullName"
+    } else {
+        $arguments += 'connectedDebugAndroidTest'
+    }
+    $ran = @()
+    $oldSerial = $env:ANDROID_SERIAL
+    $env:ANDROID_SERIAL = $Device # Otherwise Gradle tests on every attached device.
+    Push-Location $RepoRoot
+    try {
+        & .\gradlew.bat @arguments | ForEach-Object {
+            Write-Host $_
+            if ($_ -match '^> Task :(\w+):connectedDebugAndroidTest') { $ran += $Matches[1] }
+        }
+        $exitCode = $LASTEXITCODE
+    } finally {
+        Pop-Location
+        $env:ANDROID_SERIAL = $oldSerial
+    }
+    , @($ran | Select-Object -Unique)
+    $exitCode
+}
+
+function Invoke-DeviceTests {
+    # Old results could pass a run that wrote none.
+    Get-ChildItem $RepoRoot -Directory | ForEach-Object { Get-ResultFiles $_.Name } | Remove-Item
+    $before = Get-DeviceRun
+    $ran, $exitCode = Invoke-Gradle
+    $after = Get-DeviceRun
+    if ($after -ne $before) {
+        throw "$Device restarted during the run, so its results cannot be trusted. Before: $before. After: $after."
+    }
+    if (-not $ran) { throw 'No connectedDebugAndroidTest task ran. See the Gradle output above.' }
+
+    $problems = @()
+    $total = 0
+    foreach ($module in $ran) {
+        $files = @(Get-ResultFiles $module)
+        if (-not $files) {
+            $problems += "${module} wrote no TEST-*.xml"
+            continue
+        }
+        $tests = 0
+        $failed = 0
+        foreach ($file in $files) {
+            $suites = ([xml](Get-Content $file.FullName -Raw)).testsuites
+            $tests += [int]$suites.tests
+            $failed += [int]$suites.failures + [int]$suites.errors
+        }
+        Write-Host "${module}: $tests tests, $failed failed."
+        if ($tests -eq 0) { $problems += "${module} ran 0 tests" }
+        $total += $tests
+    }
+    if ($exitCode -ne 0) { throw "Gradle failed with exit code $exitCode. See the output above." }
+    if ($problems) { throw "The run is not a pass: $($problems -join ', ')." }
+    Write-Host "Device tests passed: $total tests on $Device, which stayed up ($after)."
+}
+
 if ($Action -eq 'restart' -and $Device -ne $Emulator) {
     throw "restart works only on the emulator ($Emulator), not $Device."
+}
+if ($Class -and $Action -ne 'test') {
+    throw '-Class works only with test.'
 }
 
 $lock = Enter-DeviceLock
@@ -129,7 +224,11 @@ try {
         throw "$Device is not attached. Connect it, unlock it, and allow USB debugging."
     }
     Wait-Booted $starter
-    Write-Host "$Device is ready. Boot ID: $(Get-BootId)"
+    if ($Action -eq 'test') {
+        Invoke-DeviceTests
+    } else {
+        Write-Host "$Device is ready. Boot ID: $(Get-BootId)"
+    }
 } finally {
     $lock.Dispose()
 }

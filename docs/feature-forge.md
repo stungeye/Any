@@ -23,7 +23,7 @@ Log new bugs or debt you find in `docs/issues-and-fixes.md`. Do not fix them unl
 ## 3. Verify
 
 - Run the checks in `CLAUDE.md` ("Verifying and reporting").
-- Run `connectedDebugAndroidTest` when screens, navigation, or anything a device test covers changed. If no device is attached, start the emulator (`docs/build-and-release.md`).
+- Run the device tests with `.\tools\device.ps1 test` when screens, navigation, or anything a device test covers changed. It starts the emulator if needed (`docs/build-and-release.md`).
 - **If a core rule was touched:** its tests must run and pass. If a device test cannot run, the work is blocked: do not commit it, and tell the human. Then have a subagent that did not write the code run `/code-review` on the uncommitted diff, new files included.
   - Tell the reviewer: do not edit the project, or open or copy git-ignored files. To try changes, copy only the files needed: tracked ones, and the new ones in the diff.
   - Fix the real findings test-first, and rerun the checks. If a fix changes how the core rule is kept, the reviewer checks that fix before the commit.

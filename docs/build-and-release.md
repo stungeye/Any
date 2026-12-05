@@ -24,10 +24,16 @@ One focused test class, for the red/green loop (use your test class name):
 .\gradlew.bat --console=plain :app:testDebugUnitTest --tests "*SomeTest"
 ```
 
-One device test class, on a running device (name the `:app` module: the filter fails in `:llm`, which has no such class):
+The device tests. `test` gets the device ready as `ready` does (see Devices), then runs `connectedDebugAndroidTest` on that device only. It fails unless each module that ran reported at least one test and the device stayed up. Gradle's `BUILD SUCCESSFUL` alone is not proof: it can pass having run no tests. Add `-Device <serial>` for the phone.
 
 ```powershell
-.\gradlew.bat --console=plain :app:connectedDebugAndroidTest "-Pandroid.testInstrumentationRunnerArguments.class=com.stungeye.any.SomeTest"
+.\tools\device.ps1 test
+```
+
+One device test class, in `:app`. A name without a package is taken to be in `com.stungeye.any`:
+
+```powershell
+.\tools\device.ps1 test -Class SomeTest
 ```
 
 | Task                            | What it does                                     |
@@ -39,7 +45,7 @@ One device test class, on a running device (name the `:app` module: the filter f
 | `lintDebug`                     | Android lint. Fails on any warning               |
 | `assembleDebug`                 | Debug APK                                        |
 | `compileDebugAndroidTestKotlin` | Compiles device tests without a device           |
-| `connectedDebugAndroidTest`     | Device tests. Needs a device or emulator         |
+| `connectedDebugAndroidTest`     | Device tests. Run them with `tools\device.ps1 test` |
 | `assembleRelease`               | Signed, minified APK. Needs `keystore.properties` |
 | `bundleRelease`                 | Signed Play bundle. Not used yet. Needs `keystore.properties` |
 
@@ -72,12 +78,10 @@ One device test class, on a running device (name the `:app` module: the filter f
   ```
 
 - The debug build is `com.stungeye.any.debug`, labelled "Any Debug" in the launcher, so it installs next to the release build. Its top bar still says "Any".
-- `connectedDebugAndroidTest` uninstalls the debug build when it finishes, which deletes that build's data. The release build is left alone.
+- The device tests uninstall the debug build when they finish, which deletes that build's data. The release build is left alone.
 - To put a file in the debug build's data for a demo, such as a made-up `files/llm/settings.json`, force-stop the app, then pipe the file in from Git Bash: `adb exec-in run-as com.stungeye.any.debug sh -c 'mkdir -p files/llm && cat > files/llm/settings.json' < settings.json`. Writing JSON with `adb shell` from PowerShell loses its quotes.
 - Phone: Pixel 8 Pro, serial `38231FDJG00136`. Before device tests, unlock it and set a long screen timeout: a test that runs after the screen locks fails with "No compose hierarchies found".
-- Another session may share the emulator, and may reboot it or add load. If its boot reason (`getprop sys.boot.reason`) is one you did not cause, or runs slow down for no reason, ask the human, or use the phone.
-- `connectedDebugAndroidTest` can report `BUILD SUCCESSFUL` having run no tests, such as when the device is still booting and the APKs fail to install. Check the test counts in `app/build/outputs/androidTest-results/connected/debug/TEST-*.xml`, not only the exit code.
-- `connectedDebugAndroidTest` runs on every attached device. With both attached, set `$env:ANDROID_SERIAL` to the target serial (from `adb devices`) in the same command as Gradle. With the `android` CLI, pass `--device=<serial>`.
+- Another session may share the emulator and add load. If runs slow down for no reason, ask the human, or use the phone.
 
 ## Driving the screens
 
@@ -157,7 +161,7 @@ Moving to Play later: give Play this key as the app signing key when enrolling, 
 ## Release steps
 
 1. Set `versionCode` and `versionName` in `app/build.gradle.kts`.
-2. Run `standardCheck`, then `connectedDebugAndroidTest` on a current emulator.
+2. Run `standardCheck`, then `.\tools\device.ps1 test` on a current emulator.
 3. Build the APK. It lands in `app/build/outputs/apk/release/app-release.apk`:
 
    ```powershell

@@ -1,6 +1,6 @@
 # Plan: Reliable device runs
 
-Status: ACCEPTED 2026-12-05. Phase 2 is next.
+Status: Phase 2 awaiting review
 
 ## Goal
 
@@ -54,10 +54,21 @@ Goal: `.\tools\device.ps1 test` fails unless tests really ran on a device that s
 Needs from the human: none.
 Core rules: none.
 
-- [ ] `tools/device.ps1 test [-Class <name>]`: takes the lock, runs `ready`, then `connectedDebugAndroidTest` with `ANDROID_SERIAL` set to `-Device`. With `-Class`, it runs `:app` only.
-- [ ] It fails if a module that ran wrote no `TEST-*.xml` or a total of 0 tests, or if the boot ID changed during the run. It deletes the old result files first, so stale ones cannot pass.
-- [ ] Docs: `docs/build-and-release.md` (commands, Devices, release steps) and `docs/feature-forge.md` (Verify) say to run `test`. Cut the gotchas the script now handles.
-- [ ] Manual checks, recorded under the phase: a full run, a one-class run, a filter that matches no class, and a reboot during a run.
+- [x] `tools/device.ps1 test [-Class <name>]`: takes the lock, runs `ready`, then `connectedDebugAndroidTest` with `ANDROID_SERIAL` set to `-Device`. With `-Class`, it runs `:app` only.
+- [x] It fails if a module that ran wrote no `TEST-*.xml` or a total of 0 tests, or if the boot ID (and, on the emulator, its process ID) changed during the run. It deletes the old result files first, so stale ones cannot pass.
+- [x] Docs: `docs/build-and-release.md` (commands, Devices, release steps) and `docs/feature-forge.md` (Verify) say to run `test`. Cut the gotchas the script now handles.
+- [x] Manual checks, recorded under the phase: a full run, a one-class run, a filter that matches no class, and a reboot during a run.
+
+How it works: the modules that ran are the `> Task :<module>:connectedDebugAndroidTest` lines in Gradle's output. Each must have a `TEST-*.xml` with a `tests` count above 0. `-Class AppListTest` is taken to be `com.stungeye.any.AppListTest`.
+
+Manual checks, 2026-12-05, on the emulator (the phone was disconnected):
+
+- Full run: passed, `app` 54 tests and `llm` 34, in 3.4 minutes. The phone's old `llm` result file was deleted first.
+- One-class run, `-Class AppListTest`: passed, 1 test, `:app` only.
+- A filter that matches no class, `-Class NoSuchTest`: Gradle said `BUILD SUCCESSFUL`, and the script failed with "app ran 0 tests".
+- A reboot during a run: `adb reboot` 8 s into `SettingsNavigationTest`. Gradle failed, and the script failed first with "restarted during the run", because the boot ID could not be read. It now prints "none (not reachable)" for a missing boot ID or emulator process.
+- A stop and start from the snapshot, by hand, outside a run: the boot ID stayed the same, the emulator process changed (50412 to 55704). Not checked during a run: a stop makes Gradle fail at once, and the emulator is not back before the check, so the boot ID check catches it there. The process ID covers a restart that finishes before the check.
+- Not checked: `test -Device` on the phone. It goes through the same code as the emulator, without the process ID.
 
 ## Open questions
 
@@ -68,7 +79,7 @@ Core rules: none.
 5. Decided 2026-12-05: no Pester. Proof is manual checks recorded in the plan.
 6. Decided 2026-12-05: the script has `restart`, which cold-boots the emulator under the lock, in Phase 1. Issue 25 needed a cold boot, and a restart is how one session breaks another's run.
 7. Decided 2026-12-05: a session that finds the lock held waits up to 5 minutes, printing who holds it, then stops.
-8. Open, for Phase 2: the boot ID does not change when a stopped emulator is started from its snapshot. So a run whose emulator is stopped and started by hand without `--cold` would not be caught by the boot ID check. A `restart` by another session waits for the lock and cold-boots, so it changes the ID. Is the boot ID check enough, or should Phase 2 also check something else?
+8. Decided 2026-12-05: on the emulator, `test` also checks the emulator's Windows process ID before and after the run. A stop and start from the snapshot keeps the boot ID but gives a new process. On the phone, the boot ID alone.
 
 ## Progress log
 
@@ -76,7 +87,9 @@ Core rules: none.
 - 2026-12-05: Mind meld confirmed and plan accepted.
 - 2026-12-05: Phase 1 built: `tools/device.ps1` with `ready`, `restart`, and the lock. Issue 27 closed. Found that a snapshot start keeps the boot ID (Open question 8).
 - 2026-12-05: Phase 1 approved by the human.
+- 2026-12-05: Open question 8 settled: the emulator's process ID joins the boot ID check.
+- 2026-12-05: Phase 2 built: `tools/device.ps1 test`. Docs now say to run it.
 
 ## Handoff
 
-Phase 1 is approved; Phase 2 is next: add `test` to `tools/device.ps1`. Follow `docs/feature-forge.md`. Settle Open question 8 with the human before building. `ready` and `restart` share `Enter-DeviceLock` and `Wait-Booted`; `test` should take the lock once and use the same wait. Another session may be using the emulator, so check `adb devices` and ask the human before stopping or restarting it.
+Phase 2, the last phase, awaits the human's review. Once they OK it, finish the plan (`docs/feature-forge.md`, step 7). `CLAUDE.md` (Red/green TDD, device tests) still says "If no device is attached, start the emulator". The edit to say "run `.\tools\device.ps1 test`" was refused by the agent's permissions, so the human should make it or allow it.
