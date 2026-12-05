@@ -1,6 +1,6 @@
 # Plan: Reliable device runs
 
-Status: Phase 1 awaiting review.
+Status: ACCEPTED 2026-12-05. Phase 2 is next.
 
 ## Goal
 
@@ -42,18 +42,11 @@ Core rules: none.
 - [x] Docs: the Devices section says to run `ready`, and states the rule behind issue 27 once: loop in PowerShell, never send a quoted script through `adb shell`. Close issue 27.
 - [x] Manual checks, recorded under the phase: a cold boot, an emulator already booted, `restart`, the phone with `-Device`, and two sessions at once.
 
-Findings, 2026-12-05, from the agent's PowerShell tool (Windows PowerShell 5.1):
+Findings that Phase 2 needs (full notes in git history, commit c3f41d6):
 
-- Emulator stopped: `ready` started it and returned in 7 s with `sys.boot_completed` at `1`.
-- Emulator already booted: `ready` returned in 0.6 s.
-- `restart`: stopped the emulator and cold-booted it in 25 to 29 s. The boot ID changed each time (`90639048…` to `844766cd…`, then to `79be9b37…`). `ready` then returned in 0.6 s with the same ID.
-- The emulator kept running after the tool call that started it ended, in later calls too. The script starts it with `Start-Process`; the plain call was not tried.
-- Phone with `-Device 38231FDJG00136`: returned in 0.5 s when attached. Not attached, `ready` stops with "38231FDJG00136 is not attached. Connect it, unlock it, and allow USB debugging." `restart` on the phone stops with a reason too. The phone has a lock of its own, so it does not wait for the emulator.
-- Two sessions: while `restart` ran from this repo, a copy of the script in another folder ran `ready`. It printed "Waiting for emulator-5554. In use by C:\Users\kgeske\AndroidStudioProjects\Any (process 41428, …)", then returned the moment `restart` finished, with the same boot ID.
-- Lock left by a killed process: a stand-in holder was killed after 6 s, and `ready` took the lock 1 s later. A `restart` killed mid-boot left a booting emulator. `ready` then took the lock at once, started no second emulator, and returned once Android had booted.
-- Lock never freed: `ready` gave up after 301 s with "Gave up after 5 minutes. emulator-5554 is still in use by <folder> (process …)."
-- Surprise: starting a stopped emulator without `--cold` loads the snapshot saved at shutdown, and the boot ID stays the same (`79be9b37…` before and after). See Open question 8.
-- The lock files are `any-device-<serial>.lock` in the Windows temp folder.
+- `restart` cold-boots in about 30 s and changes the boot ID. A start without `--cold` loads the snapshot and keeps the boot ID (Open question 8).
+- The emulator keeps running after the agent's tool call ends. The script starts it with `Start-Process`.
+- The lock files are `any-device-<serial>.lock` in the Windows temp folder, one per device.
 
 ### Phase 2: Honest test runs
 
@@ -82,7 +75,8 @@ Core rules: none.
 - 2026-12-05: Draft started from the issue 27 discussion. All questions answered.
 - 2026-12-05: Mind meld confirmed and plan accepted.
 - 2026-12-05: Phase 1 built: `tools/device.ps1` with `ready`, `restart`, and the lock. Issue 27 closed. Found that a snapshot start keeps the boot ID (Open question 8).
+- 2026-12-05: Phase 1 approved by the human.
 
 ## Handoff
 
-Phase 1 is built and awaiting the human's review. Nothing is pushed. Once they OK it, record the OK (`docs/feature-forge.md`, step 6). Then Phase 2 is next: add `test` to `tools/device.ps1`. Settle Open question 8 with the human before building it. `ready` and `restart` share `Enter-DeviceLock` and `Wait-Booted`; `test` should take the lock once and use the same wait. Another session may be using the emulator, so check `adb devices` and ask the human before stopping or restarting it.
+Phase 1 is approved; Phase 2 is next: add `test` to `tools/device.ps1`. Follow `docs/feature-forge.md`. Settle Open question 8 with the human before building. `ready` and `restart` share `Enter-DeviceLock` and `Wait-Booted`; `test` should take the lock once and use the same wait. Another session may be using the emulator, so check `adb devices` and ask the human before stopping or restarting it.
