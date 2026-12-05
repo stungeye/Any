@@ -1,6 +1,6 @@
 # Plan: Generator
 
-Status: DRAFT 2026-12-05.
+Status: ACCEPTED 2026-12-05. Phase 1 is next.
 
 ## Goal
 
@@ -23,7 +23,8 @@ Build roadmap step 4: the user describes an app and an LLM writes it. Then the u
   - Contracts: an app may have a third file, `spec.md`. Import fetches it when the folder has one.
   - The error bar keeps up to 20 errors since it was last dismissed, each with its full stack, and gains Fix. Details still shows the first. Its 2026-12-03 decision is replaced.
   - The main screen gains a New app button, and the App screen's menu gains Change app and Undo last change.
-  - App settings (in `bridge.md`) gains "About this app", showing `spec.md`.
+  - Re-importing an app keeps the old version for Undo last change.
+- `docs/spec/bridge.md`: App settings points to "About this app" in `generator.md`.
 - `docs/spec/overview.md`: the roadmap's step 4 notes move into `generator.md` and `runtime.md`, leaving step 4 one line.
 
 ## Starting point
@@ -36,6 +37,7 @@ Kotlin paths are relative to `app/src/main/kotlin/com/stungeye/any/`.
 - `runtime/AppPage.kt`: the shell, with the error hook that posts each error as JSON. `runtime/PageError.kt`: `parsePageError` keeps the message, the line and column in `app.html`, and only the names of the stack's frames.
 - `ui/app/AppViewModel.kt`: `onError` keeps `PageErrors(first, count)`. `ui/app/ErrorBar.kt` shows it. The top-bar menu has App settings (`AppSettingsSheet.kt`).
 - `ui/main/MainScreen.kt`: the top bar has Import and Settings icon buttons.
+- `apps/SampleApps.kt` copies `app.json` and `app.html` of each sample in `assets/samples/` on first launch.
 - `ui/model/TestSection.kt` maps each `LlmError` to words.
 - Tests: `testing/FakeLlm.kt` and `testing/FakeAppStore.kt` (JVM); device tests such as `AppErrorsTest` and `RunAppTest`.
 
@@ -81,15 +83,16 @@ Core rules: *Each app runs in its own origin* (a new app gets `AppId.random()`: 
 - [ ] Device test first, in `AppLifecycleTest` (new) or beside `RunAppTest`: an app's page sees `document.visibilityState` turn `hidden` when Any goes to the background, and `visible` when it comes back. If it fails, stop and decide with the human what the prompt says instead.
 - [ ] `apps/App.kt`, `FileAppStore`: `App` gains `spec: String?`, kept as `spec.md` in the app's folder, written before `app.json`. No `spec.md` reads as null. JVM tests first: round-trip, missing file, saving with null deletes an old one.
 - [ ] `apps/AppImporter.kt`: fetch `spec.md` too. Not found means none; over 100 KB fails the import. JVM tests first with `MockWebServer`.
+- [ ] `assets/samples/*/spec.md`: a spec for each of the six samples, in the form of the example in `generator.md`. `SampleApps` copies it. JVM test first in `SampleAppsTest`. Phones that already copied the samples do not get them.
 - [ ] `assets/generator/system.md`: the prompt above.
 - [ ] `generator/` (new package): `GeneratorReply` reads tagged blocks into a new app's files, or a check failure: a block missing, `app.json` without a name, a whole page, over 1 MB. JVM tests first, one per failure, plus text around the blocks and a `` ``` `` fence round them.
 - [ ] `generator/Generator.kt`: builds the request (system prompt, the user's words), streams the reply from `LlmClient` with progress, checks it, and saves a new app with `AppId.random()` and empty grants. A failed call, a reply cut off by the token limit, or a failed check saves nothing and says why. Cancelling saves nothing. JVM tests first with `FakeLlm` and `FakeAppStore`.
 
 #### Checkpoint 1b: The New app screen
 
-- [ ] `ui/generate/` (new): the route, a stateless screen, and a ViewModel. The screen has the description box, the model picker (starts on the default), and Make. While it runs: a progress line (characters received, time taken) and Stop. Back while running asks "Stop making this app?". The work runs in the ViewModel's scope, so it goes on in the background and through rotation. When done, the app opens in place of this screen. Robolectric tests first for each state: no saved models ("Add a model in Settings first."), ready, running, failed (the reason, the description kept), cut off ("The reply was cut off by the model's token limit. Raise it in Settings and try again.").
+- [ ] `ui/generate/` (new): the route, a stateless screen, and a ViewModel. The screen has the description box, the model picker (starts on the default), and Make. While it runs: a progress line (about how many tokens have come, and the time taken) and Stop. The count is the characters received over 4, shown as "about", because `LlmClient` gives real token counts only at the end, and nothing while the model thinks. Back while running asks "Stop making this app?". The work runs in the ViewModel's scope, so it goes on in the background and through rotation. When done, the app opens in place of this screen. Robolectric tests first for each state: no saved models ("Add a model in Settings first."), ready, running, failed (the reason, the description kept), cut off ("The reply was cut off by the model's token limit. Raise it in Settings and try again.").
 - [ ] `ui/main/MainScreen.kt`: a "New app" floating button. `Navigation.kt`: a `NewApp` key. Device test: the button opens the screen, and Back returns to the list.
-- [ ] Docs: `generator.md` Phase 1 rules lose *(planned)*; `runtime.md` gains `spec.md` and the button; the overview's step 4 notes move.
+- [ ] Docs: the Phase 1 rules in `generator.md` and `runtime.md` (New app, `spec.md`, its import) lose *(planned)*.
 
 ### Phase 2: Change an app, and undo
 
@@ -127,15 +130,23 @@ Core rules: none new.
 7. Decided 2026-12-05: a device test checks `visibilitychange` as the first task of Phase 1, and stays as a guard.
 8. Decided 2026-12-05: each app keeps a mini spec, `spec.md` in its folder, part of the app format so Sync and Claude Code can use it. The LLM writes it with a new app and rewrites it with each change; apps without one get one on their first change. It shows, read-only, in App settings.
 9. Decided 2026-12-05: Fix opens the change screen with up to 20 errors attached and an optional note.
-10. Open: does re-importing an app also keep the previous version, so Undo can undo an import? Suggested: yes. One rule for every save is simpler, and an import can break an app as well as a change can.
-11. Open: progress while generating. Suggested: a line with characters received and time taken, not the code itself.
-12. Open: after Make, the new app opens at once. Suggested: yes, in place of the New app screen, so Back goes to the list.
-13. Open: the six samples have no `spec.md`. Suggested: leave them; they get one on their first change.
+10. Decided 2026-12-05: every save that replaces an app, re-import included, keeps the previous version. One rule, and an import can break an app as well as a change can.
+11. Decided 2026-12-05: progress shows tokens and time. Tokens are estimated from characters (`LlmClient` sends real counts only at the end), and thinking shows as time alone.
+12. Decided 2026-12-05: after Make, the new app opens in place of the New app screen, so Back goes to the list.
+13. Decided 2026-12-05: the six samples get a `spec.md` each in Phase 1, so they show "About this app" and serve as examples.
 
 ## Progress log
 
-- 2026-12-05: planning rounds 1 to 3 answered. Draft plan and `docs/spec/generator.md` written.
+- 2026-12-05: planning rounds 1 to 4 answered. Plan accepted; `generator.md` written, and the planned changes to `runtime.md`, `bridge.md`, and `overview.md`.
 
 ## Handoff
 
-Planning. Rounds 1 to 3 are answered (Open questions 1 to 9). Questions 10 to 13 have suggested answers awaiting the human. Next: the human reviews this draft and `docs/spec/generator.md`. Once they confirm, set status to `ACCEPTED`, write the `runtime.md`, `bridge.md`, and `overview.md` changes marked *(planned)*, and commit as `[docs] Plan the generator`. Phase 1 starts with the `visibilitychange` device test.
+Planning is done and the plan is accepted. Every question is decided (Open questions 1 to 13). The spec changes are written, marked *(planned)*: `docs/spec/generator.md` (new), and short changes in `runtime.md`, `bridge.md`, and `overview.md`.
+
+Gotchas:
+
+- `LlmClient` streams text only, with no thinking events, so a thinking model shows nothing but time for a while.
+- A saved model's token limit is 16,000 unless changed. A whole app with thinking may run past it; the cut-off message covers that.
+- Error hook places: `parsePageError` today drops each frame's place. Phase 3 keeps them, turned into lines in `app.html`.
+
+First step of Phase 1: follow `docs/feature-forge.md`. Write the `visibilitychange` device test and run it with `.\tools\device.ps1 test`. If the page does not see `hidden` when Any stops, stop and ask the human before writing the prompt.

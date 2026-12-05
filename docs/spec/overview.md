@@ -30,7 +30,7 @@ Each step is one plan, built in this order.
 1. **LLM library** (done): talk to LLM providers, with keys and settings stored on the phone.
 2. **App runtime** (done): store apps, import them from GitHub, and run each in a WebView, in its own origin, with no network.
 3. **Bridge** (done): let apps call LLMs and the network through Any, with the user's approval, including the owner's home services (`bridge.md`).
-4. **Generator:** turn a prompt into an app, then check and fix it. Noted 2026-12-03: the App screen's error bar should let the user send the error, with any others that came with it, to an LLM to repair the app. The LLM gets each error's full details and stack, not only what the bar shows. Today the bar keeps only the first error and a count, and `parsePageError` keeps only what the bar shows, so this needs both widened. Noted 2026-12-03: the generating prompt should tell the LLM to measure elapsed time from `Date.now()`, not by counting timer ticks. Any pauses an app in the background, and hidden pages slow timers, so a tick count falls behind. Noted 2026-12-04: Any mutes an app's audio in the background but does not pause it, so the prompt should tell the LLM to pause sound when the page is hidden (`visibilitychange`). Check that WebView sends that event when Any goes to the background.
+4. **Generator:** turn a description into an app, then change it, fix its errors, and undo a change (`generator.md`).
 5. **Sync:** install apps that Claude Code pushes to a shared repo.
 
 ## Features
@@ -41,7 +41,7 @@ Each step is one plan, built in this order.
 | Settings  | `settings.md`  | Any's screens for providers, models, and Test            |
 | Runtime   | `runtime.md`   | Storing, running, and importing apps; isolation          |
 | Bridge    | `bridge.md`    | LLM and network calls from apps; approvals; limits       |
-| Generator | `generator.md` | Prompt to app, edit tools, the check-and-fix loop        |
+| Generator | `generator.md` | Making, changing, and fixing apps; undo; each app's spec |
 | Sync      | `sync.md`      | Installing apps from the shared repo, the manifest format |
 
-Only `llm.md`, `settings.md`, `runtime.md`, and `bridge.md` exist so far. The first plan that touches a feature writes its spec.
+Only `llm.md`, `settings.md`, `runtime.md`, `bridge.md`, and `generator.md` exist so far. The first plan that touches a feature writes its spec.

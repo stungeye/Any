@@ -37,6 +37,7 @@ Both:
 App settings:
 
 - "App settings", in the App screen's top-bar menu, shows the saved models with the app's picked, and picking another changes it. With none picked yet, it says the app asks the first time it needs one.
+- It also shows the app's spec under "About this app" (`generator.md`). *(planned)*
 - It also shows each host as Allowed or Denied. Removing a host means it is asked about again. Allowed hosts have a "Home network" switch, and the next call uses what it is set to.
 - An app's model and hosts are backed up with it, kept when it is imported again, and deleted with it.
 

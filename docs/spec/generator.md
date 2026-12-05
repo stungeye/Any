@@ -12,7 +12,7 @@ Making an app:
 
 - A New app button on the main screen opens a screen with a box for the description, a model picker that starts on the default saved model, and Make. *(planned)*
 - With no saved models, the screen says "Add a model in Settings first." and Make is off. *(planned)*
-- While the LLM writes, the screen shows how much has come and how long it has taken, with Stop. Writing goes on while Any is in the background and through rotation. Back asks "Stop making this app?" first. *(planned)*
+- While the LLM writes, the screen shows about how many tokens have come and how long it has taken, with Stop. While the model thinks, only the time moves. Writing goes on while Any is in the background and through rotation. Back asks "Stop making this app?" first. *(planned)*
 - When it is done, the new app opens in place of the screen, so Back goes to the list. *(planned)*
 - A new app has no model or hosts yet, so its first call asks, as any app's does (`bridge.md`). *(planned)*
 
@@ -21,12 +21,13 @@ Changing and fixing an app:
 - Change app, in the App screen's menu, opens the same screen, asking "What should change?". When it is done, the App screen loads the new version. *(planned)*
 - Fix, on the error bar, opens it with the errors attached (up to 20 since the bar was last dismissed) and an optional note. The LLM gets each error's message, its place in `app.html`, and its full stack. *(planned)*
 - A change or fix keeps the app's saved data, model, and hosts. *(planned)*
-- Undo last change, in the App screen's menu, puts back the version before the last save, after asking. It shows only when there is one, and undoes one step. Saved data, model, and hosts stay as they are. *(planned)*
+- Undo last change, in the App screen's menu, puts back the version before the last save (a change, a fix, or a re-import), after asking. It shows only when there is one, and undoes one step. Saved data, model, and hosts stay as they are. *(planned)*
 
 The spec of an app:
 
 - Each app may have `spec.md`: what it is for, the data it keeps and where, and how it behaves, in under about 40 lines. *(planned)*
 - The LLM writes it with a new app, and rewrites it with each change or fix. An app without one gets one on its first change. *(planned)*
+- Each sample app comes with one. *(planned)*
 - App settings shows it, read-only and selectable, under "About this app". *(planned)*
 
 Checks and failures:
