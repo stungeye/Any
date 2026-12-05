@@ -32,14 +32,15 @@ None. This is tooling.
 
 ### Phase 1: A ready device
 
-Goal: `.\tools\device.ps1 ready` returns only once the device has booted, and sessions take turns.
+Goal: `.\tools\device.ps1 ready` returns only once the device has booted, `restart` cold-boots the emulator, and sessions take turns.
 Needs from the human: none.
 Core rules: none.
 
 - [ ] `tools/device.ps1 ready`: if `-Device` is the emulator and it is not attached, start `Medium_Phone_API_36.1`. Then wait in PowerShell until `adb shell getprop sys.boot_completed` prints `1`, with a 5-minute limit. No quoted script goes to the device. Check: the emulator keeps running after the script ends, when run from the agent's PowerShell tool.
 - [ ] A lock, held while the script works. A second session waits for it, prints which folder holds it, and gives up after 5 minutes. A lock left by a killed process frees itself.
+- [ ] `tools/device.ps1 restart`: under the lock, stops the emulator, cold-boots it, and waits as `ready` does. Check: the boot ID changes, and `ready` then returns at once.
 - [ ] Docs: the Devices section says to run `ready`, and states the rule behind issue 27 once: loop in PowerShell, never send a quoted script through `adb shell`. Close issue 27.
-- [ ] Manual checks, recorded under the phase: a cold boot, an emulator already booted, the phone with `-Device`, and two sessions at once.
+- [ ] Manual checks, recorded under the phase: a cold boot, an emulator already booted, `restart`, the phone with `-Device`, and two sessions at once.
 
 ### Phase 2: Honest test runs
 
@@ -59,13 +60,13 @@ Core rules: none.
 3. Decided 2026-12-05: one script, `tools/device.ps1`, following `tools/screen.ps1`, with `ready` and `test`.
 4. Decided 2026-12-05: sessions take turns through a lock.
 5. Decided 2026-12-05: no Pester. Proof is manual checks recorded in the plan.
-6. Open: should the script also cold-restart the emulator (`restart`), under the lock? Issue 25 needed a cold boot to clear a bogged emulator, and a restart is how one session breaks another's run. Suggested: yes, in Phase 1.
-7. Open: when another session holds the lock, wait or stop at once? Suggested: wait up to 5 minutes, printing who holds it, then stop.
+6. Decided 2026-12-05: the script has `restart`, which cold-boots the emulator under the lock, in Phase 1. Issue 25 needed a cold boot, and a restart is how one session breaks another's run.
+7. Decided 2026-12-05: a session that finds the lock held waits up to 5 minutes, printing who holds it, then stops.
 
 ## Progress log
 
-- 2026-12-05: Draft started from the issue 27 discussion. First round of questions answered.
+- 2026-12-05: Draft started from the issue 27 discussion. All questions answered.
 
 ## Handoff
 
-Planning. The first round of questions is answered (Open questions 1 to 5). Next: get answers to 6 and 7, then ask the human to confirm the mind meld and review the plan.
+Planning. All open questions are decided. Next: the human confirms the mind meld and reviews the plan. Once accepted, set the status to `ACCEPTED`, commit as `[docs] Plan reliable device runs`, and start Phase 1 in a fresh session.
