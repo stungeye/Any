@@ -29,15 +29,6 @@ Kotlin paths below are relative to `app/src/main/kotlin/com/stungeye/any/` unles
 
 ---
 
-## Issue 23: Deleting an app can race a grants update (Low)
-
-Status: OPEN. Identified: 2026-12-04. Effort: Small.
-
-- Files: `apps/FileAppStore.kt`
-- `delete` does not take `grantsLock`. An `updateGrants` that has passed its folder check while the folder is deleted writes `grants.json`, and `replaceFile` creates the folder again. The folder has no `app.json`, so it is not listed, but a later save with the same ID would find old grants. IDs are random, so this needs a re-save of a deleted app.
-- Possible direction: `delete` takes `grantsLock` around `deleteRecursively`.
-- Acceptance: a test that runs `delete` and `updateGrants` at once leaves no folder.
-
 ## Issue 24: Saving grants drops fields this version does not know (Low)
 
 Status: OPEN. Identified: 2026-12-04. Effort: Small.

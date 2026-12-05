@@ -50,7 +50,7 @@ class FileAppStore(
         }
 
     override suspend fun delete(id: AppId) {
-        withContext(dispatcher) { folderOf(id).deleteRecursively() }
+        withContext(dispatcher) { synchronized(grantsLock) { folderOf(id).deleteRecursively() } }
     }
 
     override suspend fun readGrants(id: AppId): AppGrants =
@@ -68,7 +68,10 @@ class FileAppStore(
         }
     }
 
-    /** One update at a time, for every app, so none reads grants another is about to replace. */
+    /**
+     * One update at a time, for every app, so none reads grants another is about to replace. A
+     * delete takes it too, so an update cannot write into a folder it has removed.
+     */
     private val grantsLock = Any()
 
     private fun readGrantsFile(id: AppId): AppGrants =

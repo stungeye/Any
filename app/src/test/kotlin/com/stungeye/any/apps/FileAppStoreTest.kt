@@ -189,6 +189,31 @@ class FileAppStoreTest {
         )
     }
 
+    // Else the update's write would make the deleted folder again.
+    @Test
+    fun delete_whileAGrantsUpdateIsUnderWay_waitsForIt_andLeavesNoFolder() = runBlocking {
+        val shared = FileAppStore(temp.root, Dispatchers.IO)
+        shared.save(testApp(id = "a1"))
+        val updateHasRead = CountDownLatch(1)
+        val updateMayWrite = CountDownLatch(1)
+
+        val update =
+            launch(Dispatchers.IO) {
+                shared.updateGrants(AppId("a1")) {
+                    updateHasRead.countDown()
+                    updateMayWrite.await()
+                    it.copy(hosts = it.hosts + ("a.example" to HostGrant(allowed = true)))
+                }
+            }
+        updateHasRead.await()
+        val delete = launch(Dispatchers.IO) { shared.delete(AppId("a1")) }
+        Thread.sleep(200)
+        updateMayWrite.countDown()
+        joinAll(update, delete)
+
+        assertFalse(File(temp.root, "a1").exists())
+    }
+
     @Test
     fun readGrants_ofADamagedFile_isEmpty_andTheNextSaveReplacesIt() = runTest {
         store.save(testApp(id = "a1"))
