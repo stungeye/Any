@@ -33,13 +33,16 @@ class SampleApps(
     }
 
     private suspend fun sample(folder: String): App {
-        val (manifest, html) =
+        val (manifest, html, spec) =
             withContext(dispatcher) {
-                Json.decodeFromString<AppManifest>(assets.read("samples/$folder/app.json")) to
-                    assets.read("samples/$folder/app.html")
+                Triple(
+                    Json.decodeFromString<AppManifest>(assets.read("samples/$folder/app.json")),
+                    assets.read("samples/$folder/app.html"),
+                    assets.read("samples/$folder/spec.md"),
+                )
             }
         val time = now()
-        return App(manifest.toInfo(AppId.random(), created = time, updated = time), html)
+        return App(manifest.toInfo(AppId.random(), created = time, updated = time), html, spec)
     }
 
     private companion object {

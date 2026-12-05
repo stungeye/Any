@@ -11,6 +11,7 @@ fun testApp(
     description: String = "Count things with one tap.",
     sourceUrl: String? = null,
     html: String = "<main><button>0</button></main>",
+    spec: String? = null,
 ) =
     App(
         AppInfo(
@@ -24,4 +25,5 @@ fun testApp(
             sourceUrl = sourceUrl,
         ),
         html,
+        spec,
     )

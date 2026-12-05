@@ -170,6 +170,37 @@ class AppImporterTest {
         assertEquals(true, importer.import(URL) is ImportResult.Imported)
     }
 
+    @Test
+    fun import_aFolderWithSpecMd_savesItWithTheApp() = runTest {
+        serve(SPEC_PATH, "# Tally\n\nCounts things.")
+
+        importer.import(URL)
+
+        assertEquals("# Tally\n\nCounts things.", store.apps.values.single().spec)
+    }
+
+    @Test
+    fun import_aFolderWithNoSpecMd_savesTheAppWithNoSpec() = runTest {
+        val result = importer.import(URL)
+
+        assertEquals(true, result is ImportResult.Imported)
+        assertEquals(null, store.apps.values.single().spec)
+    }
+
+    @Test
+    fun import_aSpecMdOver100Kb_isTooBig() = runTest {
+        serve(SPEC_PATH, "a".repeat(AppImporter.MAX_SPEC_BYTES + 1))
+
+        assertFailed(ImportProblem.SPEC_TOO_BIG, importer.import(URL))
+    }
+
+    @Test
+    fun import_aSpecMdOfExactly100Kb_isSaved() = runTest {
+        serve(SPEC_PATH, "a".repeat(AppImporter.MAX_SPEC_BYTES))
+
+        assertEquals(true, importer.import(URL) is ImportResult.Imported)
+    }
+
     // Windows tools add one to UTF-8 files, such as PowerShell 5.1's `Out-File -Encoding utf8`.
     @Test
     fun import_filesThatStartWithAByteOrderMark_import_withoutTheMark() = runTest {
@@ -255,6 +286,7 @@ class AppImporterTest {
         const val URL = "https://github.com/owner/repo/tree/main/tally"
         const val JSON_PATH = "/owner/repo/main/tally/app.json"
         const val HTML_PATH = "/owner/repo/main/tally/app.html"
+        const val SPEC_PATH = "/owner/repo/main/tally/spec.md"
         val NOW = Instant.parse("2026-12-03T10:00:00Z")
         val LATER = Instant.parse("2026-12-04T10:00:00Z")
     }

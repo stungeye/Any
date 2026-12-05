@@ -26,6 +26,7 @@
     <string name="import_offline">Could not reach GitHub. Check the connection.</string>
     <string name="import_github_error">GitHub did not send the app. Try again later.</string>
     <string name="import_html_too_big">app.html is over 1 MB.</string>
+    <string name="import_spec_too_big">spec.md is over 100 KB.</string>
     <string name="import_bad_manifest">app.json could not be read, or has no name.</string>
     <string name="import_whole_page">app.html is a whole page. It must be only what goes inside &lt;body&gt;.</string>
     <string name="import_not_saved">The app could not be saved.</string>

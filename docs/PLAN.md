@@ -1,6 +1,6 @@
 # Plan: Generator
 
-Status: ACCEPTED 2026-12-05. Phase 1 is next.
+Status: Phase 1 in progress.
 
 ## Goal
 
@@ -80,13 +80,18 @@ Core rules: *Each app runs in its own origin* (a new app gets `AppId.random()`: 
 
 #### Checkpoint 1a: Format, prompt, and the generator
 
-- [ ] Device test first, in `AppLifecycleTest` (new) or beside `RunAppTest`: an app's page sees `document.visibilityState` turn `hidden` when Any goes to the background, and `visible` when it comes back. If it fails, stop and decide with the human what the prompt says instead.
-- [ ] `apps/App.kt`, `FileAppStore`: `App` gains `spec: String?`, kept as `spec.md` in the app's folder, written before `app.json`. No `spec.md` reads as null. JVM tests first: round-trip, missing file, saving with null deletes an old one.
-- [ ] `apps/AppImporter.kt`: fetch `spec.md` too. Not found means none; over 100 KB fails the import. JVM tests first with `MockWebServer`.
-- [ ] `assets/samples/*/spec.md`: a spec for each of the six samples, in the form of the example in `generator.md`. `SampleApps` copies it. JVM test first in `SampleAppsTest`. Phones that already copied the samples do not get them.
+- [x] Device test first, in `AppLifecycleTest` (new) or beside `RunAppTest`: an app's page sees `document.visibilityState` turn `hidden` when Any goes to the background, and `visible` when it comes back. If it fails, stop and decide with the human what the prompt says instead.
+- [x] `apps/App.kt`, `FileAppStore`: `App` gains `spec: String?`, kept as `spec.md` in the app's folder, written before `app.json`. No `spec.md` reads as null. JVM tests first: round-trip, missing file, saving with null deletes an old one.
+- [x] `apps/AppImporter.kt`: fetch `spec.md` too. Not found means none; over 100 KB fails the import. JVM tests first with `MockWebServer`.
+- [x] `assets/samples/*/spec.md`: a spec for each of the six samples, in the form of the example in `generator.md`. `SampleApps` copies it. JVM test first in `SampleAppsTest`. Phones that already copied the samples do not get them.
 - [ ] `assets/generator/system.md`: the prompt above.
 - [ ] `generator/` (new package): `GeneratorReply` reads tagged blocks into a new app's files, or a check failure: a block missing, `app.json` without a name, a whole page, over 1 MB. JVM tests first, one per failure, plus text around the blocks and a `` ``` `` fence round them.
 - [ ] `generator/Generator.kt`: builds the request (system prompt, the user's words), streams the reply from `LlmClient` with progress, checks it, and saves a new app with `AppId.random()` and empty grants. A failed call, a reply cut off by the token limit, or a failed check saves nothing and says why. Cancelling saves nothing. JVM tests first with `FakeLlm` and `FakeAppStore`.
+
+Findings:
+
+- 2026-12-05: `RunAppTest.goingToTheBackground_hidesThePage_andComingBack_showsIt` passes on the emulator: the page sees `hidden` when Any stops and `visible` when it starts. The prompt keeps "pause sound on `visibilitychange`".
+- An import whose `spec.md` is over 100 KB fails with its own message, "spec.md is over 100 KB." (`ImportProblem.SPEC_TOO_BIG`).
 
 #### Checkpoint 1b: The New app screen
 
@@ -138,6 +143,7 @@ Core rules: none new.
 ## Progress log
 
 - 2026-12-05: planning rounds 1 to 4 answered. Plan accepted; `generator.md` written, and the planned changes to `runtime.md`, `bridge.md`, and `overview.md`.
+- 2026-12-05: Checkpoint 1a is committed in three steps, not one: `spec.md` in the app format, then a `[tidy]` that moves the `app.json`, whole-page, and size checks out of `AppImporter` so the generator shares them, then the generator. The tidy has to sit between two behaviour changes.
 
 ## Handoff
 

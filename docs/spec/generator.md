@@ -25,9 +25,9 @@ Changing and fixing an app:
 
 The spec of an app:
 
-- Each app may have `spec.md`: what it is for, the data it keeps and where, and how it behaves, in under about 40 lines. *(planned)*
+- Each app may have `spec.md`: what it is for, the data it keeps and where, and how it behaves, in under about 40 lines.
 - The LLM writes it with a new app, and rewrites it with each change or fix. An app without one gets one on its first change. *(planned)*
-- Each sample app comes with one. *(planned)*
+- Each sample app comes with one.
 - App settings shows it, read-only and selectable, under "About this app". *(planned)*
 
 Checks and failures:

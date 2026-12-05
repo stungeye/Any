@@ -24,7 +24,7 @@ The main screen lists apps from `AppStore`, and the App screen runs one in a Web
 | `AppGrantsStore`   | `apps/AppGrants.kt`, `apps/FileAppStore.kt` | Read and change what each app may use: its model and hosts |
 | `SampleApps`       | `apps/SampleApps.kt`    | Copies the samples from `assets/samples/` on first launch |
 | `GitHubFolder`     | `apps/GitHubFolder.kt`  | Reads a GitHub folder URL, writes it one way, and gives its files' raw URLs |
-| `AppImporter`      | `apps/AppImporter.kt`   | Fetches a folder's `app.json` and `app.html`, checks them, and saves a new app or updates the one from the same folder |
+| `AppImporter`      | `apps/AppImporter.kt`   | Fetches a folder's `app.json`, `app.html`, and `spec.md` if it has one, checks them, and saves a new app or updates the one from the same folder |
 | App page           | `runtime/AppPage.kt`    | Builds the whole page: Any's shell, the theme's colours as `--any-*` CSS variables, and the app's fragment |
 | `AppRequests`      | `runtime/AppRequests.kt` | The app's origin, the answer to every request its page makes (the page, the base CSS, or 404), and the CSP header sent with each |
 | App WebView        | `runtime/AppWebView.kt` | Builds a WebView for one app: its settings, request interceptor, navigation block, the script that removes WebRTC, and the hooks for dialogs, errors, and crashes |
@@ -164,7 +164,7 @@ These are the target shape for all new code, and the one place they are written 
 
 ## Persistence and backup
 
-- Each app is a folder, `filesDir/apps/<id>/`, holding `app.html` and `app.json` (`AppInfo`). Each file is written to a temporary file, then moved into place: `app.html` first, so a half-saved new app has no `app.json`. A folder with a missing or unreadable `app.json`, or one whose ID is not the folder's name, is left out of the list.
+- Each app is a folder, `filesDir/apps/<id>/`, holding `app.html`, `spec.md` if the app has one, and `app.json` (`AppInfo`). Each file is written to a temporary file, then moved into place, in that order, so a half-saved new app has no `app.json`. Saving an app with no spec deletes an old `spec.md`. A folder with a missing or unreadable `app.json`, or one whose ID is not the folder's name, is left out of the list.
 - `filesDir/samples-copied` records that the samples were copied in, so a deleted sample does not come back. The main screen's ViewModel copies them before its first list. If a copy fails, the next launch tries again.
 - Providers and saved models are one JSON file, `filesDir/llm/settings.json`, with a version number. A save writes a temporary file, then moves it into place, so a crash cannot leave half a file. Changing a saved property or enum name changes the format.
 - A file with bad content, or another version, is renamed to `settings-unreadable-N.json` in the same folder. If the disk cannot read the file, it stays in place, the read throws `IOException`, and the next read tries again.

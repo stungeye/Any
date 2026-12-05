@@ -25,6 +25,7 @@ enum class ImportProblem {
     OFFLINE,
     GITHUB_ERROR,
     HTML_TOO_BIG,
+    SPEC_TOO_BIG,
     /** `app.json` does not parse, or has no name. */
     BAD_MANIFEST,
     /** `app.html` is a whole page, not a body fragment. */
@@ -50,7 +51,8 @@ class AppImporter(
                 parseManifest(fetch(folder, "app.json") ?: fail(ImportProblem.BAD_MANIFEST))
             val html = fetch(folder, "app.html") ?: fail(ImportProblem.HTML_TOO_BIG)
             if (WHOLE_PAGE.containsMatchIn(html)) fail(ImportProblem.WHOLE_PAGE)
-            save(folder, manifest, html)
+            val spec = fetchSpec(folder)
+            save(folder, manifest, html, spec)
         } catch (e: ImportFailure) {
             failed(e.problem)
         }
@@ -60,6 +62,7 @@ class AppImporter(
         folder: GitHubFolder,
         manifest: AppManifest,
         html: String,
+        spec: String?,
     ): ImportResult {
         val earlier = store.list().firstOrNull { it.sourceUrl == folder.url }
         val time = now()
@@ -71,15 +74,27 @@ class AppImporter(
                 sourceUrl = folder.url,
             )
         try {
-            store.save(App(info, html))
+            store.save(App(info, html, spec))
         } catch (_: IOException) {
             return failed(ImportProblem.NOT_SAVED)
         }
         return ImportResult.Imported(info, isUpdate = earlier != null)
     }
 
-    /** The file's text, or null if it is over [MAX_HTML_BYTES]. */
-    private suspend fun fetch(folder: GitHubFolder, name: String): String? =
+    /** `spec.md`'s text, or null if the folder has none. */
+    private suspend fun fetchSpec(folder: GitHubFolder): String? =
+        try {
+            fetch(folder, "spec.md", MAX_SPEC_BYTES) ?: fail(ImportProblem.SPEC_TOO_BIG)
+        } catch (e: ImportFailure) {
+            if (e.problem == ImportProblem.NOT_FOUND) null else throw e
+        }
+
+    /** The file's text, or null if it is over [maxBytes]. */
+    private suspend fun fetch(
+        folder: GitHubFolder,
+        name: String,
+        maxBytes: Int = MAX_HTML_BYTES,
+    ): String? =
         withContext(dispatcher) {
             val request = Request.Builder().url(folder.fileUrl(name, rawBase)).build()
             try {
@@ -88,8 +103,8 @@ class AppImporter(
                         response.code == 404 -> fail(ImportProblem.NOT_FOUND)
                         !response.isSuccessful -> fail(ImportProblem.GITHUB_ERROR)
                     }
-                    val bytes = response.body.byteStream().readNBytes(MAX_HTML_BYTES + 1)
-                    if (bytes.size > MAX_HTML_BYTES) null
+                    val bytes = response.body.byteStream().readNBytes(maxBytes + 1)
+                    if (bytes.size > maxBytes) null
                     else bytes.decodeToString().removePrefix(BYTE_ORDER_MARK)
                 }
             } catch (_: IOException) {
@@ -116,6 +131,7 @@ class AppImporter(
 
     companion object {
         const val MAX_HTML_BYTES = 1024 * 1024
+        const val MAX_SPEC_BYTES = 100 * 1024
 
         /** Other fields, such as an `id`, are ignored: only Any assigns IDs. */
         private val MANIFEST_JSON = Json { ignoreUnknownKeys = true }

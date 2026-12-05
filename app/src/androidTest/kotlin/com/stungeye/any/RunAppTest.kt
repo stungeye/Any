@@ -64,11 +64,24 @@ class RunAppTest {
 </script>""",
         )
 
+    /** Keeps each visibility state the page is told of, in order. */
+    private val watcher =
+        deviceTestApp(
+            "Watcher",
+            """<main><p>Watching</p></main>
+<script>
+  const states = [];
+  document.addEventListener("visibilitychange", () => states.push(document.visibilityState));
+  window.ready = true;
+</script>""",
+        )
+
     @After
     fun deleteTheTestApps() {
         runBlocking {
             any.apps.delete(counter.info.id)
             any.apps.delete(ticker.info.id)
+            any.apps.delete(watcher.info.id)
         }
     }
 
@@ -130,6 +143,38 @@ class RunAppTest {
 
             scenario.moveToState(Lifecycle.State.RESUMED)
             assertFalse("Muted after coming back", scenario.isAppMuted(counter.info.id))
+        }
+    }
+
+    /** The generator's prompt tells apps to pause their sound on `visibilitychange`. */
+    @Test
+    fun goingToTheBackground_hidesThePage_andComingBack_showsIt() {
+        runBlocking { any.apps.save(watcher) }
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            composeTestRule.tapAppInList("Watcher")
+            composeTestRule.awaitInApp(scenario, watcher.info.id, "window.ready")
+            assertEquals(
+                "\"visible\"",
+                scenario.evaluateInApp(watcher.info.id, "document.visibilityState"),
+            )
+
+            scenario.moveToState(Lifecycle.State.CREATED)
+            assertEquals(
+                "Hidden while away",
+                "\"hidden\"",
+                scenario.evaluateInApp(watcher.info.id, "document.visibilityState"),
+            )
+
+            scenario.moveToState(Lifecycle.State.RESUMED)
+            composeTestRule.awaitInApp(
+                scenario,
+                watcher.info.id,
+                "states.length === 2 ? states.join() : null",
+            )
+            assertEquals(
+                "\"hidden,visible\"",
+                scenario.evaluateInApp(watcher.info.id, "states.join()"),
+            )
         }
     }
 

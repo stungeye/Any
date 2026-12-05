@@ -13,8 +13,8 @@ import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 
 /**
- * Keeps each app in `<folder>/<id>/` as `app.json` and `app.html`, and its grants in `grants.json`.
- * Saving the app leaves its grants alone.
+ * Keeps each app in `<folder>/<id>/` as `app.json`, `app.html`, and `spec.md` if it has one, and
+ * its grants in `grants.json`. Saving the app leaves its grants alone.
  */
 class FileAppStore(
     private val folder: File,
@@ -35,7 +35,12 @@ class FileAppStore(
             val appFolder = folderOf(id)
             val info = readInfo(appFolder) ?: return@withContext null
             try {
-                App(info, File(appFolder, HTML).readText())
+                val specFile = File(appFolder, SPEC)
+                App(
+                    info,
+                    File(appFolder, HTML).readText(),
+                    if (specFile.exists()) specFile.readText() else null,
+                )
             } catch (_: IOException) {
                 null
             }
@@ -44,8 +49,11 @@ class FileAppStore(
     override suspend fun save(app: App): Unit =
         withContext(dispatcher) {
             val appFolder = folderOf(app.info.id)
-            // The HTML first, so a half-saved new app has no app.json and is not listed.
+            // app.json last, so a half-saved new app has none and is not listed.
             replaceFile(File(appFolder, HTML), app.html.toByteArray())
+            val specFile = File(appFolder, SPEC)
+            if (app.spec == null) Files.deleteIfExists(specFile.toPath())
+            else replaceFile(specFile, app.spec.toByteArray())
             replaceFile(File(appFolder, INFO), Json.encodeToString(app.info).toByteArray())
         }
 
@@ -112,6 +120,7 @@ class FileAppStore(
     private companion object {
         const val INFO = "app.json"
         const val HTML = "app.html"
+        const val SPEC = "spec.md"
         const val GRANTS = "grants.json"
 
         /** A newer version may add grants, which a restore can bring back to this one. */

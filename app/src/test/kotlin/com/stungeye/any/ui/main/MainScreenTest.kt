@@ -227,6 +227,7 @@ class MainScreenTest {
                 ImportProblem.OFFLINE to "Could not reach GitHub. Check the connection.",
                 ImportProblem.GITHUB_ERROR to "GitHub did not send the app. Try again later.",
                 ImportProblem.HTML_TOO_BIG to "app.html is over 1 MB.",
+                ImportProblem.SPEC_TOO_BIG to "spec.md is over 100 KB.",
                 ImportProblem.BAD_MANIFEST to "app.json could not be read, or has no name.",
                 ImportProblem.WHOLE_PAGE to
                     "app.html is a whole page. It must be only what goes inside <body>.",

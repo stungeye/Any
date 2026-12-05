@@ -77,6 +77,7 @@ private fun importProblemText(problem: ImportProblem): Int =
         ImportProblem.OFFLINE -> R.string.import_offline
         ImportProblem.GITHUB_ERROR -> R.string.import_github_error
         ImportProblem.HTML_TOO_BIG -> R.string.import_html_too_big
+        ImportProblem.SPEC_TOO_BIG -> R.string.import_spec_too_big
         ImportProblem.BAD_MANIFEST -> R.string.import_bad_manifest
         ImportProblem.WHOLE_PAGE -> R.string.import_whole_page
         ImportProblem.NOT_SAVED -> R.string.import_not_saved

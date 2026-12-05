@@ -44,12 +44,12 @@ Import:
 - Importing the same folder again updates that app and keeps its saved data, and keeps the old version for Undo last change (`generator.md`) *(planned)*. The same folder written another way (without `https://`, with `www.` or a trailing `/`) counts as the same. A different folder makes a new app, even with the same name.
 - When it is done, the dialog closes and a message says "Imported *name*." or "Updated *name*."
 - An import fails with a plain message under the URL, and changes nothing, if the URL is not a GitHub folder, the folder or a file is not found or the repo is not public (GitHub answers the same for both), the phone is offline, GitHub answers with another error, `app.html` is over 1 MB, `app.json` does not parse or has no name, or `app.html` is a whole page rather than a fragment (it has `<!doctype` or an `<html>` tag).
-- If the folder has `spec.md`, it is imported too. One over 100 KB fails the import. *(planned)*
+- If the folder has `spec.md`, it is imported too. One over 100 KB fails the import.
 - A byte order mark at the start of `app.json` or `app.html` is ignored.
 
 ## Contracts
 
-An app is a folder with two files, and an optional third, `spec.md`, which describes the app for people and LLMs (`generator.md`) *(planned)*. The author writes:
+An app is a folder with two files, and an optional third, `spec.md`, which describes the app for people and LLMs (`generator.md`). The author writes:
 
 `app.json`:
 

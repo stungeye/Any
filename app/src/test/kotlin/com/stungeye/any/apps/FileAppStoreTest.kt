@@ -91,6 +91,33 @@ class FileAppStoreTest {
     }
 
     @Test
+    fun save_withASpec_thenRead_givesItBack_inSpecMd() = runTest {
+        val app = testApp(spec = "# Tally\n\nCounts things.")
+
+        store.save(app)
+
+        assertEquals(app, store.read(app.info.id))
+        assertEquals("# Tally\n\nCounts things.", File(temp.root, "a1/spec.md").readText())
+    }
+
+    @Test
+    fun read_ofAnAppWithNoSpecMd_hasNoSpec() = runTest {
+        store.save(testApp())
+
+        assertNull(store.read(AppId("a1"))?.spec)
+    }
+
+    @Test
+    fun save_withNoSpec_deletesTheOldSpecMd() = runTest {
+        store.save(testApp(spec = "# Tally"))
+
+        store.save(testApp(spec = null))
+
+        assertNull(store.read(AppId("a1"))?.spec)
+        assertFalse(File(temp.root, "a1/spec.md").exists())
+    }
+
+    @Test
     fun read_ofAnUnknownApp_isNull() = runTest {
         assertNull(store.read(AppId("nope")))
     }

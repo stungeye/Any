@@ -50,5 +50,8 @@ data class AppInfo(
     val sourceUrl: String? = null,
 )
 
-/** [html] is the body fragment in `app.html`. */
-data class App(val info: AppInfo, val html: String)
+/**
+ * [html] is the body fragment in `app.html`. [spec] is `spec.md`, a short description of the app
+ * for people and LLMs, or null if it has none.
+ */
+data class App(val info: AppInfo, val html: String, val spec: String? = null)

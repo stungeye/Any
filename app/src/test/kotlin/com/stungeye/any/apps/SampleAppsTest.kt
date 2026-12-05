@@ -20,6 +20,7 @@ class SampleAppsTest {
         when (path.substringAfterLast("/")) {
             "app.json" ->
                 """{ "formatVersion": 1, "name": "$folder", "description": "About $folder" }"""
+            "spec.md" -> "# $folder"
             else -> "<main>$folder</main>"
         }
     }
@@ -34,6 +35,7 @@ class SampleAppsTest {
         val tally = store.apps.values.single { it.info.name == "tally" }
         assertEquals("About tally", tally.info.description)
         assertEquals("<main>tally</main>", tally.html)
+        assertEquals("# tally", tally.spec)
         assertEquals(1, tally.info.formatVersion)
         assertEquals(SHELL_VERSION, tally.info.shellVersion)
         assertEquals(NOW, tally.info.created)
