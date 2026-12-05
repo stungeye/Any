@@ -1,0 +1,70 @@
+# Spec: Generator
+
+## Purpose
+
+- As the user, I want to describe an app in my own words and get one that works, so that I can make small tools on my phone.
+- As the user, I want to ask for changes and fix errors the same way, and undo a change that went wrong, so that an app can grow without my writing code.
+- As the LLM, I want each request to carry the app's code and a short spec of it, so that I change what was asked and keep the rest.
+
+## Behaviour
+
+Making an app:
+
+- A New app button on the main screen opens a screen with a box for the description, a model picker that starts on the default saved model, and Make. *(planned)*
+- With no saved models, the screen says "Add a model in Settings first." and Make is off. *(planned)*
+- While the LLM writes, the screen shows how much has come and how long it has taken, with Stop. Writing goes on while Any is in the background and through rotation. Back asks "Stop making this app?" first. *(planned)*
+- When it is done, the new app opens in place of the screen, so Back goes to the list. *(planned)*
+- A new app has no model or hosts yet, so its first call asks, as any app's does (`bridge.md`). *(planned)*
+
+Changing and fixing an app:
+
+- Change app, in the App screen's menu, opens the same screen, asking "What should change?". When it is done, the App screen loads the new version. *(planned)*
+- Fix, on the error bar, opens it with the errors attached (up to 20 since the bar was last dismissed) and an optional note. The LLM gets each error's message, its place in `app.html`, and its full stack. *(planned)*
+- A change or fix keeps the app's saved data, model, and hosts. *(planned)*
+- Undo last change, in the App screen's menu, puts back the version before the last save, after asking. It shows only when there is one, and undoes one step. Saved data, model, and hosts stay as they are. *(planned)*
+
+The spec of an app:
+
+- Each app may have `spec.md`: what it is for, the data it keeps and where, and how it behaves, in under about 40 lines. *(planned)*
+- The LLM writes it with a new app, and rewrites it with each change or fix. An app without one gets one on its first change. *(planned)*
+- App settings shows it, read-only and selectable, under "About this app". *(planned)*
+
+Checks and failures:
+
+- Nothing is saved unless the reply passes every check: it has every part, `app.json` parses and has a name, and `app.html` is a fragment (no `<!doctype` or `<html>`) under 1 MB. *(planned)*
+- A change's edits apply all or none. If one does not match the current `app.html` exactly once, Any asks the LLM once more, saying which failed. If that fails too, nothing changes. *(planned)*
+- A failed call, a failed check, or Stop saves nothing. The screen says why, and keeps what the user typed. *(planned)*
+- A reply cut off by the model's token limit says: "The reply was cut off by the model's token limit. Raise it in Settings and try again." *(planned)*
+- If Android kills Any while the LLM writes, the work is lost and nothing is saved. *(planned)*
+
+What the prompt tells the LLM about apps:
+
+- The app format and the page's limits (`runtime.md`), and the bridge (`bridge.md`). Never name or suggest a model. *(planned)*
+- Measure elapsed time from `Date.now()`, not by counting timer ticks, because Any pauses an app's timers in the background. *(planned)*
+- Pause sound when the page is hidden (`visibilitychange`), because Any only mutes it. *(planned)*
+- On a change, keep saved data readable: keep storage keys and formats, or move old data to the new form. *(planned)*
+
+## Contracts
+
+`spec.md` is an optional third file in an app's folder, beside `app.json` and `app.html` (`runtime.md`). Import fetches it when the folder has one. It is plain Markdown for people and LLMs; nothing in Any reads its structure.
+
+```markdown
+# Pomodoro
+
+A focus timer: 25 minutes of work, then a 5-minute break.
+
+## Data
+- `localStorage.sessions`: a JSON list of finished sessions, `{ start, minutes }`.
+
+## Behaviour
+- Start begins a work period. The time left is worked out from `Date.now()`.
+- A chime plays when a period ends, and pauses while the page is hidden.
+```
+
+## Decisions
+
+- 2026-12-05: the generator checks the reply, not the running app. Runtime errors are fixed through Fix on the error bar. A hidden test run may come later.
+- 2026-12-05: changes come back as search/replace edits, not a whole new file, so small changes are quick and cheap and leave the rest alone. Plain-text edits need no tool calls in `:llm`.
+- 2026-12-05: the LLM keeps a short `spec.md` for each app, so later requests know what the app is for and what data it keeps. It is a file, not a field in `app.json`, so people and Claude Code can read and edit it in a repo.
+- 2026-12-05: one previous version, not a history. It covers the common case, a change that went wrong.
+- 2026-12-05: the saved model's token limit is always sent, for generating too. A cut-off reply says to raise it.
