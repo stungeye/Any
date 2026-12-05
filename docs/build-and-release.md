@@ -45,7 +45,7 @@ One device test class, on a running device (name the `:app` module: the filter f
 
 ## Devices
 
-- Emulator: `Medium_Phone_API_36.1`. If `adb devices` lists no emulator, start it. An agent runs this in the background and does not wait for it to end: the emulator keeps running from it, so its end may never be reported.
+- Emulator: `Medium_Phone_API_36.1`. If `adb devices` lists no emulator, start it. An agent runs this in the background and does not wait for it to end: the wait below is the signal.
 
   ```powershell
   android emulator start Medium_Phone_API_36.1
