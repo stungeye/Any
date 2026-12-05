@@ -45,16 +45,16 @@ One device test class, on a running device (name the `:app` module: the filter f
 
 ## Devices
 
-- Emulator: `Medium_Phone_API_36.1`. First check whether it is already running: this prints `1` once it has booted.
-
-  ```powershell
-  adb shell getprop sys.boot_completed
-  ```
-
-  If not, start it. The command returns only when the emulator has fully booted (it waits up to 5 minutes), and the emulator keeps running after. An agent runs it in the background and waits for the notice that it has ended. Do not poll `adb devices`: it lists the emulator as `device` before Android has finished booting.
+- Emulator: `Medium_Phone_API_36.1`. If `adb devices` lists no emulator, start it. An agent runs this in the background and does not wait for it to end: the emulator keeps running from it, so its end may never be reported.
 
   ```powershell
   android emulator start Medium_Phone_API_36.1
+  ```
+
+  Then wait for Android itself. This returns once the emulator has booted, or at once if it already has. An agent runs it in the foreground with a 5-minute limit. Do not take `device` in `adb devices` as ready: it shows before Android has finished booting.
+
+  ```powershell
+  adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
   ```
 
 - To install and open the debug build (after `assembleDebug`), then take a screenshot:
