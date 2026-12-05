@@ -1,6 +1,6 @@
 # Plan: Reliable device runs
 
-Status: Phase 2 awaiting review
+Status: ACCEPTED 2026-12-05. All phases approved; finishing the plan is next.
 
 ## Goal
 
@@ -59,16 +59,10 @@ Core rules: none.
 - [x] Docs: `docs/build-and-release.md` (commands, Devices, release steps) and `docs/feature-forge.md` (Verify) say to run `test`. Cut the gotchas the script now handles.
 - [x] Manual checks, recorded under the phase: a full run, a one-class run, a filter that matches no class, and a reboot during a run.
 
-How it works: the modules that ran are the `> Task :<module>:connectedDebugAndroidTest` lines in Gradle's output. Each must have a `TEST-*.xml` with a `tests` count above 0. `-Class AppListTest` is taken to be `com.stungeye.any.AppListTest`.
+Findings (full notes in git history, commit 455cef6):
 
-Manual checks, 2026-12-05, on the emulator (the phone was disconnected):
-
-- Full run: passed, `app` 54 tests and `llm` 34, in 3.4 minutes. The phone's old `llm` result file was deleted first.
-- One-class run, `-Class AppListTest`: passed, 1 test, `:app` only.
-- A filter that matches no class, `-Class NoSuchTest`: Gradle said `BUILD SUCCESSFUL`, and the script failed with "app ran 0 tests".
-- A reboot during a run: `adb reboot` 8 s into `SettingsNavigationTest`. Gradle failed, and the script failed first with "restarted during the run", because the boot ID could not be read. It now prints "none (not reachable)" for a missing boot ID or emulator process.
-- A stop and start from the snapshot, by hand, outside a run: the boot ID stayed the same, the emulator process changed (50412 to 55704). Not checked during a run: a stop makes Gradle fail at once, and the emulator is not back before the check, so the boot ID check catches it there. The process ID covers a restart that finishes before the check.
-- Not checked: `test -Device` on the phone. It goes through the same code as the emulator, without the process ID.
+- The checks passed on the emulator: a full run (88 tests, 3.4 minutes), one class, a no-match filter (fails on 0 tests), and a reboot mid-run (fails as restarted). A snapshot stop and start keeps the boot ID and changes the emulator's process ID.
+- Not checked: `test -Device` on the phone.
 
 ## Open questions
 
@@ -89,7 +83,8 @@ Manual checks, 2026-12-05, on the emulator (the phone was disconnected):
 - 2026-12-05: Phase 1 approved by the human.
 - 2026-12-05: Open question 8 settled: the emulator's process ID joins the boot ID check.
 - 2026-12-05: Phase 2 built: `tools/device.ps1 test`. Docs now say to run it.
+- 2026-12-05: Phase 2 approved by the human. `CLAUDE.md` now says to run `test` for device tests.
 
 ## Handoff
 
-Phase 2, the last phase, awaits the human's review. Once they OK it, finish the plan (`docs/feature-forge.md`, step 7). `CLAUDE.md` (Red/green TDD, device tests) still says "If no device is attached, start the emulator". The edit to say "run `.\tools\device.ps1 test`" was refused by the agent's permissions, so the human should make it or allow it.
+Both phases are approved. Next: finish the plan (`docs/feature-forge.md`, step 7) once the human accepts the whole plan as done. Tidy the docs it changed (`docs/build-and-release.md`, `docs/feature-forge.md`, `CLAUDE.md`), show the human the cuts, then archive the plan.
