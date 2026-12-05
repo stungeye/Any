@@ -24,7 +24,7 @@ One focused test class, for the red/green loop (use your test class name):
 .\gradlew.bat --console=plain :app:testDebugUnitTest --tests "*SomeTest"
 ```
 
-The device tests. `test` gets the device ready as `ready` does (see Devices), then runs `connectedDebugAndroidTest` on that device only. It fails unless each module that ran reported at least one test and the device stayed up. Gradle's `BUILD SUCCESSFUL` alone is not proof: it can pass having run no tests. Add `-Device <serial>` for the phone.
+The device tests. `test` gets the device ready as `ready` does (see Devices), then runs `connectedDebugAndroidTest` on that device only. It fails unless each module that ran reported at least one test and the device stayed up. Do not run `connectedDebugAndroidTest` directly: it can report `BUILD SUCCESSFUL` having run no tests.
 
 ```powershell
 .\tools\device.ps1 test
@@ -51,7 +51,7 @@ One device test class, in `:app`. A name without a package is taken to be in `co
 
 ## Devices
 
-- Emulator: `Medium_Phone_API_36.1`. Before using a device, run `ready`. It starts the emulator if it is not running, and returns once Android has booted, or at once if it already has. It stops with a reason if the device is not ready within 5 minutes. Add `-Device <serial>` for the phone.
+- Emulator: `Medium_Phone_API_36.1`. `test` gets the device ready itself. Before using a device any other way, such as for a demo, run `ready`. It starts the emulator if it is not running, and returns once Android has booted, or at once if it already has. It stops with a reason if the device is not ready within 5 minutes. `ready` and `test` take `-Device <serial>` for the phone.
 
   ```powershell
   .\tools\device.ps1 ready
