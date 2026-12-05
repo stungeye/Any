@@ -18,6 +18,7 @@ Settings:
 Provider form:
 
 - One Save saves the provider, then any typed key, and closes the form. An empty key field keeps the saved key. Spaces and line breaks at the ends of the name, URL, and key are trimmed.
+- A key with a space or line break inside it is not saved. The form says: "The key has a space or line break in it. Paste it again." *(planned)*
 - Picking a type fills in its base URL, unless the user typed one: Claude `https://api.anthropic.com/v1`, OpenRouter `https://openrouter.ai/api/v1`, OpenAI `https://api.openai.com/v1`, Gemini `https://generativelanguage.googleapis.com/v1`.
 - The key shows as dots, on screen and to accessibility services, with no way to show it. Deleting a key asks first. Back leaves the form without asking, and unsaved changes are lost.
 - A saved key is never shown again. The screen says "Key saved". No fingerprint prompt.
@@ -26,6 +27,7 @@ Provider form:
 Model form:
 
 - Save saves the model and closes the form. The ends of the name and model ID are trimmed. Deleting a model asks first. Back leaves without asking.
+- A saved model whose effort its provider's type lacks, such as from a hand-edited file, opens with model default selected. Save stores that. Calls send the saved effort until then. *(planned)*
 - Test, on a saved model's screen, sends a fixed short prompt and streams the reply, with a Stop button. It is off while there are unsaved changes, and says so. To test a new model, save it and open it again.
 - When the reply ends, Test says how: done, with the token counts if the provider sent them, stopped, the provider's filter, or the error in plain words. A failed Test also shows the provider's message, if it sent one.
 - Test survives rotation and stops when the user leaves the screen.
