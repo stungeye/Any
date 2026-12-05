@@ -4,10 +4,8 @@ import android.os.Bundle
 import android.os.Parcel
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -16,13 +14,18 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.withKeyDown
 import androidx.test.espresso.Espresso.pressBack
 import androidx.test.platform.app.InstrumentationRegistry
+import com.stungeye.llm.Effort
 import com.stungeye.llm.Llm
+import com.stungeye.llm.Provider
+import com.stungeye.llm.ProviderId
+import com.stungeye.llm.ProviderType
+import com.stungeye.llm.SavedModel
+import com.stungeye.llm.SavedModelId
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -80,35 +83,6 @@ class SettingsNavigationTest {
         composeTestRule.onNodeWithText(NAME).assertDoesNotExist()
     }
 
-    // The closed form is still on screen for a moment, fading out, and its ViewModel with it.
-    @Test
-    fun addProvider_againWhileTheLastFormIsClosing_staysOpen() {
-        openSettings()
-        openAddProvider()
-        fillIn()
-        // Scrolling needs the clock, so it happens before the clock stops.
-        val save = composeTestRule.onNodeWithText("Save").performScrollTo()
-        composeTestRule.mainClock.autoAdvance = false
-
-        save.performClick()
-        composeTestRule.mainClock.advanceTimeUntil(WAIT_MILLIS) {
-            composeTestRule
-                .onAllNodes(hasText("Add provider") and hasClickAction())
-                .fetchSemanticsNodes()
-                .isNotEmpty()
-        }
-        // As TalkBack does. A finger would hit the closing form, which is drawn on top.
-        composeTestRule
-            .onNode(hasText("Add provider") and hasClickAction())
-            .performSemanticsAction(SemanticsActions.OnClick)
-        composeTestRule.mainClock.autoAdvance = true
-        composeTestRule.mainClock.advanceTimeBy(2_000)
-        waitFor("Save")
-
-        field("Name").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Save").assertExists()
-    }
-
     @Test
     fun provider_canBeAddedWithAKey_givenNoKey_andDeleted() {
         openSettings()
@@ -136,10 +110,8 @@ class SettingsNavigationTest {
 
     @Test
     fun model_canBeAdded_andDeleted() {
+        saveTestProvider()
         openSettings()
-        openAddProvider()
-        fillIn()
-        tap("Save")
         waitForRow("Key needed")
 
         tap("Add model")
@@ -163,17 +135,8 @@ class SettingsNavigationTest {
     // The provider has no key, so Test fails at once, with no network call.
     @Test
     fun modelTest_afterRotation_stillShowsTheResult() {
+        saveTestModel(saveTestProvider())
         openSettings()
-        openAddProvider()
-        fillIn()
-        tap("Save")
-        waitForRow("Key needed")
-        tap("Add model")
-        waitFor("Model ID")
-        field("Name").performTextInput(MODEL)
-        tap(NAME) // Picks the provider, if the phone has others.
-        field("Model ID").performScrollTo().performTextInput("made-up-model")
-        tap("Save")
         waitFor(MODEL)
         composeTestRule.onNodeWithText(MODEL).performClick()
         waitFor("Edit model")
@@ -255,6 +218,26 @@ class SettingsNavigationTest {
         composeTestRule.activityRule.scenario.recreate()
 
         assertEquals(before, app.llm)
+    }
+
+    /** Saves the test provider, with no key, as the settings API does, without the form. */
+    private fun saveTestProvider(): ProviderId = runBlocking {
+        val id = ProviderId.random()
+        app.llm.settings.saveProvider(Provider(id, NAME, ProviderType.OPENAI_COMPATIBLE, URL))
+        id
+    }
+
+    private fun saveTestModel(provider: ProviderId) = runBlocking {
+        app.llm.settings.saveModel(
+            SavedModel(
+                SavedModelId.random(),
+                provider,
+                "made-up-model",
+                MODEL,
+                Effort.MODEL_DEFAULT,
+                SavedModel.DEFAULT_TOKEN_LIMIT,
+            )
+        )
     }
 
     private fun openSettings() {

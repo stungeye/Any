@@ -1,6 +1,10 @@
 package com.stungeye.any
 
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -8,6 +12,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.stungeye.any.testing.FakeAppStore
@@ -32,23 +37,7 @@ class MainNavigationTest {
     // Leaving would cancel the save, and Settings could show the key as it was before.
     @Test
     fun back_whileSaving_staysOnTheForm_untilTheSaveIsDone() {
-        composeTestRule.setContent {
-            AnyTheme {
-                MainNavigation(
-                    llm.settings,
-                    llm.keys,
-                    llm.client,
-                    apps,
-                    apps,
-                    copySamples = {},
-                    wipeAppData = {},
-                    importApp = { error("Not expected") },
-                    fetchClient = { _, _ -> error("Not expected") },
-                    networkLock = { true },
-                    assets = { "" },
-                )
-            }
-        }
+        showNavigation()
         composeTestRule.onNodeWithContentDescription("Settings").performClick()
         composeTestRule.onNodeWithText("Add provider").performClick()
         field("Name").performTextInput("Gemini")
@@ -67,6 +56,57 @@ class MainNavigationTest {
         composeTestRule.waitForIdle()
         composeTestRule.onNode(hasText("Gemini") and hasText("Key saved")).assertExists()
         assertEquals(TEST_KEY, llm.savedKeys.values.single())
+    }
+
+    // The closed form is still on screen for a moment, fading out, and its ViewModel with it.
+    @Test
+    fun addProvider_againWhileTheLastFormIsClosing_staysOpen() {
+        showNavigation()
+        composeTestRule.onNodeWithContentDescription("Settings").performClick()
+        composeTestRule.onNodeWithText("Add provider").performClick()
+        field("Name").performTextInput("Gemini")
+        field("Base URL").performTextInput("https://example.com/v1")
+        // Scrolling needs the clock, so it happens before the clock stops.
+        val save = composeTestRule.onNodeWithText("Save").performScrollTo()
+        composeTestRule.mainClock.autoAdvance = false
+
+        save.performClick()
+        composeTestRule.mainClock.advanceTimeUntil(5_000) {
+            composeTestRule
+                .onAllNodes(hasText("Add provider") and hasClickAction())
+                .fetchSemanticsNodes()
+                .isNotEmpty()
+        }
+        // As TalkBack does. A finger would hit the closing form, which is drawn on top.
+        composeTestRule
+            .onNode(hasText("Add provider") and hasClickAction())
+            .performSemanticsAction(SemanticsActions.OnClick)
+        composeTestRule.mainClock.autoAdvance = true
+        composeTestRule.mainClock.advanceTimeBy(2_000)
+        composeTestRule.waitForIdle()
+
+        field("Name").assertIsDisplayed()
+        composeTestRule.onAllNodes(hasText("Save")).assertCountEquals(1)
+    }
+
+    private fun showNavigation() {
+        composeTestRule.setContent {
+            AnyTheme {
+                MainNavigation(
+                    llm.settings,
+                    llm.keys,
+                    llm.client,
+                    apps,
+                    apps,
+                    copySamples = {},
+                    wipeAppData = {},
+                    importApp = { error("Not expected") },
+                    fetchClient = { _, _ -> error("Not expected") },
+                    networkLock = { true },
+                    assets = { "" },
+                )
+            }
+        }
     }
 
     private fun field(label: String) = composeTestRule.onNode(hasText(label) and hasSetTextAction())
