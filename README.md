@@ -1,11 +1,11 @@
 # Any
 
-Any is a Kotlin Android app that makes small personal apps from a text description. What it does and why is in `docs/spec/overview.md`. Today it lists stored apps, with six samples on first launch, imports apps from public GitHub folders, runs each in its own WebView origin, and has the LLM provider and model settings. Apps can call an LLM through Any, from the model the user picks for each, and reach the hosts the user allows, including ones on the home network.
+Any is a Kotlin Android app that makes small personal apps from a text description. What it does and why is in `docs/spec/overview.md`. It lists stored apps, with samples on first launch, imports apps from public GitHub folders, runs each in its own WebView origin, and has the LLM provider and model settings. Apps call an LLM and the network only through Any, with the model the user picks for each and the hosts the user allows.
 
 ## Screens
 
 - **Main:** lists apps by name, with each one's description. Tapping a row opens the app. A row's menu deletes the app and its saved data after a confirm. The import button imports an app from a public GitHub folder. The gear opens Settings.
-- **App:** runs one app full-screen in a WebView, under a thin bar with its name, a back arrow, and a menu. The menu's App settings changes the app's model.
+- **App:** runs one app full-screen in a WebView, under a thin bar with its name, a back arrow, and a menu. The menu's App settings changes the app's model and the hosts it may reach.
 - **Settings:** lists LLM providers and whether each has a key, then saved models. A radio button picks the default model.
 - **Provider:** adds, edits, or deletes a provider and its key.
 - **Model:** adds, edits, or deletes a saved model: its provider, model ID, effort, and token limit. Test streams a short reply from a saved model.

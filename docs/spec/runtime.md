@@ -17,7 +17,7 @@ The list:
 
 Running an app:
 
-- Tapping an app opens it full-screen under a thin top bar with its name and a back arrow. Back returns to the list.
+- Tapping an app opens it full-screen under a thin top bar with its name, a back arrow, and a menu with App settings (`bridge.md`). Back returns to the list.
 - Any builds the page from its own shell and the app's fragment. The base CSS styles plain HTML in Any's colours, light or dark as the phone is. Text follows the phone's font size.
 - Rotation keeps the app as it is. If Android kills Any in the background, the app starts again from the beginning. Switching between light and dark, or changing the font size, also starts it again, in the new colours or size.
 - While Any is in the background, the running app's timers stop. They go on when Any comes back. Audio is muted, but plays on silently, so it comes back further along.
@@ -82,7 +82,6 @@ Any adds its own fields to its copy of `app.json`: the app's ID, created and upd
 
 - 2026-12-02: the LLM writes a body fragment, not a whole page. Any owns `<head>`, so the parts that enforce the core rules cannot be left out or changed, and the output is smaller.
 - 2026-12-02: the base CSS is Pico's classless build plus a thin layer of Any's colours and app frame. Plain HTML looks right with no classes, which saves tokens. Tailwind needs a build step the phone does not have.
-- 2026-12-02: apps do not suggest models. The user assigns one to each app that needs an LLM.
 - 2026-12-02: import from public repos only. Private repos need a stored token, which waits for Sync.
 - 2026-12-02: the WebRTC gap is accepted for now, because the only full fix is a second APK with no `INTERNET` permission. Revisit before any public release.
 - 2026-12-03: the error bar keeps the first error since it was last dismissed, and counts the rest. The first is usually the cause.
