@@ -39,3 +39,11 @@ Status: NO FIX PLANNED. Identified: 2026-12-03. Decided: 2026-12-04.
 - Files: `runtime/NetworkLock.kt`, `app/src/androidTest/kotlin/com/stungeye/any/AppNetworkTest.kt`
 - A page could put data in a host name, such as `<link rel="dns-prefetch" href="https://<data>.example.com">`. CSP does not cover `dns-prefetch`. With the dead proxy set, WebView should leave lookups to the proxy, but nobody has checked. `AppNetworkTest` counts TCP connections, so it cannot see a lookup. An honest app has no reason to do this.
 - Decision: do not check or fix it. Only an app written to leak would do this, and issue 17 already accepts that such an app can send data out over WebRTC, a wider channel. Reopen with issue 17. Its full fix, a second APK with no `INTERNET` permission, blocks DNS lookups too. To check it then: start the emulator with `emulator -tcpdump`, have an app prefetch a made-up host, and search the capture for the name.
+
+## Issue 24: Saving grants drops fields this version does not know
+
+Status: NO FIX PLANNED. Identified: 2026-12-04. Decided: 2026-12-04.
+
+- Files: `apps/FileAppStore.kt`, `apps/AppGrants.kt`
+- `grants.json` is read with `ignoreUnknownKeys`, but `updateGrants` writes back only the fields this version knows. If a newer version's file reaches an older one, the next model or host answer drops what the newer one added. A cloud restore cannot do this, because Android skips a backup from a newer version unless the app sets `restoreAnyVersion`, and Any does not. It takes installing an older build over a newer one, such as with `adb install -d`.
+- Decision: accept the loss, and make it safe instead: a field added to grants later must default to the safe answer when it is missing (`docs/technical-details.md`, Persistence and backup), so a lost field asks the user again and never grants more. Reopen if Any sets `restoreAnyVersion`, or supports installing older versions. The fix then: keep the unknown fields of the grants and of each host as a `JsonObject`, and merge them back on write, with a test that a field survives `updateGrants`.

@@ -29,15 +29,6 @@ Kotlin paths below are relative to `app/src/main/kotlin/com/stungeye/any/` unles
 
 ---
 
-## Issue 24: Saving grants drops fields this version does not know (Low)
-
-Status: OPEN. Identified: 2026-12-04. Effort: Small.
-
-- Files: `apps/FileAppStore.kt`, `apps/AppGrants.kt`
-- `grantsFormat` ignores unknown keys so grants from a newer version, restored from a backup, still read. But `updateGrants` writes back only the known fields, so the next model or host answer drops the rest.
-- Possible direction: keep the unknown fields as a `JsonObject` and merge them back on write, or decide that a downgrade may lose grants and say so in `technical-details.md`.
-- Acceptance: a test that a grants file with an unknown field keeps it after `updateGrants`, or the decision is written down.
-
 ## Issue 25: SettingsNavigationTest fails now and then (Low)
 
 Status: OPEN. Identified: 2026-12-04. Effort: Small.
