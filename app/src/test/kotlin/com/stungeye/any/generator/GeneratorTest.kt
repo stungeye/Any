@@ -5,6 +5,7 @@ import com.stungeye.any.apps.AssetReader
 import com.stungeye.any.apps.SHELL_VERSION
 import com.stungeye.any.testing.FakeAppStore
 import com.stungeye.any.testing.FakeLlm
+import com.stungeye.any.testing.NEW_APP_REPLY
 import com.stungeye.llm.LlmError
 import com.stungeye.llm.LlmEvent
 import com.stungeye.llm.LlmMessage
@@ -185,9 +186,6 @@ class GeneratorTest {
     private companion object {
         val MODEL = SavedModelId("m1")
         val NOW = Instant.parse("2026-12-05T10:00:00Z")
-        val REPLY =
-            """<app-json>{ "name": "Pomodoro", "description": "A focus timer." }</app-json>
-<spec-md># Pomodoro</spec-md>
-<app-html><main>Pomodoro</main></app-html>"""
+        const val REPLY = NEW_APP_REPLY
     }
 }
