@@ -42,9 +42,10 @@ The main screen lists apps from `AppStore`, and the App screen runs one in a Web
 | App screen         | `ui/app/`               | Runs one app under a thin top bar, with its dialogs (`JsDialog.kt`), error bar (`ErrorBar.kt`), the bridge's questions (`BridgeDialogs.kt`), and App settings (`AppSettingsSheet.kt`). `PageThemes.kt` maps Material's colours to the page's |
 | Settings           | `ui/settings/`          | Lists providers and whether each has a key, and models with the default |
 | Provider form      | `ui/provider/`          | Adds, edits, and deletes a provider and its key  |
-| Model form         | `ui/model/`             | Adds, edits, deletes, and tests a saved model. Effort labels, and error words in `TestSection.kt` |
+| Model form         | `ui/model/`             | Adds, edits, deletes, and tests a saved model. Effort labels |
 | `BackTopBar`       | `ui/common/BackTopBar.kt` | Top bar with a title and a back arrow          |
 | Form parts         | `ui/common/FormParts.kt` | Text field, radio list, and delete dialog for forms |
+| LLM error words    | `ui/common/LlmErrorText.kt` | The words for each `LlmError`, for any screen that calls a model |
 | Theme              | `ui/theme/`             | `AnyTheme`: the phone's wallpaper colours (dynamic color), and typography |
 
 In `:llm`:

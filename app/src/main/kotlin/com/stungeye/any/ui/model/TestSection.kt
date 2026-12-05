@@ -1,6 +1,5 @@
 package com.stungeye.any.ui.model
 
-import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -15,7 +14,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.stungeye.any.R
-import com.stungeye.llm.LlmError
+import com.stungeye.any.ui.common.message
 import com.stungeye.llm.StopReason
 
 /** Test and Stop for a saved model, then the reply and how it ended. */
@@ -95,17 +94,3 @@ private fun finishedText(end: TestEnd.Finished): String {
         stringResource(R.string.model_test_done)
     }
 }
-
-private val LlmError.message: Int
-    @StringRes
-    get() =
-        when (this) {
-            LlmError.NO_KEY -> R.string.llm_error_no_key
-            LlmError.BAD_KEY -> R.string.llm_error_bad_key
-            LlmError.RATE_LIMIT -> R.string.llm_error_rate_limit
-            LlmError.OFFLINE -> R.string.llm_error_offline
-            LlmError.TIMEOUT -> R.string.llm_error_timeout
-            LlmError.REJECTED -> R.string.llm_error_rejected
-            LlmError.OUT_OF_TOKENS -> R.string.llm_error_out_of_tokens
-            LlmError.OTHER -> R.string.llm_error_other
-        }
