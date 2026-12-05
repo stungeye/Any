@@ -1,6 +1,6 @@
 # Plan: Reliable device runs
 
-Status: ACCEPTED 2026-12-05. Phase 1 is next.
+Status: Phase 1 awaiting review.
 
 ## Goal
 
@@ -36,11 +36,24 @@ Goal: `.\tools\device.ps1 ready` returns only once the device has booted, `resta
 Needs from the human: none.
 Core rules: none.
 
-- [ ] `tools/device.ps1 ready`: if `-Device` is the emulator and it is not attached, start `Medium_Phone_API_36.1`. Then wait in PowerShell until `adb shell getprop sys.boot_completed` prints `1`, with a 5-minute limit. No quoted script goes to the device. Check: the emulator keeps running after the script ends, when run from the agent's PowerShell tool.
-- [ ] A lock, held while the script works. A second session waits for it, prints which folder holds it, and gives up after 5 minutes. A lock left by a killed process frees itself.
-- [ ] `tools/device.ps1 restart`: under the lock, stops the emulator, cold-boots it, and waits as `ready` does. Check: the boot ID changes, and `ready` then returns at once.
-- [ ] Docs: the Devices section says to run `ready`, and states the rule behind issue 27 once: loop in PowerShell, never send a quoted script through `adb shell`. Close issue 27.
-- [ ] Manual checks, recorded under the phase: a cold boot, an emulator already booted, `restart`, the phone with `-Device`, and two sessions at once.
+- [x] `tools/device.ps1 ready`: if `-Device` is the emulator and it is not attached, start `Medium_Phone_API_36.1`. Then wait in PowerShell until `adb shell getprop sys.boot_completed` prints `1`, with a 5-minute limit. No quoted script goes to the device. Check: the emulator keeps running after the script ends, when run from the agent's PowerShell tool.
+- [x] A lock, held while the script works. A second session waits for it, prints which folder holds it, and gives up after 5 minutes. A lock left by a killed process frees itself.
+- [x] `tools/device.ps1 restart`: under the lock, stops the emulator, cold-boots it, and waits as `ready` does. Check: the boot ID changes, and `ready` then returns at once.
+- [x] Docs: the Devices section says to run `ready`, and states the rule behind issue 27 once: loop in PowerShell, never send a quoted script through `adb shell`. Close issue 27.
+- [x] Manual checks, recorded under the phase: a cold boot, an emulator already booted, `restart`, the phone with `-Device`, and two sessions at once.
+
+Findings, 2026-12-05, from the agent's PowerShell tool (Windows PowerShell 5.1):
+
+- Emulator stopped: `ready` started it and returned in 7 s with `sys.boot_completed` at `1`.
+- Emulator already booted: `ready` returned in 0.6 s.
+- `restart`: stopped the emulator and cold-booted it in 25 to 29 s. The boot ID changed each time (`90639048…` to `844766cd…`, then to `79be9b37…`). `ready` then returned in 0.6 s with the same ID.
+- The emulator kept running after the tool call that started it ended, in later calls too. The script starts it with `Start-Process`; the plain call was not tried.
+- Phone with `-Device 38231FDJG00136`: returned in 0.5 s when attached. Not attached, `ready` stops with "38231FDJG00136 is not attached. Connect it, unlock it, and allow USB debugging." `restart` on the phone stops with a reason too. The phone has a lock of its own, so it does not wait for the emulator.
+- Two sessions: while `restart` ran from this repo, a copy of the script in another folder ran `ready`. It printed "Waiting for emulator-5554. In use by C:\Users\kgeske\AndroidStudioProjects\Any (process 41428, …)", then returned the moment `restart` finished, with the same boot ID.
+- Lock left by a killed process: a stand-in holder was killed after 6 s, and `ready` took the lock 1 s later. A `restart` killed mid-boot left a booting emulator. `ready` then took the lock at once, started no second emulator, and returned once Android had booted.
+- Lock never freed: `ready` gave up after 301 s with "Gave up after 5 minutes. emulator-5554 is still in use by <folder> (process …)."
+- Surprise: starting a stopped emulator without `--cold` loads the snapshot saved at shutdown, and the boot ID stays the same (`79be9b37…` before and after). See Open question 8.
+- The lock files are `any-device-<serial>.lock` in the Windows temp folder.
 
 ### Phase 2: Honest test runs
 
@@ -62,12 +75,14 @@ Core rules: none.
 5. Decided 2026-12-05: no Pester. Proof is manual checks recorded in the plan.
 6. Decided 2026-12-05: the script has `restart`, which cold-boots the emulator under the lock, in Phase 1. Issue 25 needed a cold boot, and a restart is how one session breaks another's run.
 7. Decided 2026-12-05: a session that finds the lock held waits up to 5 minutes, printing who holds it, then stops.
+8. Open, for Phase 2: the boot ID does not change when a stopped emulator is started from its snapshot. So a run whose emulator is stopped and started by hand without `--cold` would not be caught by the boot ID check. A `restart` by another session waits for the lock and cold-boots, so it changes the ID. Is the boot ID check enough, or should Phase 2 also check something else?
 
 ## Progress log
 
 - 2026-12-05: Draft started from the issue 27 discussion. All questions answered.
 - 2026-12-05: Mind meld confirmed and plan accepted.
+- 2026-12-05: Phase 1 built: `tools/device.ps1` with `ready`, `restart`, and the lock. Issue 27 closed. Found that a snapshot start keeps the boot ID (Open question 8).
 
 ## Handoff
 
-Phase 1 is next; nothing is built. Follow `docs/feature-forge.md`. Read `tools/screen.ps1` for the script's style and the Devices section of `docs/build-and-release.md` for what the script replaces. First step: write `tools/device.ps1 ready` and try it on an emulator that is not running. Check early that the emulator keeps running after the script ends when run from the agent's PowerShell tool; if not, start it detached with `Start-Process`. Another session may be using the emulator now, so check `adb devices` and ask the human before stopping or restarting it.
+Phase 1 is built and awaiting the human's review. Nothing is pushed. Once they OK it, record the OK (`docs/feature-forge.md`, step 6). Then Phase 2 is next: add `test` to `tools/device.ps1`. Settle Open question 8 with the human before building it. `ready` and `restart` share `Enter-DeviceLock` and `Wait-Booted`; `test` should take the lock once and use the same wait. Another session may be using the emulator, so check `adb devices` and ask the human before stopping or restarting it.

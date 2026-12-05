@@ -45,17 +45,21 @@ One device test class, on a running device (name the `:app` module: the filter f
 
 ## Devices
 
-- Emulator: `Medium_Phone_API_36.1`. If `adb devices` lists no emulator, start it. An agent runs this in the background and does not wait for it to end: the wait below is the signal.
+- Emulator: `Medium_Phone_API_36.1`. Before using a device, run `ready`. It starts the emulator if it is not running, and returns once Android has booted, or at once if it already has. It stops with a reason if the device is not ready within 5 minutes. Add `-Device <serial>` for the phone.
 
   ```powershell
-  android emulator start Medium_Phone_API_36.1
+  .\tools\device.ps1 ready
   ```
 
-  Then wait for Android itself. This returns once the emulator has booted, or at once if it already has. An agent runs it in the foreground with a 5-minute limit. Do not take `device` in `adb devices` as ready: it shows before Android has finished booting.
+  `restart` stops the emulator and cold-boots it, such as when it has slowed down. Ask the human first: another session may be using it.
 
   ```powershell
-  adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+  .\tools\device.ps1 restart
   ```
+
+  Sessions take turns: the script holds a lock on the device while it works. A second session waits up to 5 minutes, showing which folder holds the lock, then stops. A lock left by a killed process frees itself. The lock does not cover commands run by hand, such as installing a demo build.
+
+- To check a device from PowerShell, loop in PowerShell and send `adb shell` one plain command each time. Never send a quoted script through `adb shell`: Windows PowerShell 5.1 drops the quotes inside it.
 
 - To install and open the debug build (after `assembleDebug`), then take a screenshot:
 
