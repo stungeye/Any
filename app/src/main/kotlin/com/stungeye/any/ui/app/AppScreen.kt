@@ -1,5 +1,7 @@
 package com.stungeye.any.ui.app
 
+import android.content.Context
+import android.view.View
 import android.webkit.WebView
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
@@ -64,6 +66,7 @@ fun AppRoute(
         onRemoveHost = viewModel::removeHost,
         onSetHomeNetwork = viewModel::setHomeNetwork,
         onCloseAppSettings = viewModel::closeAppSettings,
+        onWebViewUnavailable = viewModel::onWebViewUnavailable,
         modifier = modifier,
     )
 }
@@ -86,7 +89,9 @@ fun AppScreen(
     onRemoveHost: (String) -> Unit,
     onSetHomeNetwork: (String, Boolean) -> Unit,
     onCloseAppSettings: () -> Unit,
+    onWebViewUnavailable: () -> Unit,
     modifier: Modifier = Modifier,
+    buildWebView: (Context, AppRequests, PageListener, Float) -> WebView = ::newAppWebView,
 ) {
     Scaffold(
         modifier = modifier,
@@ -108,7 +113,14 @@ fun AppScreen(
             AppUiState.Loading -> {}
             is AppUiState.Running ->
                 Box(contentModifier) {
-                    AppPage(state.app, assets, page, Modifier.fillMaxSize())
+                    AppPage(
+                        state.app,
+                        assets,
+                        page,
+                        onWebViewUnavailable,
+                        buildWebView,
+                        Modifier.fillMaxSize(),
+                    )
                     state.errors?.let {
                         ErrorBar(
                             it,
@@ -116,8 +128,8 @@ fun AppScreen(
                             Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(12.dp),
                         )
                     }
-                    state.dialog?.let { JsDialog(it, onAnswerDialog) }
                     val name = state.app.info.name
+                    state.dialog?.let { JsDialog(it, name, onAnswerDialog) }
                     state.question?.let { question ->
                         // A fresh dialog for each question, so nothing carries over to the next.
                         key(question) {
@@ -139,6 +151,8 @@ fun AppScreen(
                 Message(stringResource(R.string.app_could_not_open), contentModifier)
             AppUiState.CannotKeepOffline ->
                 Message(stringResource(R.string.app_cannot_keep_offline), contentModifier)
+            AppUiState.WebViewUnavailable ->
+                Message(stringResource(R.string.app_webview_unavailable), contentModifier)
             AppUiState.Stopped -> Message(stringResource(R.string.app_stopped), contentModifier)
         }
     }
@@ -171,13 +185,17 @@ private fun Message(text: String, modifier: Modifier = Modifier) {
 /**
  * The page is built once, with the colours and font size of the moment. A change to either restarts
  * the activity, which builds it again. The page pauses while Any is out of sight. Stop, not pause,
- * marks that: in split screen Any is paused but still in sight.
+ * marks that: in split screen Any is paused but still in sight. If WebView cannot be loaded, such
+ * as while it updates, [onWebViewUnavailable] hears it, and an empty view stands in. [buildWebView]
+ * is [newAppWebView], except in tests.
  */
 @Composable
 private fun AppPage(
     app: App,
     assets: AssetReader,
     page: PageListener,
+    onWebViewUnavailable: () -> Unit,
+    buildWebView: (Context, AppRequests, PageListener, Float) -> WebView,
     modifier: Modifier = Modifier,
 ) {
     val theme = pageThemeOf(MaterialTheme.colorScheme, isSystemInDarkTheme())
@@ -188,19 +206,26 @@ private fun AppPage(
     AndroidView(
         factory = { context ->
             val requests = AppRequests(app.info.id, buildAppPage(app, theme), assets)
-            newAppWebView(context, requests, page, fontScale).apply {
-                loadUrl(requests.pageUrl)
-                webView = this
+            try {
+                buildWebView(context, requests, page, fontScale).apply {
+                    loadUrl(requests.pageUrl)
+                    webView = this
+                }
+            } catch (_: RuntimeException) {
+                onWebViewUnavailable()
+                View(context)
             }
         },
         modifier = modifier,
         onRelease = {
             webView = null
             page.onClosed()
-            // Back stops this screen before it releases the page. Timers paused then would stay
-            // paused in every WebView, such as the one that wipes a deleted app's data.
-            it.resumeApp()
-            it.destroy()
+            if (it is WebView) {
+                // Back stops this screen before it releases the page. Timers paused then would
+                // stay paused in every WebView, such as the one that wipes a deleted app's data.
+                it.resumeApp()
+                it.destroy()
+            }
         },
     )
 }

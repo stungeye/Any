@@ -89,7 +89,8 @@ class AppImporter(
                         !response.isSuccessful -> fail(ImportProblem.GITHUB_ERROR)
                     }
                     val bytes = response.body.byteStream().readNBytes(MAX_HTML_BYTES + 1)
-                    if (bytes.size > MAX_HTML_BYTES) null else bytes.decodeToString()
+                    if (bytes.size > MAX_HTML_BYTES) null
+                    else bytes.decodeToString().removePrefix(BYTE_ORDER_MARK)
                 }
             } catch (_: IOException) {
                 fail(ImportProblem.OFFLINE)
@@ -118,6 +119,9 @@ class AppImporter(
 
         /** Other fields, such as an `id`, are ignored: only Any assigns IDs. */
         private val MANIFEST_JSON = Json { ignoreUnknownKeys = true }
+
+        /** Windows tools often start UTF-8 files with one, and the JSON parser rejects it. */
+        private const val BYTE_ORDER_MARK = "\uFEFF"
 
         private val WHOLE_PAGE = Regex("<!doctype|<html[\\s>]", RegexOption.IGNORE_CASE)
     }

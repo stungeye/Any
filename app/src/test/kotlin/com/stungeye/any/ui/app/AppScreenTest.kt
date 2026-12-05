@@ -1,5 +1,7 @@
 package com.stungeye.any.ui.app
 
+import android.content.Context
+import android.webkit.WebView
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.FontScale
@@ -22,9 +24,11 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.stungeye.any.apps.AssetReader
 import com.stungeye.any.apps.HostGrant
+import com.stungeye.any.runtime.AppRequests
 import com.stungeye.any.runtime.PageDialog
 import com.stungeye.any.runtime.PageError
 import com.stungeye.any.runtime.PageListener
+import com.stungeye.any.runtime.newAppWebView
 import com.stungeye.any.testing.testApp
 import com.stungeye.any.testing.testModel
 import com.stungeye.any.ui.theme.AnyTheme
@@ -47,6 +51,9 @@ class AppScreenTest {
     private var settingsOpened = 0
     private val modelsChosen = mutableListOf<SavedModelId>()
     private var settingsClosed = 0
+    private var webViewsUnavailable = 0
+    private var buildWebView: (Context, AppRequests, PageListener, Float) -> WebView =
+        ::newAppWebView
     private val hostsRemoved = mutableListOf<String>()
     private val homeNetworkSet = mutableListOf<Pair<String, Boolean>>()
 
@@ -83,6 +90,27 @@ class AppScreenTest {
                     "Updating Android System WebView may fix this."
             )
             .assertIsDisplayed()
+    }
+
+    @Test
+    fun appScreen_whenWebViewIsNotAvailable_saysToTryAgain() {
+        show(AppUiState.WebViewUnavailable)
+
+        composeTestRule
+            .onNodeWithText(
+                "WebView is not available right now. It may be updating. Try again in a minute."
+            )
+            .assertIsDisplayed()
+    }
+
+    @Test
+    fun appScreen_whenTheWebViewCannotBeBuilt_saysWebViewIsUnavailable() {
+        buildWebView = { _, _, _, _ -> throw RuntimeException("WebView is updating") }
+
+        show(AppUiState.Running(testApp()))
+        composeTestRule.waitForIdle()
+
+        assertEquals(1, webViewsUnavailable)
     }
 
     @Test
@@ -131,6 +159,28 @@ class AppScreenTest {
         composeTestRule.onNodeWithText("OK").performClick()
 
         assertEquals(listOf<String?>("Sam"), answers)
+    }
+
+    // So a page cannot pose as Any, such as to ask for a key.
+    @Test
+    fun alert_isTitledWithTheAppsName() {
+        show(AppUiState.Running(testApp(name = "Tally"), dialog = PageDialog.Alert("Saved.")))
+
+        composeTestRule.onNodeWithText("Tally says").assertIsDisplayed()
+    }
+
+    @Test
+    fun confirm_isTitledWithTheAppsName() {
+        show(AppUiState.Running(testApp(name = "Tally"), dialog = PageDialog.Confirm("Keep?")))
+
+        composeTestRule.onNodeWithText("Tally says").assertIsDisplayed()
+    }
+
+    @Test
+    fun prompt_isTitledWithTheAppsName() {
+        show(AppUiState.Running(testApp(name = "Tally"), dialog = PageDialog.Prompt("Key?", "")))
+
+        composeTestRule.onNodeWithText("Tally says").assertIsDisplayed()
     }
 
     @Test
@@ -512,6 +562,8 @@ class AppScreenTest {
             onRemoveHost = { hostsRemoved += it },
             onSetHomeNetwork = { host, on -> homeNetworkSet += host to on },
             onCloseAppSettings = { settingsClosed++ },
+            onWebViewUnavailable = { webViewsUnavailable++ },
+            buildWebView = buildWebView,
         )
     }
 

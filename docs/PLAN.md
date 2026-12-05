@@ -1,6 +1,6 @@
 # Plan: Review fixes
 
-Status: ACCEPTED 2026-12-05. Phase 1 is next.
+Status: Phase 1 awaiting review.
 
 ## Goal
 
@@ -51,10 +51,18 @@ Goal: the network lockdown test proves each probe tries, page dialogs name their
 Needs from the human: nothing; Open questions 1 to 3 are decided.
 Core rules: "Apps reach the network only through Any" (issue 28). `AppNetworkTest` must run and pass on the emulator.
 
-- [ ] Issue 28: in `AppNetworkTest.kt`, make each probe prove it tried (Open question 1). Acceptance: for each case, changing its probe's API call to a typo makes that case fail; restored, all pass with zero outside connections.
-- [ ] Issue 29: write a Robolectric test that an `alert`, a `confirm`, and a `prompt` each show "*name* says" as the title. Then pass the app's name to `JsDialog`. Acceptance: the test passes.
-- [ ] Issue 31: write an `AppViewModel` test with a `NetworkLock` that throws `RuntimeException`, expecting a new "WebView not available" state, not a crash. Then catch it, and catch the same in `AppScreen`'s factory. Acceptance: the test passes, and the next open tries the lock again.
-- [ ] Issue 35: write an `AppImporterTest` that an `app.json` and an `app.html` that start with a byte order mark import, without the mark in the stored HTML. Then drop one leading U+FEFF in `fetch`. Acceptance: the test fails first for the expected reason (or, if the parser already skips it, the `app.html` half still shows the mark), then passes.
+- [x] Issue 28: in `AppNetworkTest.kt`, make each probe prove it tried (Open question 1). Acceptance: for each case, changing its probe's API call to a typo makes that case fail; restored, all pass with zero outside connections.
+- [x] Issue 29: write a Robolectric test that an `alert`, a `confirm`, and a `prompt` each show "*name* says" as the title. Then pass the app's name to `JsDialog`. Acceptance: the test passes.
+- [x] Issue 31: write an `AppViewModel` test with a `NetworkLock` that throws `RuntimeException`, expecting a new "WebView not available" state, not a crash. Then catch it, and catch the same in `AppScreen`'s factory. Acceptance: the test passes, and the next open tries the lock again.
+- [x] Issue 35: write an `AppImporterTest` that an `app.json` and an `app.html` that start with a byte order mark import, without the mark in the stored HTML. Then drop one leading U+FEFF in `fetch`. Acceptance: the test fails first for the expected reason (or, if the parser already skips it, the `app.html` half still shows the mark), then passes.
+
+Findings:
+
+- Issue 28: the interceptor sees fetch, XHR, image, beacon, and EventSource at the app's own origin, and the navigation block sees the link. A recording `WebViewClient` in the test sees them, then Any's client is put back before the outside run. The policy blocks frames, forms, and workers even at the app's own origin, so those, the WebSocket, and the service worker prove themselves by a CSP violation. Preconnect checks its links are in the page. With a typo in every probe's API call, all 12 cases failed, each on its proof (the image case by timeout).
+- Issue 35: the JSON parser does reject a leading U+FEFF.
+- Issue 31: the "tries again" acceptance rests on `WebViewNetworkLock`'s `lazy`, which no test covers. A ViewModel test of it could not fail, so it was dropped. `AppScreen` now takes the WebView builder, so a test can make it throw.
+- Checks: `standardCheck` passes, and all 88 device tests pass (54 app, 34 llm). One full run before that was cut short when Android itself crashed on the emulator, which left a test app behind for the next run.
+- The code review found no core-rule risk. It led to the factory test above, and to issues 45 and 46.
 
 ### Phase 2: Settings and the LLM library
 
@@ -82,9 +90,13 @@ Core rules: none changes. Issue 42 touches key handling; the existing key tests 
 
 - 2026-12-05: review run; issues 28 to 44 logged, seven set aside, plan drafted for the ten kept.
 - 2026-12-05: the human accepted the plan and every suggested answer.
+- 2026-12-05: Phase 1 started. Change-cost check: no signal. Issue 35 done (uncommitted): the test failed first because the manifest did not parse, then passed. Work stopped at a usage limit.
+- 2026-12-05: Phase 1 built. How changed, not what: issue 31's screen test needed `AppScreen` to take the WebView builder. The code review's points went into issues 45 and 46.
 
 ## Handoff
 
-Phase 1 is next. The human accepted every suggested answer in Open questions on 2026-12-05. The planned spec rules are in `docs/spec/runtime.md` and `docs/spec/settings.md`, marked *(planned)*. The issue 43 spec rewording waits for Phase 2.
+Phase 1 awaits the human's review: issues 28, 29, 31, and 35 are fixed and archived, in one `[feature]` commit. Issue 46 (an app named "Any" gets "Any says" dialogs) needs the human's decision; it is not part of this plan unless they add it.
 
-First step: follow `docs/feature-forge.md` for Phase 1, starting with issue 28. Find which of `AppNetworkTest`'s probes the interceptor sees when aimed at the app's own origin (CSP may stop some before the interceptor). Then add the second, own-origin run for those, and the API's own failure signal for the rest. Prove it by breaking each probe on purpose. `AppNetworkTest` needs the emulator: `.	ools\device.ps1 test`.
+Once Phase 1 is approved, Phase 2 is next. The human accepted every suggested answer in Open questions on 2026-12-05. The planned spec rules are in `docs/spec/settings.md`, marked *(planned)*. The issue 43 rewording in `docs/spec/llm.md` has no marker; write it in Phase 2.
+
+First step: follow `docs/feature-forge.md` for Phase 2, starting with issue 44 (`app/src/test/kotlin/com/stungeye/any/testing/FakeLlm.kt`), so the later tests run on a fake that matches the library. Phase 2 needs no emulator work beyond the standard device run, but the key tests named under its Core rules must stay green.

@@ -2,7 +2,7 @@
 
 Open issues only. Each entry gives just enough context to fix it without repeating the investigation. Fix one with a mend brief from `docs/mind-meld.md`, or schedule it in a plan.
 
-Next issue number: 45. Numbers are never reused.
+Next issue number: 47. Numbers are never reused.
 
 Statuses:
 
@@ -30,6 +30,26 @@ Kotlin paths below are relative to `app/src/main/kotlin/com/stungeye/any/` unles
 Issues 28 to 44 come from the whole-codebase review of 2026-12-05. Those not listed here are in `docs/no-fix-issues.md`. "Not reproduced" means the reviewer traced the code but the library or device behaviour it relies on is unconfirmed; the first test of the fix settles it.
 
 ---
+
+## Issue 46: An app named "Any" gets page dialogs titled "Any says" (Low)
+
+Status: NEEDS DECISION. Identified: 2026-12-05. Effort: Small.
+
+- Files: `ui/app/JsDialog.kt`, `apps/AppImporter.kt`
+- Page dialogs are titled "*name* says" (issue 29), and the name comes from the app's own `app.json`. An imported app named "Any", or "Any settings", can still pose as Any.
+- Found by the Phase 1 code review of the review fixes plan.
+- Possible direction: accept it and say so in `docs/spec/runtime.md`, or add something a page cannot set, such as a mark beside the title.
+- Acceptance: the human decides; if fixed, a Robolectric test that an app named "Any" cannot get a dialog that reads as Any's.
+
+## Issue 45: A WebView that throws partway through being set up is never destroyed (Low)
+
+Status: OPEN. Identified: 2026-12-05. Effort: Small.
+
+- Files: `runtime/AppWebView.kt`, `ui/app/AppScreen.kt`
+- `newAppWebView` builds the WebView, then calls `addDocumentStartJavaScript`, `CookieManager`, and `addWebMessageListener`. If one of those throws, the screen shows "WebView is not available" (issue 31), but the half-built WebView is never destroyed, since the factory returns a plain view and `onRelease` destroys only a WebView.
+- Unlikely: once `WebView(context)` succeeds, WebView is loaded.
+- Possible direction: in `newAppWebView`, destroy the WebView and rethrow if setting it up throws.
+- Acceptance: a test that a WebView whose setup throws is destroyed.
 
 ## Issue 44: `FakeLlm` differs from the library on the default model and the host (Low)
 
@@ -88,42 +108,3 @@ Status: PLANNED (Phase 2). Identified: 2026-12-05. Effort: Small.
 - To see it: `FakeLlm` with `gate` set and `saveModelFails = true`. Start a Test, change the name, Save, send `Text("Hi")` and `Done`, then open the gate.
 - Possible direction: on failure, copy from the current state with `isBusy = false` and the failure, rather than the busy copy.
 - Acceptance: that scenario as a ViewModel test, ending with the Test done and its reply shown.
-
-## Issue 35: An `app.json` that starts with a byte order mark may fail to import (Low)
-
-Status: PLANNED (Phase 1). Identified: 2026-12-05. Effort: Small.
-
-- Files: `apps/AppImporter.kt`
-- `decodeToString()` keeps a leading U+FEFF, which the JSON parser likely rejects, so the import says the manifest does not parse. Windows tools add one easily, PowerShell 5.1's `Out-File -Encoding utf8` among them.
-- Not reproduced: the parser's handling of U+FEFF.
-- Possible direction: drop one leading U+FEFF from fetched text before use.
-- Acceptance: an `AppImporterTest` that an `app.json` with a byte order mark imports.
-
-## Issue 31: Opening an app while WebView is missing or updating crashes Any (Low)
-
-Status: PLANNED (Phase 1). Identified: 2026-12-05. Effort: Small.
-
-- Files: `runtime/NetworkLock.kt`, `ui/app/AppViewModel.kt`, `ui/app/AppScreen.kt`
-- `WebViewFeature` and `ProxyController` load the WebView provider, as does `WebView(context)`. Each throws `AndroidRuntimeException` while WebView is disabled or mid-update. `lock()` runs in a bare `viewModelScope.launch`, so the throw crashes Any. The delete path already catches this case.
-- Not reproduced on a device.
-- Possible direction: catch `RuntimeException` around `lock()` and treat it as `CannotKeepOffline`, or a new state. Do the same for the WebView constructor.
-- Acceptance: an `AppViewModel` test with a `NetworkLock` that throws, ending in that state.
-
-## Issue 29: Page dialogs do not name the app, so a page can pose as Any (Low)
-
-Status: PLANNED (Phase 1). Identified: 2026-12-05. Effort: Small.
-
-- Files: `ui/app/JsDialog.kt`
-- `alert`, `confirm`, and `prompt` show with no title. The bridge's questions name the app; these do not. A page can `prompt("Your Claude key was rejected. Paste it again.")` and send the answer to any host it may reach. CSP allows inline script, so text an app writes into `innerHTML` could do the same.
-- Possible direction: title each with the app's name, as browsers name the site ("Tally says").
-- Acceptance: a Robolectric test that each page dialog shows the app's name.
-
-## Issue 28: The network lockdown test passes even if a probe never tries (Medium)
-
-Status: PLANNED (Phase 1). Identified: 2026-12-05. Effort: Small.
-
-- Files: `app/src/androidTest/kotlin/com/stungeye/any/AppNetworkTest.kt`
-- This test guards the core rule that apps reach the network only through Any. Each probe's errors are swallowed and the test asserts only zero connections. A probe broken by a typo (`fetchh(...)`) or a renamed API reports "done" and passes. The `@Before` check proves the server answers, not that each probe makes an attempt. The link probe is the one that proves itself.
-- Medium because a broken probe would hide a core-rule break.
-- Possible direction: have each probe set a marker right before its attempt and assert it. Or run the probes once in a plain WebView with no lock and expect a connection.
-- Acceptance: breaking a probe on purpose makes the test fail.

@@ -29,6 +29,9 @@ sealed interface AppUiState {
     /** This phone's WebView cannot keep apps off the network, so none can open. */
     data object CannotKeepOffline : AppUiState
 
+    /** WebView cannot be loaded, such as while it updates. Opening the app again tries again. */
+    data object WebViewUnavailable : AppUiState
+
     /** The page's renderer crashed or was killed. */
     data object Stopped : AppUiState
 }

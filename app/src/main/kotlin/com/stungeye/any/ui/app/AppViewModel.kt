@@ -19,6 +19,7 @@ import com.stungeye.llm.LlmSettings
 import com.stungeye.llm.SavedModel
 import com.stungeye.llm.SavedModelId
 import java.io.IOException
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -58,8 +59,19 @@ class AppViewModel(
 
     init {
         viewModelScope.launch {
+            val locked =
+                try {
+                    networkLock.lock()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: RuntimeException) {
+                    // WebView throws while it is disabled or mid-update. The lock tries again
+                    // next time.
+                    mutableState.value = AppUiState.WebViewUnavailable
+                    return@launch
+                }
             mutableState.value =
-                if (!networkLock.lock()) {
+                if (!locked) {
                     AppUiState.CannotKeepOffline
                 } else {
                     apps.read(id)?.let { AppUiState.Running(it) } ?: AppUiState.CouldNotOpen
@@ -94,6 +106,13 @@ class AppViewModel(
         answerOpenDialog = null
         bridge.cancelAll()
         mutableState.value = AppUiState.Stopped
+    }
+
+    /** The page's WebView could not be built, such as while WebView updates. */
+    fun onWebViewUnavailable() {
+        answerOpenDialog = null
+        bridge.cancelAll()
+        mutableState.value = AppUiState.WebViewUnavailable
     }
 
     fun answerDialog(text: String?) {

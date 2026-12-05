@@ -170,6 +170,18 @@ class AppImporterTest {
         assertEquals(true, importer.import(URL) is ImportResult.Imported)
     }
 
+    // Windows tools add one to UTF-8 files, such as PowerShell 5.1's `Out-File -Encoding utf8`.
+    @Test
+    fun import_filesThatStartWithAByteOrderMark_import_withoutTheMark() = runTest {
+        serve(JSON_PATH, "\uFEFF{ \"name\": \"Tally\" }")
+        serve(HTML_PATH, "\uFEFF<main></main>")
+
+        val result = importer.import(URL)
+
+        assertEquals(true, result is ImportResult.Imported)
+        assertEquals("<main></main>", store.apps.values.single().html)
+    }
+
     @Test
     fun import_anAppJsonThatDoesNotParse_isABadManifest() = runTest {
         serve(JSON_PATH, """{ "name": "Tally", """)

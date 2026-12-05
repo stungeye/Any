@@ -22,7 +22,7 @@ Running an app:
 - Rotation keeps the app as it is. If Android kills Any in the background, the app starts again from the beginning. Switching between light and dark, or changing the font size, also starts it again, in the new colours or size.
 - While Any is in the background, the running app's timers stop. They go on when Any comes back. Audio is muted, but plays on silently, so it comes back further along.
 - An app whose files cannot be read shows "This app could not be opened."
-- `alert`, `confirm`, and `prompt` show as Any's own dialogs, titled "*name* says", so a page cannot pose as Any *(planned)*. The app waits until one is answered. Rotation keeps an open dialog.
+- `alert`, `confirm`, and `prompt` show as Any's own dialogs, titled "*name* says", so a page cannot pose as Any. The app waits until one is answered. Rotation keeps an open dialog.
 - An uncaught error or rejected promise shows a bar: "Something went wrong in this app." More errors before it is dismissed add a count, such as "(3 errors)". The bar floats over the bottom of the app. Details shows the first error's message, its line and column in `app.html`, and the named functions that led to it. The X dismisses the bar.
 - If the page crashes or runs out of memory, Any keeps running, and the App screen says "This app stopped." Opening the app again starts it afresh.
 
@@ -33,7 +33,7 @@ Isolation and network:
 - WebRTC is removed from the app's page. An app written to get around this can still send data out over WebRTC (issue 17 in `docs/no-fix-issues.md`), and perhaps through DNS lookups (issue 20). It can never send keys, which apps never see.
 - Cookies are off.
 - If the phone's WebView cannot keep apps offline, no app opens. The App screen says: "Apps cannot open, because this phone's WebView cannot keep them offline. Updating Android System WebView may fix this."
-- If WebView is not available, such as while it updates, the App screen says: "WebView is not available right now. It may be updating. Try again in a minute." Opening the app again tries again. *(planned)*
+- If WebView is not available, such as while it updates, the App screen says: "WebView is not available right now. It may be updating. Try again in a minute." Opening the app again tries again.
 - Apps and their saved data are backed up.
 
 Import:
@@ -42,7 +42,7 @@ Import:
 - Importing the same folder again updates that app and keeps its saved data. The same folder written another way (without `https://`, with `www.` or a trailing `/`) counts as the same. A different folder makes a new app, even with the same name.
 - When it is done, the dialog closes and a message says "Imported *name*." or "Updated *name*."
 - An import fails with a plain message under the URL, and changes nothing, if the URL is not a GitHub folder, the folder or a file is not found or the repo is not public (GitHub answers the same for both), the phone is offline, GitHub answers with another error, `app.html` is over 1 MB, `app.json` does not parse or has no name, or `app.html` is a whole page rather than a fragment (it has `<!doctype` or an `<html>` tag).
-- A byte order mark at the start of `app.json` or `app.html` is ignored. *(planned)*
+- A byte order mark at the start of `app.json` or `app.html` is ignored.
 
 ## Contracts
 

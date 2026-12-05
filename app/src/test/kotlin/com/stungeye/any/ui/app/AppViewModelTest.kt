@@ -94,6 +94,26 @@ class AppViewModelTest {
         assertEquals(AppUiState.CannotKeepOffline, viewModel.state.value)
     }
 
+    // WebView throws while it is disabled or mid-update.
+    @Test
+    fun state_whenWebViewIsNotAvailable_saysSo() = runTest {
+        store.save(testApp(id = "a1"))
+
+        val viewModel = viewModel { throw AndroidLikeRuntimeException() }
+        runCurrent()
+
+        assertEquals(AppUiState.WebViewUnavailable, viewModel.state.value)
+    }
+
+    @Test
+    fun onWebViewUnavailable_whileRunning_saysSo() = runTest {
+        val viewModel = running()
+
+        viewModel.onWebViewUnavailable()
+
+        assertEquals(AppUiState.WebViewUnavailable, viewModel.state.value)
+    }
+
     @Test
     fun onDialog_showsIt() = runTest {
         val viewModel = running()
@@ -639,6 +659,9 @@ class AppViewModelTest {
 
     private fun viewModel(id: String = "a1", lock: NetworkLock = LOCKED) =
         AppViewModel(AppId(id), store, store, llm.client, llm.settings, fetch, lock)
+
+    /** Like the `AndroidRuntimeException` WebView throws, which is a [RuntimeException]. */
+    private class AndroidLikeRuntimeException : RuntimeException("WebView is updating")
 
     private companion object {
         val LOCKED = NetworkLock { true }

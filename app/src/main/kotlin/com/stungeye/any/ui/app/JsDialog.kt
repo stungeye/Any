@@ -23,11 +23,16 @@ import com.stungeye.any.runtime.PageDialog
 import com.stungeye.any.ui.theme.AnyTheme
 
 /**
- * An `alert`, `confirm`, or `prompt` from the page. [onAnswer] gets the text for OK (empty unless a
- * prompt), or null for Cancel.
+ * An `alert`, `confirm`, or `prompt` from the page, titled with [appName] so the page cannot pose
+ * as Any. [onAnswer] gets the text for OK (empty unless a prompt), or null for Cancel.
  */
 @Composable
-fun JsDialog(dialog: PageDialog, onAnswer: (String?) -> Unit, modifier: Modifier = Modifier) {
+fun JsDialog(
+    dialog: PageDialog,
+    appName: String,
+    onAnswer: (String?) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     var text by
         rememberSaveable(dialog) {
             mutableStateOf((dialog as? PageDialog.Prompt)?.defaultValue.orEmpty())
@@ -47,6 +52,7 @@ fun JsDialog(dialog: PageDialog, onAnswer: (String?) -> Unit, modifier: Modifier
                     }
                 }
             },
+        title = { Text(stringResource(R.string.page_dialog_title, appName)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text(dialog.message)
@@ -67,5 +73,7 @@ fun JsDialog(dialog: PageDialog, onAnswer: (String?) -> Unit, modifier: Modifier
 @Preview(name = "Prompt")
 @Composable
 private fun JsDialogPromptPreview() {
-    AnyTheme { JsDialog(PageDialog.Prompt("What should this list be called?", "Groceries"), {}) }
+    AnyTheme {
+        JsDialog(PageDialog.Prompt("What should this list be called?", "Groceries"), "To-do", {})
+    }
 }

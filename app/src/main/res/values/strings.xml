@@ -32,7 +32,9 @@
 
     <string name="app_could_not_open">This app could not be opened.</string>
     <string name="app_cannot_keep_offline">Apps cannot open, because this phone\'s WebView cannot keep them offline. Updating Android System WebView may fix this.</string>
+    <string name="app_webview_unavailable">WebView is not available right now. It may be updating. Try again in a minute.</string>
     <string name="app_stopped">This app stopped.</string>
+    <string name="page_dialog_title">%1$s says</string>
     <plurals name="app_error_headline">
         <item quantity="one">Something went wrong in this app.</item>
         <item quantity="other">Something went wrong in this app (%d errors).</item>
