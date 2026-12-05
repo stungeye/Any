@@ -10,11 +10,11 @@
 
 Making an app:
 
-- A New app button on the main screen opens a screen with a box for the description, a model picker that starts on the default saved model, and Make. *(planned)*
-- With no saved models, the screen says "Add a model in Settings first." and Make is off. *(planned)*
-- While the LLM writes, the screen shows about how many tokens have come and how long it has taken, with Stop. While the model thinks, only the time moves. Writing goes on while Any is in the background and through rotation. Back asks "Stop making this app?" first. *(planned)*
-- When it is done, the new app opens in place of the screen, so Back goes to the list. *(planned)*
-- A new app has no model or hosts yet, so its first call asks, as any app's does (`bridge.md`). *(planned)*
+- A New app button on the main screen opens a screen with a box for the description, a model picker that starts on the default saved model, and Make.
+- With no saved models, the screen says "Add a model in Settings first." and Make is off.
+- While the LLM writes, the screen shows about how many tokens have come and how long it has taken, with Stop. While the model thinks, only the time moves. Writing goes on while Any is in the background and through rotation. Back asks "Stop making this app?" first.
+- When it is done, the new app opens in place of the screen, so Back goes to the list.
+- A new app has no model or hosts yet, so its first call asks, as any app's does (`bridge.md`).
 
 Changing and fixing an app:
 
@@ -34,9 +34,9 @@ Checks and failures:
 
 - Nothing is saved unless the reply passes every check: it has every part, `app.json` parses and has a name, and `app.html` is a fragment (no `<!doctype` or `<html>`) under 1 MB.
 - A change's edits apply all or none. If one does not match the current `app.html` exactly once, Any asks the LLM once more, saying which failed. If that fails too, nothing changes. *(planned)*
-- A failed call, a failed check, or Stop saves nothing. The screen says why, and keeps what the user typed. *(planned)*
-- A reply cut off by the model's token limit says: "The reply was cut off by the model's token limit. Raise it in Settings and try again." *(planned)*
-- If Android kills Any while the LLM writes, the work is lost and nothing is saved. *(planned)*
+- A failed call, a failed check, or Stop saves nothing. The screen says why, and keeps what the user typed.
+- A reply cut off by the model's token limit says: "The reply was cut off by the model's token limit. Raise it in Settings and try again."
+- If Android kills Any while the LLM writes, the work is lost and nothing is saved.
 
 What the prompt tells the LLM about apps:
 

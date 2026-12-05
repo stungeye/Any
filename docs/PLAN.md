@@ -1,6 +1,6 @@
 # Plan: Generator
 
-Status: Phase 1 in progress.
+Status: Phase 1 awaiting review.
 
 ## Goal
 
@@ -99,9 +99,19 @@ Findings:
 
 #### Checkpoint 1b: The New app screen
 
-- [ ] `ui/generate/` (new): the route, a stateless screen, and a ViewModel. The screen has the description box, the model picker (starts on the default), and Make. While it runs: a progress line (about how many tokens have come, and the time taken) and Stop. The count is the characters received over 4, shown as "about", because `LlmClient` gives real token counts only at the end, and nothing while the model thinks. Back while running asks "Stop making this app?". The work runs in the ViewModel's scope, so it goes on in the background and through rotation. When done, the app opens in place of this screen. Robolectric tests first for each state: no saved models ("Add a model in Settings first."), ready, running, failed (the reason, the description kept), cut off ("The reply was cut off by the model's token limit. Raise it in Settings and try again.").
-- [ ] `ui/main/MainScreen.kt`: a "New app" floating button. `Navigation.kt`: a `NewApp` key. Device test: the button opens the screen, and Back returns to the list.
-- [ ] Docs: the Phase 1 rules in `generator.md` and `runtime.md` (New app, `spec.md`, its import) lose *(planned)*.
+- [x] `ui/generate/` (new): the route, a stateless screen, and a ViewModel. The screen has the description box, the model picker (starts on the default), and Make. While it runs: a progress line (about how many tokens have come, and the time taken) and Stop. The count is the characters received over 4, shown as "about", because `LlmClient` gives real token counts only at the end, and nothing while the model thinks. Back while running asks "Stop making this app?". The work runs in the ViewModel's scope, so it goes on in the background and through rotation. When done, the app opens in place of this screen. Robolectric tests first for each state: no saved models ("Add a model in Settings first."), ready, running, failed (the reason, the description kept), cut off ("The reply was cut off by the model's token limit. Raise it in Settings and try again.").
+- [x] `ui/main/MainScreen.kt`: a "New app" floating button. `Navigation.kt`: a `NewApp` key. Device test: the button opens the screen, and Back returns to the list.
+- [x] Docs: the Phase 1 rules in `generator.md` and `runtime.md` (New app, `spec.md`, its import) lose *(planned)*.
+
+Findings:
+
+- `GenerateViewModel` takes the `Generator` itself, not an interface: its tests build a real one over `FakeLlm` and `FakeAppStore`, as `GeneratorTest` does.
+- The time is read from a `TimeSource` mark each second. JVM tests pass the test scheduler's time source, and build each ViewModel in a `ViewModelStore` that is cleared when the test body ends, or the running clock keeps `runTest` from ending.
+- Back while making asks first; the back arrow and system Back go through `GenerateViewModel.back`. When idle, system Back leaves at once, so predictive Back still works.
+- The made app's `OpenApp` replaces `NewApp` on the back stack (`replace` in `Navigation.kt`), so Back goes to the list. `MainRoute` asks `MainViewModel.refresh` each time it shows; `refresh` waits for the first list, so the samples are copied first.
+- The New app button is a plain floating button with the label as its content description. An extended button's label did not reach its merged accessibility node, so TalkBack might not have read it.
+- The `LlmError` words moved to `ui/common/LlmErrorText.kt` (a `[tidy]` first). Stop shows "Stopped. Nothing was saved." Each `ReplyProblem` has its own words.
+- No core rule changed in 1b, so no code review was run; 1a's covered the generator.
 
 ### Phase 2: Change an app, and undo
 
@@ -148,21 +158,23 @@ Core rules: none new.
 
 - 2026-12-05: planning rounds 1 to 4 answered. Plan accepted; `generator.md` written, and the planned changes to `runtime.md`, `bridge.md`, and `overview.md`.
 - 2026-12-05: Checkpoint 1a is committed in three steps, not one: `spec.md` in the app format, then a `[tidy]` that moves the `app.json`, whole-page, and size checks out of `AppImporter` so the generator shares them, then the generator. The tidy has to sit between two behaviour changes.
+- 2026-12-05: Checkpoint 1b is committed after two `[tidy]` commits (the LLM error words to `ui/common/`, and the good generator reply shared between tests). Phase 1 awaits the human's review, with apps made on the phone with a real model.
 
 ## Handoff
 
-Checkpoint 1a is done and committed: `spec.md` in the app format (store, import, the six samples), the `visibilitychange` device test (it passes), `assets/generator/system.md`, and the `generator/` package (`parseNewApp` in `GeneratorReply.kt`, `Generator.make`). See the Checkpoint 1a findings for the shapes 1b builds on.
+Phase 1 is built and awaits review. The human makes two or three apps on the phone with a real model, including one that plays sound and one with a timer. Record what they find under Phase 1, then follow `docs/feature-forge.md` step 6.4.
 
-Next: Checkpoint 1b, the New app screen. Follow `docs/feature-forge.md` from step 1 for it (the change-cost check first).
+Next: Phase 2, Change an app. It builds on:
 
-- Build one `Generator` in `AnyApplication`, from `Llm.client`, the `AppStore`, and the asset reader already there, and pass it through `MainActivity` to `MainNavigation` like the other pieces.
-- The ViewModel collects `Generator.make` in `viewModelScope`. Tokens shown are `characters / 4`, as "about". `MakeFailure.CutOff` shows the cut-off message; `CallFailed` maps its `LlmError` as `ui/model/TestSection.kt` does; `Refused`, `BadReply`, and `NotSaved` need words of their own (`TestSection.kt` has words for a filtered reply).
-- When done, the 1b Docs task removes the last Phase 1 *(planned)* markers: New app in `runtime.md`, and the making rules and the failure rules in `generator.md`.
+- `Generator.make` in `generator/Generator.kt`: a cold `Flow<MakeEvent>` of `Progress(characters)`, then `Made` or `Failed(MakeFailure)`. A change adds a second entry point with its own reply parser (`<edit>` blocks).
+- `ui/generate/`: `GenerateViewModel`, `GenerateUiState`, and `GenerateScreen` for New app. The change screen reuses them, asking "What should change?", with the same model picker (Open question 3).
+- `Navigation.kt`: `NewApp` gives way to the made app with `replace`. A change goes back to the App screen instead, which must load the new version.
 
 Gotchas:
 
 - `LlmClient` streams text only, with no thinking events, so a thinking model shows nothing but time for a while.
 - A saved model's token limit is 16,000 unless changed. A whole app with thinking may run past it; the cut-off message covers that.
-- `MainViewModel` reads the app list only at start and after a delete or import, so today a made app would be missing from the list on Back. 1b must make the list read the apps again when it shows. That also covers Stop landing in the moment after the reply passed its checks, when the app may already be saved.
+- A ViewModel test that leaves an app being made must clear the ViewModel (see `GenerateViewModelTest.runWithViewModels`), or `runTest` never ends.
+- In Robolectric, `MainNavigationTest` needs a `waitForIdle` after tapping Make before the call starts.
 - Error hook places: `parsePageError` today drops each frame's place. Phase 3 keeps them, turned into lines in `app.html`.
 - In Git Bash, a quoted heredoc fed to Python still lost backslashes in this session (`\\n` became a newline). Use the Edit tool for text with backslashes.

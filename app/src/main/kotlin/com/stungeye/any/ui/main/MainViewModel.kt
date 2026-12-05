@@ -33,13 +33,22 @@ class MainViewModel(
 
     private var importJob: Job? = null
 
-    init {
+    private val firstList: Job = viewModelScope.launch {
+        try {
+            copySamples()
+        } catch (_: IOException) {
+            // The next launch tries again. The apps that are there still show.
+        }
+        showApps()
+    }
+
+    /**
+     * Reads the list again, such as when the screen shows again: an app made on another screen is
+     * saved while this ViewModel lives.
+     */
+    fun refresh() {
         viewModelScope.launch {
-            try {
-                copySamples()
-            } catch (_: IOException) {
-                // The next launch tries again. The apps that are there still show.
-            }
+            firstList.join()
             showApps()
         }
     }

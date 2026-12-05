@@ -340,6 +340,34 @@ class MainViewModelTest {
         assertEquals(emptyList<AppItem>(), appsIn(viewModel))
     }
 
+    // Such as an app made on the New app screen, which leaves this screen's ViewModel alive.
+    @Test
+    fun refresh_listsTheAppsSavedSinceTheLastList() = runTest {
+        val viewModel = loaded()
+        store.save(testApp(id = "a1", name = "Tally"))
+
+        viewModel.refresh()
+        runCurrent()
+
+        assertEquals(listOf(item("a1", "Tally")), appsIn(viewModel))
+    }
+
+    @Test
+    fun refresh_beforeTheSamplesAreCopied_listsOnlyAfter() = runTest {
+        val copied = CompletableDeferred<Unit>()
+        val viewModel =
+            MainViewModel(store, { copied.await() }, wipeAppData = {}, importApp = { error("") })
+
+        viewModel.refresh()
+        runCurrent()
+        assertEquals(MainUiState.Loading, viewModel.state.value)
+
+        store.save(testApp(id = "a1", name = "Sample"))
+        copied.complete(Unit)
+        runCurrent()
+        assertEquals(listOf(item("a1", "Sample")), appsIn(viewModel))
+    }
+
     private fun TestScope.loaded(
         copySamples: suspend () -> Unit = {},
         wipeAppData: suspend (AppId) -> Unit = {},

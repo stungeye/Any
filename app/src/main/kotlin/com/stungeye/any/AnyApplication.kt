@@ -7,6 +7,7 @@ import com.stungeye.any.apps.AppStore
 import com.stungeye.any.apps.AssetReader
 import com.stungeye.any.apps.FileAppStore
 import com.stungeye.any.apps.SampleApps
+import com.stungeye.any.generator.Generator
 import com.stungeye.any.runtime.AppDataWiper
 import com.stungeye.any.runtime.BridgeHttp
 import com.stungeye.any.runtime.NetworkLock
@@ -40,6 +41,8 @@ class AnyApplication : Application() {
     }
 
     val appImporter: AppImporter by lazy { AppImporter(apps, OkHttpClient()) }
+
+    val generator: Generator by lazy { Generator(llm.client, apps, assetReader) }
 
     /** One for every app, so its connections are pooled. */
     val bridgeHttp: BridgeHttp by lazy { BridgeHttp() }

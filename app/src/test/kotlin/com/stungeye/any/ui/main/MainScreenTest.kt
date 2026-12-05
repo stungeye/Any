@@ -61,6 +61,15 @@ class MainScreenTest {
     }
 
     @Test
+    fun mainScreen_tapNewApp_opensIt() {
+        show(MainUiState.Content(listOf(TALLY)))
+
+        composeTestRule.onNodeWithContentDescription("New app").performClick()
+
+        assertEquals(listOf("new app"), events)
+    }
+
+    @Test
     fun mainScreen_withApps_showsEachNameWithItsDescription() {
         show(MainUiState.Content(listOf(TALLY, TODO)))
 
@@ -200,6 +209,7 @@ class MainScreenTest {
                 MainScreen(
                     state = state(),
                     onOpenSettings = { events += "settings" },
+                    onNewApp = { events += "new app" },
                     onOpenApp = { events += "open ${it.value}" },
                     onAskToDelete = { events += "ask ${it.value}" },
                     onCancelDelete = { events += "cancel" },

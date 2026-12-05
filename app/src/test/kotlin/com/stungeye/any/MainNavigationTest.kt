@@ -15,10 +15,16 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.stungeye.any.generator.Generator
 import com.stungeye.any.testing.FakeAppStore
 import com.stungeye.any.testing.FakeLlm
+import com.stungeye.any.testing.NEW_APP_REPLY
 import com.stungeye.any.testing.TEST_KEY
+import com.stungeye.any.testing.testModel
+import com.stungeye.any.testing.testProvider
 import com.stungeye.any.ui.theme.AnyTheme
+import com.stungeye.llm.LlmEvent
+import com.stungeye.llm.StopReason
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -89,6 +95,32 @@ class MainNavigationTest {
         composeTestRule.onAllNodes(hasText("Save")).assertCountEquals(1)
     }
 
+    // The made app opens in place of the New app screen, and the list has it on Back.
+    @Test
+    fun newApp_make_opensTheApp_andBackListsIt() {
+        llm.add(testProvider(), TEST_KEY)
+        llm.addModel(testModel())
+        showNavigation()
+        composeTestRule.onNodeWithContentDescription("New app").performClick()
+        field("Describe the app").performTextInput("A focus timer.")
+
+        composeTestRule.onNodeWithText("Make").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("Stop").assertExists()
+        composeTestRule.waitUntil(5_000) { llm.requests.isNotEmpty() }
+        llm.replies.trySend(LlmEvent.Text(NEW_APP_REPLY))
+        llm.replies.trySend(LlmEvent.Done(StopReason.END, null, null))
+        composeTestRule.waitUntil(5_000) { apps.apps.isNotEmpty() }
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("Make").assertDoesNotExist()
+        pressBack()
+
+        composeTestRule.onNodeWithText("Any").assertIsDisplayed()
+        composeTestRule
+            .onNode(hasText("Pomodoro") and hasText("A focus timer."))
+            .assertIsDisplayed()
+    }
+
     private fun showNavigation() {
         composeTestRule.setContent {
             AnyTheme {
@@ -104,6 +136,7 @@ class MainNavigationTest {
                     fetchClient = { _, _ -> error("Not expected") },
                     networkLock = { true },
                     assets = { "" },
+                    generator = Generator(llm.client, apps, assets = { "" }),
                 )
             }
         }

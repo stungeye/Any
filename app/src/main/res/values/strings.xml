@@ -21,6 +21,7 @@
     <string name="main_importing">Importing</string>
     <string name="main_imported">Imported %1$s.</string>
     <string name="main_import_updated">Updated %1$s.</string>
+    <string name="main_new_app">New app</string>
     <string name="import_not_a_github_folder">This is not the URL of a GitHub folder. It looks like https://github.com/owner/repo/tree/main/folder</string>
     <string name="import_not_found">No app was found there. Check the URL, and that the repo is public.</string>
     <string name="import_offline">Could not reach GitHub. Check the connection.</string>
@@ -30,6 +31,31 @@
     <string name="import_bad_manifest">app.json could not be read, or has no name.</string>
     <string name="import_whole_page">app.html is a whole page. It must be only what goes inside &lt;body&gt;.</string>
     <string name="import_not_saved">The app could not be saved.</string>
+
+    <string name="generate_title">New app</string>
+    <string name="generate_description">Describe the app</string>
+    <string name="generate_description_hint">For example: a tea timer that chimes when the tea is ready.</string>
+    <string name="generate_model">Model</string>
+    <string name="generate_no_models">Add a model in Settings first.</string>
+    <string name="generate_make">Make</string>
+    <string name="generate_stop">Stop</string>
+    <string name="generate_waiting">Waiting for the model: %1$s</string>
+    <plurals name="generate_progress">
+        <item quantity="one">About %1$d token in %2$s</item>
+        <item quantity="other">About %1$d tokens in %2$s</item>
+    </plurals>
+    <string name="generate_stop_question">Stop making this app?</string>
+    <string name="generate_stop_explanation">Nothing is saved.</string>
+    <string name="generate_stop_and_leave">Stop and leave</string>
+    <string name="generate_keep_making">Keep making</string>
+    <string name="generate_stopped">Stopped. Nothing was saved.</string>
+    <string name="generate_cut_off">The reply was cut off by the model\'s token limit. Raise it in Settings and try again.</string>
+    <string name="generate_refused">The provider\'s filter stopped the reply. Try describing the app another way.</string>
+    <string name="generate_missing_part">The reply was missing part of the app. Try again.</string>
+    <string name="generate_bad_app_json">The reply\'s app.json could not be read, or has no name. Try again.</string>
+    <string name="generate_whole_page">The reply\'s app.html was a whole page, not only what goes inside &lt;body&gt;. Try again.</string>
+    <string name="generate_html_too_big">The reply\'s app.html is over 1 MB. Try asking for a smaller app.</string>
+    <string name="generate_not_saved">The app could not be saved.</string>
 
     <string name="app_could_not_open">This app could not be opened.</string>
     <string name="app_cannot_keep_offline">Apps cannot open, because this phone\'s WebView cannot keep them offline. Updating Android System WebView may fix this.</string>

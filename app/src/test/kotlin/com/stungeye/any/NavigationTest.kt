@@ -40,6 +40,33 @@ class NavigationTest {
         assertNotEquals(OpenApp.of(AppId("a1")), OpenApp.of(AppId("a1")))
     }
 
+    // A New app screen that is still closing must never be reused.
+    @Test
+    fun eachOpening_ofNewApp_isItsOwnScreen() {
+        assertNotEquals(NewApp.create(), NewApp.create())
+    }
+
+    @Test
+    fun replace_putsTheNewScreenInPlaceOfTheOld_soBackSkipsIt() {
+        val newApp = NewApp.create()
+        val app = OpenApp.of(AppId("a1"))
+        val backStack = mutableListOf<NavKey>(Main, newApp)
+
+        backStack.replace(newApp, app)
+
+        assertEquals(listOf(Main, app), backStack)
+    }
+
+    // Such as a second Made after the screen already gave way.
+    @Test
+    fun replace_aScreenNoLongerOnTheStack_doesNothing() {
+        val backStack = mutableListOf<NavKey>(Main, Settings)
+
+        backStack.replace(NewApp.create(), OpenApp.of(AppId("a1")))
+
+        assertEquals(listOf(Main, Settings), backStack)
+    }
+
     @Test
     fun eachNewProvider_getsItsOwnId() {
         assertNotEquals(EditProvider.adding().id, EditProvider.adding().id)

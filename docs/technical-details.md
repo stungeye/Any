@@ -11,11 +11,11 @@ Hard constraints, architecture, and conventions: how the code is built. What the
 
 ## Architecture
 
-The main screen lists apps from `AppStore`, and the App screen runs one in a WebView. The screens follow the route, screen, and ViewModel pattern below, on top of `:llm`. A Test call runs in the model form's `viewModelScope`, so it lives through rotation and stops when the form's nav entry is cleared.
+The main screen lists apps from `AppStore`, and the App screen runs one in a WebView. The screens follow the route, screen, and ViewModel pattern below, on top of `:llm`. A Test call runs in the model form's `viewModelScope`, and making an app in the New app screen's, so each lives through rotation and the background, and stops when its nav entry is cleared.
 
 | Piece              | File                    | Job                                              |
 | ------------------ | ----------------------- | ------------------------------------------------ |
-| `AnyApplication`   | `AnyApplication.kt`     | Builds the one `Llm`, the `AppStore` (also the `AppGrantsStore`), `SampleApps`, `AppImporter`, the asset reader, `AppDataWiper`, `BridgeHttp`, and `NetworkLock` in the process |
+| `AnyApplication`   | `AnyApplication.kt`     | Builds the one `Llm`, the `AppStore` (also the `AppGrantsStore`), `SampleApps`, `AppImporter`, the asset reader, `AppDataWiper`, `BridgeHttp`, `NetworkLock`, and the `Generator` in the process |
 | `MainActivity`     | `MainActivity.kt`       | Edge-to-edge, `AnyTheme`, hosts `MainNavigation` with the `Llm` settings, keys, and client, and the apps' pieces |
 | `MainNavigation`   | `Navigation.kt`         | Navigation 3 back stack, `NavDisplay` entries, a ViewModel store for each entry |
 | Navigation keys    | `NavigationKeys.kt`     | One `@Serializable` `NavKey` per destination     |
@@ -38,8 +38,9 @@ The main screen lists apps from `AppStore`, and the App screen runs one in a Web
 | `NetworkLock`      | `runtime/NetworkLock.kt` | Sets WebView's dead proxy once. No app opens until it has |
 | `AppDataWiper`     | `runtime/AppDataWiper.kt` | Deletes an app's WebView data: a wipe page at its origin, then `deleteOrigin` |
 | Base CSS           | `assets/any/`           | Pico 2.1.1's classless build (MIT, unmodified), and `any.css`: Any's colours over Pico's, and the app frame |
-| Main screen        | `ui/main/`              | Lists apps. A tap opens one; a row menu deletes one after a confirm. The import dialog (`ImportDialog.kt`) imports one. The gear opens Settings |
+| Main screen        | `ui/main/`              | Lists apps. A tap opens one; a row menu deletes one after a confirm. The import dialog (`ImportDialog.kt`) imports one. The gear opens Settings, and the New app button the New app screen |
 | App screen         | `ui/app/`               | Runs one app under a thin top bar, with its dialogs (`JsDialog.kt`), error bar (`ErrorBar.kt`), the bridge's questions (`BridgeDialogs.kt`), and App settings (`AppSettingsSheet.kt`). `PageThemes.kt` maps Material's colours to the page's |
+| New app screen     | `ui/generate/`          | A description, a model, and Make. Shows progress and Stop, asks before Back leaves while making, and gives way to the new app |
 | Settings           | `ui/settings/`          | Lists providers and whether each has a key, and models with the default |
 | Provider form      | `ui/provider/`          | Adds, edits, and deletes a provider and its key  |
 | Model form         | `ui/model/`             | Adds, edits, deletes, and tests a saved model. Effort labels |
@@ -157,8 +158,9 @@ These are the target shape for all new code, and the one place they are written 
   - `onRenderProcessGone` returns `true`, so a crashed renderer does not take Any down. The WebView cannot be used after that, so the screen drops it and shows `Stopped`.
 - `AppDataWiper` runs its wipe page in a WebView that is never shown, with a JavaScript interface it calls when done. It waits at most 10 seconds, then calls `deleteOrigin` either way. An app's ID is never reused, so data a failed wipe leaves cannot be reached by any app.
 - `MainViewModel` takes an app off the list as soon as the delete is confirmed, so it cannot be opened or deleted again while its data is wiped. It wipes the data before deleting the folder, so if Any stops halfway the app is listed again on the next launch, and deleting it again finishes the job. A wipe that throws, such as with no WebView, still lets the folder be deleted.
-- `MainViewModel` updates only the list when it reads the apps again, so a delete that ends while a dialog is open leaves the dialog alone. When an import is cancelled, it waits for the import to stop, then reads the list, because the app may have been saved by then.
-- `OpenApp` carries a `visit`, like the form keys, so an app that is still closing is never reused.
+- `MainViewModel` updates only the list when it reads the apps again, so a delete that ends while a dialog is open leaves the dialog alone. When an import is cancelled, it waits for the import to stop, then reads the list, because the app may have been saved by then. `MainRoute` has it read the list again each time the screen shows, because its ViewModel lives on under the screens above it, and an app made or stopped there may have been saved.
+- `OpenApp` and `NewApp` carry a `visit`, like the form keys, so a screen that is still closing is never reused. A made app's `OpenApp` takes the place of `NewApp` on the back stack, so Back goes to the list.
+- The New app screen's time comes from a `TimeSource` mark, read each second, not from counting ticks. Its token count is the characters so far over 4, because `LlmClient` gives real counts only at the end.
 - An imported app's ID comes from `AppId.random()`, like every other. `AppImporter` matches an earlier import by `AppInfo.sourceUrl`, which is `GitHubFolder.url`.
 
 ## Manifest

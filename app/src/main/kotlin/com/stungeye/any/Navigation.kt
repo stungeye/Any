@@ -13,10 +13,13 @@ import com.stungeye.any.apps.AppId
 import com.stungeye.any.apps.AppStore
 import com.stungeye.any.apps.AssetReader
 import com.stungeye.any.apps.ImportResult
+import com.stungeye.any.generator.Generator
 import com.stungeye.any.runtime.FetchClient
 import com.stungeye.any.runtime.NetworkLock
 import com.stungeye.any.ui.app.AppRoute
 import com.stungeye.any.ui.app.AppViewModel
+import com.stungeye.any.ui.generate.GenerateRoute
+import com.stungeye.any.ui.generate.GenerateViewModel
 import com.stungeye.any.ui.main.MainRoute
 import com.stungeye.any.ui.main.MainViewModel
 import com.stungeye.any.ui.model.ModelRoute
@@ -42,6 +45,7 @@ fun MainNavigation(
     fetchClient: FetchClient,
     networkLock: NetworkLock,
     assets: AssetReader,
+    generator: Generator,
 ) {
     val backStack = rememberNavBackStack(Main)
 
@@ -61,6 +65,7 @@ fun MainNavigation(
                         viewModel =
                             viewModel { MainViewModel(apps, copySamples, wipeAppData, importApp) },
                         onOpenSettings = { backStack.open(from = Main, to = Settings) },
+                        onNewApp = { backStack.open(from = Main, to = NewApp.create()) },
                         onOpenApp = { backStack.open(from = Main, to = OpenApp.of(it)) },
                     )
                 }
@@ -80,6 +85,13 @@ fun MainNavigation(
                             },
                         assets = assets,
                         onBack = { backStack.remove(key) },
+                    )
+                }
+                entry<NewApp> { key ->
+                    GenerateRoute(
+                        viewModel = viewModel { GenerateViewModel(llmSettings, generator) },
+                        onClose = { backStack.remove(key) },
+                        onMade = { backStack.replace(key, OpenApp.of(it)) },
                     )
                 }
                 entry<Settings> { key ->
@@ -117,4 +129,10 @@ fun MainNavigation(
 /** Only while [from] is on top, so a second tap while a screen opens changes nothing. */
 internal fun MutableList<NavKey>.open(from: NavKey, to: NavKey) {
     if (lastOrNull() == from) add(to)
+}
+
+/** Puts [to] in place of [from], so Back from [to] skips it. Only while [from] is on the stack. */
+internal fun MutableList<NavKey>.replace(from: NavKey, to: NavKey) {
+    val index = indexOf(from)
+    if (index >= 0) set(index, to)
 }

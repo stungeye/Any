@@ -11,6 +11,7 @@ import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
@@ -41,13 +42,17 @@ import com.stungeye.any.ui.theme.AnyTheme
 fun MainRoute(
     viewModel: MainViewModel,
     onOpenSettings: () -> Unit,
+    onNewApp: () -> Unit,
     onOpenApp: (AppId) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    // Each time the list shows again, since another screen may have saved an app.
+    LaunchedEffect(viewModel) { viewModel.refresh() }
     MainScreen(
         state = state,
         onOpenSettings = onOpenSettings,
+        onNewApp = onNewApp,
         onOpenApp = onOpenApp,
         onAskToDelete = viewModel::askToDelete,
         onCancelDelete = viewModel::cancelDelete,
@@ -65,6 +70,7 @@ fun MainRoute(
 fun MainScreen(
     state: MainUiState,
     onOpenSettings: () -> Unit,
+    onNewApp: () -> Unit,
     onOpenApp: (AppId) -> Unit,
     onAskToDelete: (AppId) -> Unit,
     onCancelDelete: () -> Unit,
@@ -92,6 +98,11 @@ fun MainScreen(
     Scaffold(
         modifier = modifier,
         snackbarHost = { SnackbarHost(snackbarHostState) },
+        floatingActionButton = {
+            FloatingActionButton(onClick = onNewApp) {
+                Icon(painterResource(R.drawable.ic_add), stringResource(R.string.main_new_app))
+            }
+        },
         topBar = {
             CenterAlignedTopAppBar(
                 title = { Text(stringResource(R.string.app_name)) },
@@ -201,13 +212,15 @@ private fun MainScreenPreview() {
             AppItem(AppId("a1"), "Grid Flip", "Tap a tile to flip it and its neighbours."),
             AppItem(AppId("a2"), "Tally", "Count things with one tap."),
         )
-    AnyTheme { MainScreen(MainUiState.Content(apps), {}, {}, {}, {}, {}, {}, {}, {}, {}) }
+    AnyTheme { MainScreen(MainUiState.Content(apps), {}, {}, {}, {}, {}, {}, {}, {}, {}, {}) }
 }
 
 @Preview(name = "Empty", showSystemUi = true)
 @Composable
 private fun MainScreenEmptyPreview() {
-    AnyTheme { MainScreen(MainUiState.Content(emptyList()), {}, {}, {}, {}, {}, {}, {}, {}, {}) }
+    AnyTheme {
+        MainScreen(MainUiState.Content(emptyList()), {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
+    }
 }
 
 @Preview(name = "Asking to delete", showSystemUi = true)
@@ -217,6 +230,7 @@ private fun MainScreenAskingPreview() {
     AnyTheme {
         MainScreen(
             MainUiState.Content(listOf(tally), askingToDelete = tally),
+            {},
             {},
             {},
             {},
@@ -246,6 +260,7 @@ private fun MainScreenImportFailedPreview() {
             {},
             {},
             {},
+            {},
         )
     }
 }
@@ -257,6 +272,7 @@ private fun MainScreenImportingPreview() {
     AnyTheme {
         MainScreen(
             MainUiState.Content(emptyList(), importForm = form),
+            {},
             {},
             {},
             {},

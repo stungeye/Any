@@ -19,6 +19,14 @@ data class OpenApp(val id: AppId, val visit: String) : NavKey {
     }
 }
 
+/** Like [OpenApp]: each opening is its own screen, so one still closing is never reused. */
+@Serializable
+data class NewApp(val visit: String) : NavKey {
+    companion object {
+        fun create() = NewApp(newVisit())
+    }
+}
+
 /**
  * A new provider gets its ID here, so the form keeps it if Android kills the app. [visit] makes
  * each opening its own screen, so a form that is still closing is never reused.
