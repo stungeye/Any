@@ -1,6 +1,6 @@
 # Plan: Bridge
 
-Status: Phase 3 awaiting review.
+Status: ACCEPTED 2026-12-04. All phases approved; finish the plan next.
 
 ## Goal
 
@@ -137,7 +137,7 @@ Core rules: the network rule's home-network mark and its loopback block. Tests n
 - [x] `runtime/BridgeHttp.kt`: a host marked as on the home network may reach private addresses; loopback stays blocked. JVM tests first: marked host to `192.168.1.230` connects; unmarked is `private-address`; marked host to `127.0.0.1` is `private-address`.
 - [x] The host dialog's "This is on my home network" box (unticked), and a "Home network" switch on each allowed host in the app settings sheet. Robolectric tests first. JVM test that the mark is saved and used by the next call.
 - [x] Sample `home`: the dashboard. Air readings, internet health, and Pi-hole blocking from `frame.stungeye.com`, with a button for the 3-minute pause. Off the home network it shows a plain "Can't reach home" message.
-- [ ] Owner's check on the phone: on home Wi-Fi the dashboard fills in and the pause works; on mobile data it shows the message and nothing else breaks.
+- [x] Owner's check on the phone: on home Wi-Fi the dashboard fills in and the pause works; on mobile data it shows the message and nothing else breaks.
 
 Findings:
 
@@ -180,7 +180,8 @@ Findings:
 - 2026-12-04: Checkpoint 2c built: device tests for the network core rule (a denied host and a loopback host make no connection), the Weather sample, and the Phase 2 specs. After code review: the sample keeps only the latest answer, keeps the forecast after a failed search, and shows a dash for a missing reading. Phase 2 awaits the owner's review.
 - 2026-12-04: Phase 2 approved.
 - 2026-12-05: Phase 3 built: the home-network mark (dialog box, App settings switch, a second client with its own pool for marked hosts) and the Home sample. Changes in how: the `192.168.1.230` test is a rule test plus a routing test, since a JVM test cannot reach that address; `askForHost` answers with a `HostGrant`. After code review: the phone's own addresses count as loopback, for every host; switches name their host for TalkBack; a denied host cannot be marked; the sample orders Pi-hole answers. Issue 26 logged. Awaiting the owner's check on the phone.
+- 2026-12-05: Phase 3 approved. All three phases are done.
 
 ## Handoff
 
-Phase 3 is built and awaits the owner's review. The owner's check: install the debug build on the phone, and import the Home sample from GitHub once pushed (the phone already copied the samples). On home Wi-Fi, open Home, Allow `frame.stungeye.com` with "This is on my home network" ticked: the dashboard fills in, and Pause turns ad blocking off for 3 minutes. On mobile data, Home says "Can't reach home" and nothing else breaks. After the OK, this is the last phase: go to step 7 of `docs/feature-forge.md` (finish the plan).
+All three phases are approved. Finish the plan in a fresh session with step 7 of `docs/feature-forge.md`. First a `[docs]` commit that tidies the docs this plan changed. In `docs/spec/bridge.md`, merge rules that were added one phase at a time, and put Decisions in date order. In `docs/spec/overview.md`, update the roadmap and the *(planned)* markers. Cut one-off history from the other docs. Show the owner what was cut before committing. Then set the status to `COMPLETE`, move this file to `docs/archive/plans/2026-12-05-bridge.md`, and commit `[docs] Archive the bridge plan`. There are no spike branches to delete. Last, look back with the owner on what slowed us down.
