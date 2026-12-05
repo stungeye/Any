@@ -1,6 +1,6 @@
 # Plan: Review fixes
 
-Status: Phase 2 awaiting review.
+Status: COMPLETE 2026-12-05.
 
 ## Goal
 
@@ -86,7 +86,8 @@ Findings: all six fixed and archived in `docs/archive/issues/`. Change-cost chec
 - 2026-12-05: Phase 1 built. How changed, not what: issue 31's screen test needed `AppScreen` to take the WebView builder. The code review's points went into issues 45 and 46.
 - 2026-12-05: the human approved Phase 1.
 - 2026-12-05: Phase 2 built. How changed, not what: issue 42 adds a `keyHasSpace` flag beside `keyIsBlank` and a screen test for its message. The issue log's note on the review's issues was cut, since none of 28 to 44 is still open.
+- 2026-12-05: the human approved Phase 2. The docs the plan changed needed no tidying. Plan complete.
 
 ## Handoff
 
-Phase 2 is built and awaits the human's review. Every task is done; the plan is ready to finish (`docs/feature-forge.md` step 7) once the human approves Phase 2. Issue 46 (an app named "Any" gets "Any says" dialogs) waits for the human's decision and is not part of this plan.
+None. The plan is complete. Issue 46 waits for the human's decision, and issue 45 is open, both in `docs/issues-and-fixes.md`.
