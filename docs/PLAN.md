@@ -1,6 +1,6 @@
 # Plan: Review fixes
 
-Status: Phase 1 awaiting review.
+Status: ACCEPTED 2026-12-05. Phase 2 is next.
 
 ## Goal
 
@@ -32,10 +32,6 @@ Fix the ten issues kept from the 2026-12-05 whole-codebase review: one test that
 
 ## Starting point
 
-- Issue 28: `app/src/androidTest/kotlin/com/stungeye/any/AppNetworkTest.kt` runs 12 probes, one per case. Each swallows its errors and sets `window.probed = "done"`; the test asserts the server saw only the `@Before` connection. The interceptor (`runtime/AppRequests.kt`) answers every request the WebView makes, including the app's own origin. The dead proxy is process-wide, so a plain WebView in the test process is locked too.
-- Issue 29: `ui/app/JsDialog.kt` has no title. `AppScreen` knows the app's name (`AppUiState.Running`). `BridgeDialogs.kt` already names the app in its titles.
-- Issue 31: `AppViewModel.init` calls `networkLock.lock()` in a bare `viewModelScope.launch`. `WebViewNetworkLock` sets the proxy in a `lazy`, which tries again on the next call if it throws. `AppScreen`'s factory calls `newAppWebView`, which can throw the same way. `AppUiState.CannotKeepOffline` tells the user to update WebView, which is wrong for this case.
-- Issue 35: `AppImporter.fetch` returns `bytes.decodeToString()`, which keeps a leading U+FEFF.
 - Issue 44: `app/src/test/kotlin/com/stungeye/any/testing/FakeLlm.kt` sets a default model whenever there is none, and reads a provider's host with `java.net.URI`. The library sets one only when no models are saved, and uses OkHttp's host.
 - Issue 39: `ModelViewModel.change` puts back the form it copied at the start when a save fails, losing any Test events written since.
 - Issue 40: `ModelScreen`'s `DeleteDialog` uses `state.name`. `ProviderScreen` uses `state.saved?.name`, pinned by `providerScreen_askingToDeleteTheProvider_namesTheSavedOne_andWhatGoesWithIt`.
@@ -56,13 +52,7 @@ Core rules: "Apps reach the network only through Any" (issue 28). `AppNetworkTes
 - [x] Issue 31: write an `AppViewModel` test with a `NetworkLock` that throws `RuntimeException`, expecting a new "WebView not available" state, not a crash. Then catch it, and catch the same in `AppScreen`'s factory. Acceptance: the test passes, and the next open tries the lock again.
 - [x] Issue 35: write an `AppImporterTest` that an `app.json` and an `app.html` that start with a byte order mark import, without the mark in the stored HTML. Then drop one leading U+FEFF in `fetch`. Acceptance: the test fails first for the expected reason (or, if the parser already skips it, the `app.html` half still shows the mark), then passes.
 
-Findings:
-
-- Issue 28: the interceptor sees fetch, XHR, image, beacon, and EventSource at the app's own origin, and the navigation block sees the link. A recording `WebViewClient` in the test sees them, then Any's client is put back before the outside run. The policy blocks frames, forms, and workers even at the app's own origin, so those, the WebSocket, and the service worker prove themselves by a CSP violation. Preconnect checks its links are in the page. With a typo in every probe's API call, all 12 cases failed, each on its proof (the image case by timeout).
-- Issue 35: the JSON parser does reject a leading U+FEFF.
-- Issue 31: the "tries again" acceptance rests on `WebViewNetworkLock`'s `lazy`, which no test covers. A ViewModel test of it could not fail, so it was dropped. `AppScreen` now takes the WebView builder, so a test can make it throw.
-- Checks: `standardCheck` passes, and all 88 device tests pass (54 app, 34 llm). One full run before that was cut short when Android itself crashed on the emulator, which left a test app behind for the next run.
-- The code review found no core-rule risk. It led to the factory test above, and to issues 45 and 46.
+Findings: all four fixed and archived in `docs/archive/issues/` (commit f3b279a). The code review's points became issues 45 and 46.
 
 ### Phase 2: Settings and the LLM library
 
@@ -92,11 +82,10 @@ Core rules: none changes. Issue 42 touches key handling; the existing key tests 
 - 2026-12-05: the human accepted the plan and every suggested answer.
 - 2026-12-05: Phase 1 started. Change-cost check: no signal. Issue 35 done (uncommitted): the test failed first because the manifest did not parse, then passed. Work stopped at a usage limit.
 - 2026-12-05: Phase 1 built. How changed, not what: issue 31's screen test needed `AppScreen` to take the WebView builder. The code review's points went into issues 45 and 46.
+- 2026-12-05: the human approved Phase 1.
 
 ## Handoff
 
-Phase 1 awaits the human's review: issues 28, 29, 31, and 35 are fixed and archived, in one `[feature]` commit. Issue 46 (an app named "Any" gets "Any says" dialogs) needs the human's decision; it is not part of this plan unless they add it.
-
-Once Phase 1 is approved, Phase 2 is next. The human accepted every suggested answer in Open questions on 2026-12-05. The planned spec rules are in `docs/spec/settings.md`, marked *(planned)*. The issue 43 rewording in `docs/spec/llm.md` has no marker; write it in Phase 2.
+Phase 2 is next. The human accepted every suggested answer in Open questions on 2026-12-05. The planned spec rules are in `docs/spec/settings.md`, marked *(planned)*. The issue 43 rewording in `docs/spec/llm.md` has no marker; write it in Phase 2. Issue 46 (an app named "Any" gets "Any says" dialogs) waits for the human's decision and is not part of this plan.
 
 First step: follow `docs/feature-forge.md` for Phase 2, starting with issue 44 (`app/src/test/kotlin/com/stungeye/any/testing/FakeLlm.kt`), so the later tests run on a fake that matches the library. Phase 2 needs no emulator work beyond the standard device run, but the key tests named under its Core rules must stay green.
