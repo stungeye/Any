@@ -27,7 +27,7 @@ Status: OPEN. Identified: YYYY-MM-DD. Effort: Small | Medium | Large.
 
 Kotlin paths below are relative to `app/src/main/kotlin/com/stungeye/any/` unless they start with `app/` or `llm/`.
 
-Issues 28 to 44 come from the whole-codebase review of 2026-12-05. "Not reproduced" means the reviewer traced the code but the library or device behaviour it relies on is unconfirmed; the first test of the fix settles it.
+Issues 28 to 44 come from the whole-codebase review of 2026-12-05. Those not listed here are in `docs/no-fix-issues.md`. "Not reproduced" means the reviewer traced the code but the library or device behaviour it relies on is unconfirmed; the first test of the fix settles it.
 
 ---
 
@@ -89,36 +89,6 @@ Status: OPEN. Identified: 2026-12-05. Effort: Small.
 - Possible direction: on failure, copy from the current state with `isBusy = false` and the failure, rather than the busy copy.
 - Acceptance: that scenario as a ViewModel test, ending with the Test done and its reply shown.
 
-## Issue 38: A configuration change while Any is in the background may leave timers running (Low)
-
-Status: OPEN. Identified: 2026-12-05. Effort: Small.
-
-- Files: `ui/app/AppScreen.kt`
-- `onRelease` calls `resumeApp()`, which resumes timers for the whole process. If the activity is recreated while stopped, such as for dark mode, the new WebView is made after `ON_STOP` has passed, so nothing pauses it. The spec says a running app's timers stop in the background.
-- Not reproduced: open the counter test app, press Home, run `adb shell cmd uimode night yes`, wait, return, and see whether the count moved.
-- Possible direction: in the factory, pause the new WebView when the lifecycle is below `STARTED`.
-- Acceptance: a device test that recreates the activity while stopped and checks the count did not move.
-
-## Issue 37: Two equal dialogs in a row can share state (Low)
-
-Status: OPEN. Identified: 2026-12-05. Effort: Small.
-
-- Files: `ui/app/AppScreen.kt` (`key(question)`), `ui/app/BridgeDialogs.kt`, `ui/app/JsDialog.kt`
-- Dialog state is keyed by the question's equality. If the user ticks "home network", dismisses, and the app asks for the same host again within one frame, the old dialog stays composed with the box ticked. Two identical `prompt`s in a row can show the first answer. The code's comment says nothing carries over.
-- Not reproduced: a Robolectric test with `mainClock.autoAdvance = false` that shows `Host("h")`, ticks the box, sets the question to null and back without advancing, then checks the box.
-- Possible direction: give each question and page dialog an ID and key on that.
-- Acceptance: that test passing.
-
-## Issue 36: A bad date in a stored `app.json` may crash the app list (Low)
-
-Status: OPEN. Identified: 2026-12-05. Effort: Small.
-
-- Files: `apps/FileAppStore.kt` (`readInfo`)
-- `readInfo` catches `IOException` and `SerializationException`. A `created` that `Instant` cannot parse throws a plain `IllegalArgumentException`, which would make `list()` throw and Any crash on every launch. `AppImporter.parseManifest` already catches `IllegalArgumentException`. The test covers only `"{ not json"`.
-- Not reproduced: whether kotlinx-serialization wraps the `Instant` error.
-- Possible direction: catch `IllegalArgumentException`, the parent of `SerializationException`.
-- Acceptance: a `FileAppStoreTest` that an `app.json` with `"created":"nope"` is left out of the list.
-
 ## Issue 35: An `app.json` that starts with a byte order mark may fail to import (Low)
 
 Status: OPEN. Identified: 2026-12-05. Effort: Small.
@@ -129,34 +99,6 @@ Status: OPEN. Identified: 2026-12-05. Effort: Small.
 - Possible direction: drop one leading U+FEFF from fetched text before use.
 - Acceptance: an `AppImporterTest` that an `app.json` with a byte order mark imports.
 
-## Issue 34: A sample copy that fails partway makes duplicate samples on the next launch (Low)
-
-Status: OPEN. Identified: 2026-12-05. Effort: Small.
-
-- Files: `apps/SampleApps.kt`
-- Each sample gets a new random ID, and the marker is written only after all six are saved. If one fails, those before it are already saved, and the next launch copies all six again. The spec's "the next launch tries again" reads as no duplicates.
-- Possible direction: skip samples already copied, by a marker per sample or fixed IDs.
-- Acceptance: a `SampleAppsTest` whose asset reader fails once on the fourth sample; after two runs each sample is listed once.
-
-## Issue 33: A failed update can leave the new HTML with the old `app.json` (Low)
-
-Status: OPEN. Identified: 2026-12-05. Effort: Small.
-
-- Files: `apps/FileAppStore.kt` (`save`), `apps/AppImporter.kt`
-- `save` replaces `app.html`, then `app.json`. On an update, if the second write fails, the import says not saved, but the app now runs the new HTML under the old name and description. The spec says a failed import changes nothing.
-- Possible direction: write both temp files first, then move both. Or soften the spec for updates.
-- Acceptance: a `FileAppStoreTest` where the `app.json` write fails on an update, and `read(id)` still gives the old HTML.
-
-## Issue 32: Re-importing an app while it is being deleted says "Updated", then the app is gone (Low)
-
-Status: OPEN. Identified: 2026-12-05. Effort: Small.
-
-- Files: `ui/main/MainViewModel.kt` (`confirmDelete`, `import`), `apps/AppImporter.kt`, `apps/FileAppStore.kt`
-- `confirmDelete` hides the app, wipes its data (up to 10 s), then deletes its folder. During the wipe, `AppImporter.save` still finds the app in `store.list()`, saves into the same folder, and reports an update. Then the delete removes it. `save` does not take the lock `delete` takes, so the two at once can also leave a folder with only some files.
-- To see it: a test whose wipe waits on a `CompletableDeferred`. Confirm the delete, import the same folder, release the wipe: the result is `isUpdate = true` and `read(id)` is null.
-- Possible direction: block import while a delete runs, or treat an app being deleted as not there.
-- Acceptance: that test ending with the imported app listed.
-
 ## Issue 31: Opening an app while WebView is missing or updating crashes Any (Low)
 
 Status: OPEN. Identified: 2026-12-05. Effort: Small.
@@ -166,16 +108,6 @@ Status: OPEN. Identified: 2026-12-05. Effort: Small.
 - Not reproduced on a device.
 - Possible direction: catch `RuntimeException` around `lock()` and treat it as `CannotKeepOffline`, or a new state. Do the same for the WebView constructor.
 - Acceptance: an `AppViewModel` test with a `NetworkLock` that throws, ending in that state.
-
-## Issue 30: A huge bridge or error message can run Any out of memory (Low)
-
-Status: OPEN. Identified: 2026-12-05. Effort: Small.
-
-- Files: `runtime/AppWebView.kt`, `runtime/BridgeMessages.kt`, `runtime/BridgeHttp.kt`
-- The 1 MB body limit is checked only after the whole message is a Java string, parsed into a JSON tree, and turned into bytes. A page that posts a fetch with a body of about 100 million characters makes several copies of hundreds of MB. `docs/technical-details.md` says no app can take Any down.
-- Not reproduced: whether a phone's heap survives it.
-- Possible direction: reject a message longer than about 1.5 million characters before parsing, answering `too-big` if its ID can be read.
-- Acceptance: a JVM test that an oversized message gets `too-big` without being parsed, and a device test that Any survives one.
 
 ## Issue 29: Page dialogs do not name the app, so a page can pose as Any (Low)
 

@@ -56,3 +56,59 @@ Status: NO FIX PLANNED. Identified: 2026-12-05. Decided: 2026-12-05.
 - `isNotThisDevice` finds the phone's own addresses through `NetworkInterface`, which lists unicast addresses only. While the phone is a hotspot, Linux also gives it the subnet-router anycast address of each IPv6 prefix it serves (the prefix with the last 64 bits zero). That address looks public, so even an unmarked host resolving to it passes. Also, `ipv4Inside` does not read the local NAT64 prefix `64:ff9b:1::/48` or a network's own NAT64 prefix, so a marked host can reach the phone's own IPv4 in those forms, if a translator on the LAN sends the traffic back. Untested: nobody has checked that the phone answers TCP on the anycast address.
 - Risk: calls are HTTPS only, with certificates always checked. A service on the phone has no trusted certificate for the app's host, so the handshake fails before any request is sent. An app can still tell an open port (`failed`) from a closed one (`offline`), so it can scan the phone's ports. Only services listening on all addresses answer, and every device on the hotspot can reach those anyway.
 - Decision: accept it. A test needs a fake for `NetworkInterface` and a check on a phone with its hotspot on, which costs more than a port scan is worth. Reopen if the bridge ever allows plain HTTP, or trusts certificates the user installed: then an app could send requests to the phone's services and read the answers. The fix then: also block an IPv6 address with the last 64 bits zero whose prefix matches one of the phone's own (`InterfaceAddress.networkPrefixLength`), and check the phone's own IPv4 inside `64:ff9b:1::/48` and the network's NAT64 prefix. Test that a marked and an unmarked host at the anycast address get `private-address`.
+
+## Issue 30: A huge bridge or error message can run Any out of memory
+
+Status: NO FIX PLANNED. Identified: 2026-12-05. Decided: 2026-12-05.
+
+- Files: `runtime/AppWebView.kt`, `runtime/BridgeMessages.kt`, `runtime/BridgeHttp.kt`
+- The 1 MB body limit is checked only after a message is a string, parsed, and turned into bytes. A page that posts about 100 million characters makes copies of hundreds of MB. Unconfirmed whether a phone's heap survives it. The worst case is that Any restarts.
+- Decision: accept it. Only an app written to attack Any would send this, and apps come from the owner. Reopen with issue 17. The fix then: reject a message over about 1.5 million characters before parsing, answering `too-big` if its ID can be read.
+
+## Issue 32: Re-importing an app while it is being deleted says "Updated", then the app is gone
+
+Status: NO FIX PLANNED. Identified: 2026-12-05. Decided: 2026-12-05.
+
+- Files: `ui/main/MainViewModel.kt`, `apps/AppImporter.kt`, `apps/FileAppStore.kt`
+- `confirmDelete` hides the app and wipes its data (up to 10 s) before deleting its folder. An import of the same folder in that window finds the app, saves into its folder, and reports an update. Then the delete removes it.
+- Decision: accept it. It takes re-importing an app within seconds of deleting it, and importing again fixes it. Reopen if Sync installs apps in the background, where this could happen without the user. The fix then: block import while a delete runs, or treat an app being deleted as not there, and have `FileAppStore.save` take the lock `delete` takes.
+
+## Issue 33: A failed update can leave the new HTML with the old `app.json`
+
+Status: NO FIX PLANNED. Identified: 2026-12-05. Decided: 2026-12-05.
+
+- Files: `apps/FileAppStore.kt` (`save`)
+- `save` replaces `app.html`, then `app.json`. If the second write fails on an update, the app runs the new HTML under the old name. The spec says a failed import changes nothing.
+- Decision: accept it. It needs the disk to fail between two writes, and importing again fixes it. Reopen if apps gain more files, or the store holds data a partial write could lose. The fix then: write both temp files, then move both.
+
+## Issue 34: A sample copy that fails partway makes duplicate samples on the next launch
+
+Status: NO FIX PLANNED. Identified: 2026-12-05. Decided: 2026-12-05.
+
+- Files: `apps/SampleApps.kt`
+- Each sample gets a new random ID, and the copied marker is written only after all six. If one fails, such as with a full disk on first launch, the next launch copies all six again.
+- Decision: accept it. It needs a failure on first launch, and the extra copies can be deleted. Reopen if samples are updated or added in later versions. The fix then: a marker per sample, or fixed IDs.
+
+## Issue 36: A bad date in a stored `app.json` may crash the app list
+
+Status: NO FIX PLANNED. Identified: 2026-12-05. Decided: 2026-12-05.
+
+- Files: `apps/FileAppStore.kt` (`readInfo`)
+- `readInfo` catches `IOException` and `SerializationException`. A `created` that cannot parse may throw a plain `IllegalArgumentException`, which would crash the list on every launch. Unconfirmed.
+- Decision: accept it. Any writes these files itself, so it takes a hand edit of app storage. Reopen if anything other than Any writes them, such as Sync. The fix then: catch `IllegalArgumentException`, the parent of `SerializationException`.
+
+## Issue 37: Two equal dialogs in a row can share state
+
+Status: NO FIX PLANNED. Identified: 2026-12-05. Decided: 2026-12-05.
+
+- Files: `ui/app/AppScreen.kt` (`key(question)`), `ui/app/BridgeDialogs.kt`, `ui/app/JsDialog.kt`
+- Dialog state is keyed by equality. If the same question returns within one frame of closing, the old dialog stays, with its box still ticked or a prompt's earlier text. Unconfirmed.
+- Decision: accept it. The timing is near impossible, and the user still sees and answers the dialog. Reopen if it is seen. The fix then: give each question and page dialog an ID and key on that.
+
+## Issue 38: A configuration change while Any is in the background may leave timers running
+
+Status: NO FIX PLANNED. Identified: 2026-12-05. Decided: 2026-12-05.
+
+- Files: `ui/app/AppScreen.kt`
+- `onRelease` resumes timers for the whole process. If the activity is recreated while stopped, such as for dark mode, the new WebView may never be paused. Unconfirmed.
+- Decision: accept it. It is rare and costs a little battery. Reopen if an app's background work is seen to matter. The fix then: in the factory, pause the new WebView when the lifecycle is below `STARTED`.
