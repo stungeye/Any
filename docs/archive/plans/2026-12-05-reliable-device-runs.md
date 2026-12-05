@@ -1,6 +1,6 @@
 # Plan: Reliable device runs
 
-Status: ACCEPTED 2026-12-05. All phases approved; finishing the plan is next.
+Status: COMPLETE 2026-12-05.
 
 ## Goal
 
@@ -84,7 +84,8 @@ Findings (full notes in git history, commit 455cef6):
 - 2026-12-05: Open question 8 settled: the emulator's process ID joins the boot ID check.
 - 2026-12-05: Phase 2 built: `tools/device.ps1 test`. Docs now say to run it.
 - 2026-12-05: Phase 2 approved by the human. `CLAUDE.md` now says to run `test` for device tests.
+- 2026-12-05: docs tidied, and the plan archived.
 
 ## Handoff
 
-Both phases are approved. Next: finish the plan (`docs/feature-forge.md`, step 7) once the human accepts the whole plan as done. Tidy the docs it changed (`docs/build-and-release.md`, `docs/feature-forge.md`, `CLAUDE.md`), show the human the cuts, then archive the plan.
+None. The plan is complete.
