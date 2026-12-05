@@ -78,10 +78,14 @@ function Test-Attached {
     (adb -s $Device get-state 2>$null) -eq 'device'
 }
 
-# True while the emulator runs, even before adb lists it as a device.
+# Found while the emulator runs, even before adb lists it as a device.
+function Get-EmulatorProcess {
+    Get-CimInstance Win32_Process -Filter "Name LIKE 'qemu-system%'" |
+        Where-Object { $_.CommandLine -like "*$Avd*" }
+}
+
 function Test-EmulatorRunning {
-    [bool](Get-CimInstance Win32_Process -Filter "Name LIKE 'qemu-system%'" |
-        Where-Object { $_.CommandLine -like "*$Avd*" })
+    [bool](Get-EmulatorProcess)
 }
 
 function Get-BootId {
@@ -95,8 +99,7 @@ function Get-DeviceRun {
     if (-not $bootId) { $bootId = 'none (not reachable)' }
     $run = "boot ID $bootId"
     if ($Device -eq $Emulator) {
-        $process = Get-CimInstance Win32_Process -Filter "Name LIKE 'qemu-system%'" |
-            Where-Object { $_.CommandLine -like "*$Avd*" }
+        $process = Get-EmulatorProcess
         $processId = if ($process) { $process.ProcessId } else { 'none' }
         $run += ", emulator process $processId"
     }
