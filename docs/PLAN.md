@@ -84,14 +84,18 @@ Core rules: *Each app runs in its own origin* (a new app gets `AppId.random()`: 
 - [x] `apps/App.kt`, `FileAppStore`: `App` gains `spec: String?`, kept as `spec.md` in the app's folder, written before `app.json`. No `spec.md` reads as null. JVM tests first: round-trip, missing file, saving with null deletes an old one.
 - [x] `apps/AppImporter.kt`: fetch `spec.md` too. Not found means none; over 100 KB fails the import. JVM tests first with `MockWebServer`.
 - [x] `assets/samples/*/spec.md`: a spec for each of the six samples, in the form of the example in `generator.md`. `SampleApps` copies it. JVM test first in `SampleAppsTest`. Phones that already copied the samples do not get them.
-- [ ] `assets/generator/system.md`: the prompt above.
-- [ ] `generator/` (new package): `GeneratorReply` reads tagged blocks into a new app's files, or a check failure: a block missing, `app.json` without a name, a whole page, over 1 MB. JVM tests first, one per failure, plus text around the blocks and a `` ``` `` fence round them.
-- [ ] `generator/Generator.kt`: builds the request (system prompt, the user's words), streams the reply from `LlmClient` with progress, checks it, and saves a new app with `AppId.random()` and empty grants. A failed call, a reply cut off by the token limit, or a failed check saves nothing and says why. Cancelling saves nothing. JVM tests first with `FakeLlm` and `FakeAppStore`.
+- [x] `assets/generator/system.md`: the prompt above.
+- [x] `generator/` (new package): `GeneratorReply` reads tagged blocks into a new app's files, or a check failure: a block missing, `app.json` without a name, a whole page, over 1 MB. JVM tests first, one per failure, plus text around the blocks and a `` ``` `` fence round them.
+- [x] `generator/Generator.kt`: builds the request (system prompt, the user's words), streams the reply from `LlmClient` with progress, checks it, and saves a new app with `AppId.random()` and empty grants. A failed call, a reply cut off by the token limit, or a failed check saves nothing and says why. Cancelling saves nothing. JVM tests first with `FakeLlm` and `FakeAppStore`.
 
 Findings:
 
 - 2026-12-05: `RunAppTest.goingToTheBackground_hidesThePage_andComingBack_showsIt` passes on the emulator: the page sees `hidden` when Any stops and `visible` when it starts. The prompt keeps "pause sound on `visibilitychange`".
 - An import whose `spec.md` is over 100 KB fails with its own message, "spec.md is over 100 KB." (`ImportProblem.SPEC_TOO_BIG`).
+- `system.md` covers making an app only. Phase 2 adds the change reply (`<edit>` blocks) and "keep saved data readable", which only a change needs.
+- `parseNewApp` also takes a code fence off the inside of a block, not just round the blocks: LLMs do both. A block starts at the last opening tag before its closing tag, so intro text that names a tag is not taken for the block. A blank block counts as missing. A guard test checks that `system.md` asks for each block the parser reads.
+- `Generator.make` is a cold `Flow<MakeEvent>`: `Progress(characters)`, then `Made(info)` or `Failed(MakeFailure)`. `MakeFailure` is `CallFailed(error, providerMessage)`, `CutOff`, `Refused` (the provider stopped with `CONTENT_FILTER`), `BadReply(problem)`, or `NotSaved`. It is not built in `AnyApplication` yet; 1b wires it.
+- Code review (a subagent, `/code-review` high): no problems with the core rules. Fixed test-first: a tag named before the blocks, refusals, blank blocks, a fence closing on the last line, and a `null` field in `app.json` (now read as left out, for imports too). The prompt now gives `any.fetch`'s plain result, the headers apps may not set, the time limits, and that the page may start again at any time. Logged as Issue 47: a generated `spec.md` has no size limit. Not fixed: an unreadable `spec.md` makes the app unreadable (rare, and not worth a rule).
 
 #### Checkpoint 1b: The New app screen
 
@@ -147,12 +151,18 @@ Core rules: none new.
 
 ## Handoff
 
-Planning is done and the plan is accepted. Every question is decided (Open questions 1 to 13). The spec changes are written, marked *(planned)*: `docs/spec/generator.md` (new), and short changes in `runtime.md`, `bridge.md`, and `overview.md`.
+Checkpoint 1a is done and committed: `spec.md` in the app format (store, import, the six samples), the `visibilitychange` device test (it passes), `assets/generator/system.md`, and the `generator/` package (`parseNewApp` in `GeneratorReply.kt`, `Generator.make`). See the Checkpoint 1a findings for the shapes 1b builds on.
+
+Next: Checkpoint 1b, the New app screen. Follow `docs/feature-forge.md` from step 1 for it (the change-cost check first).
+
+- Build one `Generator` in `AnyApplication`, from `Llm.client`, the `AppStore`, and the asset reader already there, and pass it through `MainActivity` to `MainNavigation` like the other pieces.
+- The ViewModel collects `Generator.make` in `viewModelScope`. Tokens shown are `characters / 4`, as "about". `MakeFailure.CutOff` shows the cut-off message; `CallFailed` maps its `LlmError` as `ui/model/TestSection.kt` does; `Refused`, `BadReply`, and `NotSaved` need words of their own (`TestSection.kt` has words for a filtered reply).
+- When done, the 1b Docs task removes the last Phase 1 *(planned)* markers: New app in `runtime.md`, and the making rules and the failure rules in `generator.md`.
 
 Gotchas:
 
 - `LlmClient` streams text only, with no thinking events, so a thinking model shows nothing but time for a while.
 - A saved model's token limit is 16,000 unless changed. A whole app with thinking may run past it; the cut-off message covers that.
+- `MainViewModel` reads the app list only at start and after a delete or import, so today a made app would be missing from the list on Back. 1b must make the list read the apps again when it shows. That also covers Stop landing in the moment after the reply passed its checks, when the app may already be saved.
 - Error hook places: `parsePageError` today drops each frame's place. Phase 3 keeps them, turned into lines in `app.html`.
-
-First step of Phase 1: follow `docs/feature-forge.md`. Write the `visibilitychange` device test and run it with `.\tools\device.ps1 test`. If the page does not see `hidden` when Any stops, stop and ask the human before writing the prompt.
+- In Git Bash, a quoted heredoc fed to Python still lost backslashes in this session (`\\n` became a newline). Use the Edit tool for text with backslashes.

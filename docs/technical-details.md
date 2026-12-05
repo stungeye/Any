@@ -25,6 +25,9 @@ The main screen lists apps from `AppStore`, and the App screen runs one in a Web
 | `SampleApps`       | `apps/SampleApps.kt`    | Copies the samples from `assets/samples/` on first launch |
 | `GitHubFolder`     | `apps/GitHubFolder.kt`  | Reads a GitHub folder URL, writes it one way, and gives its files' raw URLs |
 | `AppImporter`      | `apps/AppImporter.kt`   | Fetches a folder's `app.json`, `app.html`, and `spec.md` if it has one, checks them, and saves a new app or updates the one from the same folder |
+| `Generator`        | `generator/Generator.kt` | Asks a saved model to write a new app, streams its reply with progress, checks it, and saves it with a new ID and no grants |
+| `GeneratorReply`   | `generator/GeneratorReply.kt` | Reads the reply's tagged blocks into an app's files, or the check that failed |
+| Generator prompt   | `assets/generator/system.md` | The system prompt: the app format, the page's limits, styling, the bridge, and the reply's blocks |
 | App page           | `runtime/AppPage.kt`    | Builds the whole page: Any's shell, the theme's colours as `--any-*` CSS variables, and the app's fragment |
 | `AppRequests`      | `runtime/AppRequests.kt` | The app's origin, the answer to every request its page makes (the page, the base CSS, or 404), and the CSP header sent with each |
 | App WebView        | `runtime/AppWebView.kt` | Builds a WebView for one app: its settings, request interceptor, navigation block, the script that removes WebRTC, and the hooks for dialogs, errors, and crashes |

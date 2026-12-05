@@ -35,7 +35,7 @@ data class AppManifest(
     companion object {
         /**
          * The manifest in [text], or null if it does not parse or has no name. Other fields, such
-         * as an `id`, are ignored: only Any assigns IDs.
+         * as an `id`, are ignored: only Any assigns IDs. A field that is null reads as left out.
          */
         fun parse(text: String): AppManifest? {
             val manifest =
@@ -47,7 +47,10 @@ data class AppManifest(
             return manifest.takeIf { it.name.isNotBlank() }
         }
 
-        private val MANIFEST_JSON = Json { ignoreUnknownKeys = true }
+        private val MANIFEST_JSON = Json {
+            ignoreUnknownKeys = true
+            coerceInputValues = true
+        }
     }
 
     /** Any's copy, written for the current shell. */

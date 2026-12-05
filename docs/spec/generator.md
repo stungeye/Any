@@ -32,7 +32,7 @@ The spec of an app:
 
 Checks and failures:
 
-- Nothing is saved unless the reply passes every check: it has every part, `app.json` parses and has a name, and `app.html` is a fragment (no `<!doctype` or `<html>`) under 1 MB. *(planned)*
+- Nothing is saved unless the reply passes every check: it has every part, `app.json` parses and has a name, and `app.html` is a fragment (no `<!doctype` or `<html>`) under 1 MB.
 - A change's edits apply all or none. If one does not match the current `app.html` exactly once, Any asks the LLM once more, saying which failed. If that fails too, nothing changes. *(planned)*
 - A failed call, a failed check, or Stop saves nothing. The screen says why, and keeps what the user typed. *(planned)*
 - A reply cut off by the model's token limit says: "The reply was cut off by the model's token limit. Raise it in Settings and try again." *(planned)*
@@ -40,9 +40,9 @@ Checks and failures:
 
 What the prompt tells the LLM about apps:
 
-- The app format and the page's limits (`runtime.md`), and the bridge (`bridge.md`). Never name or suggest a model. *(planned)*
-- Measure elapsed time from `Date.now()`, not by counting timer ticks, because Any pauses an app's timers in the background. *(planned)*
-- Pause sound when the page is hidden (`visibilitychange`), because Any only mutes it. *(planned)*
+- The app format and the page's limits (`runtime.md`), and the bridge (`bridge.md`). Never name or suggest a model.
+- Measure elapsed time from `Date.now()`, not by counting timer ticks, because Any pauses an app's timers in the background.
+- Pause sound when the page is hidden (`visibilitychange`), because Any only mutes it.
 - On a change, keep saved data readable: keep storage keys and formats, or move old data to the new form. *(planned)*
 
 ## Contracts
