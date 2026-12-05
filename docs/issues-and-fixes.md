@@ -2,7 +2,7 @@
 
 Open issues only. Each entry gives just enough context to fix it without repeating the investigation. Fix one with a mend brief from `docs/mind-meld.md`, or schedule it in a plan.
 
-Next issue number: 27. Numbers are never reused.
+Next issue number: 28. Numbers are never reused.
 
 Statuses:
 
@@ -46,3 +46,12 @@ Status: OPEN. Identified: 2026-12-05. Effort: Small.
 - Found in Phase 3's code review, not tested. `isNotThisDevice` blocks the phone's own addresses through `NetworkInterface`, which lists unicast addresses only. While the phone is a hotspot, Linux also gives it the subnet-router anycast address of each IPv6 prefix it serves (the prefix with the last 64 bits zero). That address looks public, so even an unmarked host resolving to it passes, if a TCP connection to it is answered. Also, `ipv4Inside` does not read the local NAT64 prefix `64:ff9b:1::/48` or a network's own NAT64 prefix, so the phone's own IPv4 address in those forms is not seen as its own. That needs a translator on the LAN to send traffic back in.
 - Possible direction: also block an IPv6 address with the last 64 bits zero whose prefix matches one of the phone's own (`InterfaceAddress.networkPrefixLength`). First check on a phone with its hotspot on whether such a connection is answered at all.
 - Acceptance: a test that a marked and an unmarked host at the phone's subnet-router anycast address get `private-address`.
+
+## Issue 27: The emulator boot wait fails in Windows PowerShell (Low)
+
+Status: OPEN. Identified: 2026-12-04. Effort: Small.
+
+- Files: `docs/build-and-release.md` (Devices)
+- Windows PowerShell 5.1 drops the double quotes inside the single-quoted `adb shell` script. While the emulator is still booting, `getprop` prints nothing, the test becomes `[ != 1 ]`, the shell prints `[: 1: unexpected operator`, and the command returns before Android has booted. Seen on 2026-12-04 when starting the emulator for Issue 25.
+- Possible direction: a script with no inner double quotes, such as `while [ x$(getprop sys.boot_completed) != x1 ]; do sleep 2; done`. Try it from PowerShell 5.1 on an emulator that is still booting.
+- Acceptance: run from PowerShell 5.1 right after `android emulator start`, the command returns only once `getprop sys.boot_completed` is `1`.
