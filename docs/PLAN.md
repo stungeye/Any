@@ -1,0 +1,71 @@
+# Plan: Reliable device runs
+
+Status: DRAFT 2026-12-05.
+
+## Goal
+
+One script gets a device ready and runs the device tests on it. It either works or stops with a clear reason. It never reports a pass when no tests ran, or when the emulator was not ready or rebooted during the run.
+
+## Constraints
+
+- Windows PowerShell 5.1, the shell agents use. No PowerShell 7, no new Gradle plugins.
+- In scope: the boot wait (issue 27), PowerShell dropping quotes in `adb shell`, runs that pass with 0 tests, and sessions sharing the emulator.
+- Out of scope, kept as notes in `docs/build-and-release.md`: a slow emulator making tests time out (issue 25 fixed the main cause), the keyboard's stylus tutorial, and the phone locking during a run.
+- Sessions take turns on one emulator. No emulator per session: each costs gigabytes of memory.
+- The lock covers only what the script does. Installing a demo build or the smoke test by hand is not locked.
+- No change to the app or its tests.
+
+## Spec changes
+
+None. This is tooling.
+
+## Starting point
+
+- `docs/build-and-release.md` (Devices) gives the start command, a boot wait that fails from PowerShell 5.1 (issue 27), and five gotchas for agents to remember. It was rewritten three times on 2026-12-03 and 2026-12-04.
+- `tools/screen.ps1` is the pattern: a `param` block, `-Device` defaulting to `emulator-5554`, `adb` calls with no quoted device scripts.
+- `connectedDebugAndroidTest` runs in `:app` and `:llm`. Each writes `<module>/build/outputs/androidTest-results/connected/debug/TEST-*.xml`, whose `testsuites` element has a `tests` count. A one-class run names `:app` only.
+- `android emulator start` says it returns once the emulator is ready. A test boot on 2026-12-04 showed its end is reported.
+- `adb shell cat /proc/sys/kernel/random/boot_id` changes on every boot, so the script can tell if the device rebooted during a run.
+- `docs/feature-forge.md` (Verify) and the release steps in `docs/build-and-release.md` say to run `connectedDebugAndroidTest`.
+
+## Phases
+
+### Phase 1: A ready device
+
+Goal: `.\tools\device.ps1 ready` returns only once the device has booted, and sessions take turns.
+Needs from the human: none.
+Core rules: none.
+
+- [ ] `tools/device.ps1 ready`: if `-Device` is the emulator and it is not attached, start `Medium_Phone_API_36.1`. Then wait in PowerShell until `adb shell getprop sys.boot_completed` prints `1`, with a 5-minute limit. No quoted script goes to the device. Check: the emulator keeps running after the script ends, when run from the agent's PowerShell tool.
+- [ ] A lock, held while the script works. A second session waits for it, prints which folder holds it, and gives up after 5 minutes. A lock left by a killed process frees itself.
+- [ ] Docs: the Devices section says to run `ready`, and states the rule behind issue 27 once: loop in PowerShell, never send a quoted script through `adb shell`. Close issue 27.
+- [ ] Manual checks, recorded under the phase: a cold boot, an emulator already booted, the phone with `-Device`, and two sessions at once.
+
+### Phase 2: Honest test runs
+
+Goal: `.\tools\device.ps1 test` fails unless tests really ran on a device that stayed up.
+Needs from the human: none.
+Core rules: none.
+
+- [ ] `tools/device.ps1 test [-Class <name>]`: takes the lock, runs `ready`, then `connectedDebugAndroidTest` with `ANDROID_SERIAL` set to `-Device`. With `-Class`, it runs `:app` only.
+- [ ] It fails if a module that ran wrote no `TEST-*.xml` or a total of 0 tests, or if the boot ID changed during the run. It deletes the old result files first, so stale ones cannot pass.
+- [ ] Docs: `docs/build-and-release.md` (commands, Devices, release steps) and `docs/feature-forge.md` (Verify) say to run `test`. Cut the gotchas the script now handles.
+- [ ] Manual checks, recorded under the phase: a full run, a one-class run, a filter that matches no class, and a reboot during a run.
+
+## Open questions
+
+1. Decided 2026-12-05: "done" means one command that gives a ready device or stops with a reason, and a test run that fails on 0 tests or a reboot.
+2. Decided 2026-12-05: in scope are the boot wait, the quotes, 0-test runs, and sharing. Slowness, the stylus tutorial, and the phone locking stay as notes.
+3. Decided 2026-12-05: one script, `tools/device.ps1`, following `tools/screen.ps1`, with `ready` and `test`.
+4. Decided 2026-12-05: sessions take turns through a lock.
+5. Decided 2026-12-05: no Pester. Proof is manual checks recorded in the plan.
+6. Open: should the script also cold-restart the emulator (`restart`), under the lock? Issue 25 needed a cold boot to clear a bogged emulator, and a restart is how one session breaks another's run. Suggested: yes, in Phase 1.
+7. Open: when another session holds the lock, wait or stop at once? Suggested: wait up to 5 minutes, printing who holds it, then stop.
+
+## Progress log
+
+- 2026-12-05: Draft started from the issue 27 discussion. First round of questions answered.
+
+## Handoff
+
+Planning. The first round of questions is answered (Open questions 1 to 5). Next: get answers to 6 and 7, then ask the human to confirm the mind meld and review the plan.

@@ -31,7 +31,7 @@ Kotlin paths below are relative to `app/src/main/kotlin/com/stungeye/any/` unles
 
 ## Issue 27: The emulator boot wait fails in Windows PowerShell (Low)
 
-Status: OPEN. Identified: 2026-12-04. Effort: Small.
+Status: PLANNED (Phase 1). Identified: 2026-12-04. Effort: Small.
 
 - Files: `docs/build-and-release.md` (Devices)
 - Windows PowerShell 5.1 drops the double quotes inside the single-quoted `adb shell` script. While the emulator is still booting, `getprop` prints nothing, the test becomes `[ != 1 ]`, the shell prints `[: 1: unexpected operator`, and the command returns before Android has booted. Seen on 2026-12-04 when starting the emulator for Issue 25.
