@@ -179,10 +179,12 @@ Grows with the app. Run on a device before each release. `tools/screen.ps1` can 
 
 1. Launch the app on a fresh install: the main screen shows "Any" in the top bar, and lists Chat, Grid Flip, Home, Tally, To-do, and Weather, each with a description.
 2. Tap Tally: it opens under a top bar that says "Tally", in Any's colours. Tap the count twice, go back, and open it again: it shows 2. Rotate the phone: it still shows 2.
-3. Open a sample's row menu and tap Delete: the confirm names it. Delete removes it from the list.
-4. Tap the import button and paste `https://github.com/stungeye/Any/tree/main/app/src/main/assets/samples/tally`: "Imported Tally." shows, and a new Tally row is listed. Open it: it counts. Import the same URL again: "Updated Tally." shows, and no row is added. Delete the imported Tally.
-5. Tap the gear: Settings opens. Back returns to the main screen.
-6. Add each provider below with a made-up key (never a real one), then a model on it at Low. Open the model and tap Test: it says "The provider did not accept the key." This checks that R8 kept what each call needs. Delete the provider afterwards.
+3. Open Weather, type a place such as London, and tap Find: it asks "Let Weather reach `geocoding-api.open-meteo.com`?". Tap Allow, then a place in the list: it asks the same for `api.open-meteo.com`. Tap Allow: the weather now and for the next few days shows. This checks that R8 kept what `any.fetch` needs.
+4. Open Grid Flip's row menu and tap Delete: the confirm names it. Delete removes it from the list.
+5. Tap the import button and paste `https://github.com/stungeye/Any/tree/main/app/src/main/assets/samples/tally`: "Imported Tally." shows, and a new Tally row is listed. Open it: it counts. Import the same URL again: "Updated Tally." shows, and no row is added. Delete the imported Tally.
+6. Tap the gear: Settings opens. Back returns to the main screen.
+7. Add each provider below with a made-up key (never a real one), then a model on it at Low. Open the model and tap Test: it says "The provider did not accept the key." This checks that R8 kept what each call needs. Delete each provider afterwards, except Claude, which step 8 uses.
    - Claude, with `claude-haiku-5-5`.
    - OpenAI, with `gpt-5-mini`. The form fills in `https://api.openai.com/v1`.
    - Gemini, with `gemini-3.8-flash`. The form fills in `https://generativelanguage.googleapis.com/v1`. Gemini answers a bad key with status 400, so this checks that it is read as one.
+8. Open Chat and send "Hi": it asks "Which model should Chat use?". Tap Use with the Claude model: the chat says "The provider did not accept the key." This checks that R8 kept what `any.llm` needs. Then delete the Claude provider.
