@@ -1,6 +1,6 @@
 # Plan: Reliable device runs
 
-Status: DRAFT 2026-12-05.
+Status: ACCEPTED 2026-12-05. Phase 1 is next.
 
 ## Goal
 
@@ -66,7 +66,8 @@ Core rules: none.
 ## Progress log
 
 - 2026-12-05: Draft started from the issue 27 discussion. All questions answered.
+- 2026-12-05: Mind meld confirmed and plan accepted.
 
 ## Handoff
 
-Planning. All open questions are decided. Next: the human confirms the mind meld and reviews the plan. Once accepted, set the status to `ACCEPTED`, commit as `[docs] Plan reliable device runs`, and start Phase 1 in a fresh session.
+Phase 1 is next; nothing is built. Follow `docs/feature-forge.md`. Read `tools/screen.ps1` for the script's style and the Devices section of `docs/build-and-release.md` for what the script replaces. First step: write `tools/device.ps1 ready` and try it on an emulator that is not running. Check early that the emulator keeps running after the script ends when run from the agent's PowerShell tool; if not, start it detached with `Start-Process`. Another session may be using the emulator now, so check `adb devices` and ask the human before stopping or restarting it.
