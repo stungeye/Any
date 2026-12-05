@@ -13,13 +13,13 @@ import com.stungeye.llm.SavedModel
 import com.stungeye.llm.SavedModelId
 import com.stungeye.llm.SettingsSnapshot
 import java.io.IOException
-import java.net.URI
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 /**
  * Settings and keys that fail or wait on demand. Like the real ones, a new host loses the key, and
@@ -155,7 +155,10 @@ class FakeLlm {
         if (key != null) savedKeys[provider.id] = key
     }
 
-    /** Saves or replaces [model]. Like the real one, the first model becomes the default. */
+    /**
+     * Saves or replaces [model]. Like the real one, a model saved when there are none becomes the
+     * default.
+     */
     fun addModel(model: SavedModel) {
         val old = snapshot.value
         val models =
@@ -164,7 +167,8 @@ class FakeLlm {
             } else {
                 old.models + model
             }
-        snapshot.value = old.copy(models = models, defaultModelId = old.defaultModelId ?: model.id)
+        val first = model.id.takeIf { old.models.isEmpty() }
+        snapshot.value = old.copy(models = models, defaultModelId = old.defaultModelId ?: first)
     }
 
     private suspend fun startChange() {
@@ -183,8 +187,9 @@ private fun SettingsSnapshot.withModels(models: List<SavedModel>) =
         defaultModelId = defaultModelId?.takeIf { id -> models.any { it.id == id } },
     )
 
+/** As the library reads it: the host as OkHttp, which makes the calls, reads it. */
 private val Provider.host: String?
-    get() = runCatching { URI(baseUrl).host?.lowercase() }.getOrNull()
+    get() = baseUrl.toHttpUrlOrNull()?.host
 
 fun testProvider(
     id: String = "p1",

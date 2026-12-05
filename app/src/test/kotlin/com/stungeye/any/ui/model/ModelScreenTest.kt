@@ -186,6 +186,13 @@ class ModelScreenTest {
     }
 
     @Test
+    fun whileAskingToDelete_namesTheSavedModel_notTheTypedName() {
+        show(editing.copy(name = "Typed", askingToDelete = true))
+
+        composeTestRule.onNodeWithText("Delete Fast?").assertIsDisplayed()
+    }
+
+    @Test
     fun whileAskingToDelete_cancelSaysNo() {
         show(editing.copy(askingToDelete = true))
 

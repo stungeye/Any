@@ -59,7 +59,7 @@ class ProviderViewModel(
     }
 
     fun changeKey(key: TypedKey) = edit { form ->
-        if (key == form.key) form else form.copy(key = key, keyIsBlank = false)
+        if (key == form.key) form else form.copy(key = key, keyIsBlank = false, keyHasSpace = false)
     }
 
     fun ask(question: ProviderQuestion) = edit { form -> form.copy(asking = question) }
@@ -79,9 +79,16 @@ class ProviderViewModel(
         val provider = Provider(id, form.name.trim(), form.type, form.baseUrl.trim())
         val problems = provider.problems()
         val keyIsBlank = form.key.value.isNotEmpty() && form.key.value.isBlank()
-        if (problems.isNotEmpty() || keyIsBlank) {
+        // The library refuses to send such a key, so saving it would only fail later.
+        val keyHasSpace = form.key.value.trim().any { it.isWhitespace() }
+        if (problems.isNotEmpty() || keyIsBlank || keyHasSpace) {
             mutableState.value =
-                form.copy(problems = problems, keyIsBlank = keyIsBlank, failure = null)
+                form.copy(
+                    problems = problems,
+                    keyIsBlank = keyIsBlank,
+                    keyHasSpace = keyHasSpace,
+                    failure = null,
+                )
             return
         }
         change(ProviderFailure.PROVIDER_NOT_SAVED) { busy ->

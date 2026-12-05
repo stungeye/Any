@@ -235,6 +235,13 @@ class ProviderScreenTest {
         field("Key").assert(hasText("The key is only spaces"))
     }
 
+    @Test
+    fun providerScreen_keyWithASpaceInside_saysWhy() {
+        show(newForm.copy(keyHasSpace = true))
+
+        field("Key").assert(hasText("The key has a space or line break in it. Paste it again."))
+    }
+
     // Saving and failures
 
     @Test

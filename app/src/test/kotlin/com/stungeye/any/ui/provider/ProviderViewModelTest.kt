@@ -400,6 +400,40 @@ class ProviderViewModelTest {
         assertEquals(0, llm.changes)
     }
 
+    // A key pasted from a wrapped terminal can hold a line break. The library would never send it.
+    @Test
+    fun save_withAKeyWithASpaceInside_saysWhy_andStoresNothing() = runTest {
+        val viewModel = addingValid()
+        viewModel.changeKey(TypedKey("made-up key-1234567890"))
+
+        save(viewModel)
+
+        assertTrue(viewModel.form.keyHasSpace)
+        assertEquals(0, llm.changes)
+    }
+
+    @Test
+    fun save_withAKeyWithALineBreakInside_saysWhy_andStoresNothing() = runTest {
+        val viewModel = addingValid()
+        viewModel.changeKey(TypedKey("made-up-key\n1234567890"))
+
+        save(viewModel)
+
+        assertTrue(viewModel.form.keyHasSpace)
+        assertEquals(0, llm.changes)
+    }
+
+    @Test
+    fun changingTheKey_clearsTheSpaceProblem() = runTest {
+        val viewModel = addingValid()
+        viewModel.changeKey(TypedKey("made-up key"))
+        save(viewModel)
+
+        viewModel.changeKey(TypedKey(TEST_KEY))
+
+        assertFalse(viewModel.form.keyHasSpace)
+    }
+
     @Test
     fun changingTheName_clearsOnlyItsProblem() = runTest {
         val viewModel = adding()

@@ -1,6 +1,6 @@
 # Plan: Review fixes
 
-Status: ACCEPTED 2026-12-05. Phase 2 is next.
+Status: Phase 2 awaiting review.
 
 ## Goal
 
@@ -60,12 +60,14 @@ Goal: the test fake follows the library's rules, and the model and provider form
 Needs from the human: nothing; Open questions 4 to 6 are decided.
 Core rules: none changes. Issue 42 touches key handling; the existing key tests (`KeyLeakTest`, `typedKey_isLostWhenAndroidKillsTheApp`, the device key-field tests) must stay green.
 
-- [ ] Issue 44, first, so the later tests run on a fake that matches the library: write fake tests that deleting the default and saving another model leaves no default, and that an underscore host reads as the library reads it. Then fix `FakeLlm`. Acceptance: the tests pass, and no other app test changes outcome (or each that does is explained).
-- [ ] Issue 39: write the `ModelViewModel` test from the issue (gate, `saveModelFails`, Test events during the save), expecting the Test done with its reply. Then build the failure state from the current form. Acceptance: the test passes, and a Stop tapped during a failed save stays stopped.
-- [ ] Issue 40: write a Robolectric test like the provider's, with an edited name, expecting the saved name. Then use `state.saved?.name`. Acceptance: the test passes.
-- [ ] Issue 41: write a `ModelViewModel` test that loads a Claude model at `NONE`, expecting model default selected, and that Save then stores model default without throwing (Open question 4). Acceptance: the test passes.
-- [ ] Issue 42: write a `ProviderViewModel` test that a key with an inner space, and one with an inner line break, are not saved and the form says why (Open question 5). Then add the check beside `keyIsBlank`. Acceptance: the test passes, and a key with spaces only at its ends still saves trimmed.
-- [ ] Issue 43: reword the timeout rule in `docs/spec/llm.md` as Spec changes says (Open question 6). No code or test changes. Acceptance: the spec matches `HttpLlmClient`'s timeouts.
+- [x] Issue 44, first, so the later tests run on a fake that matches the library: write fake tests that deleting the default and saving another model leaves no default, and that an underscore host reads as the library reads it. Then fix `FakeLlm`. Acceptance: the tests pass, and no other app test changes outcome (or each that does is explained).
+- [x] Issue 39: write the `ModelViewModel` test from the issue (gate, `saveModelFails`, Test events during the save), expecting the Test done with its reply. Then build the failure state from the current form. Acceptance: the test passes, and a Stop tapped during a failed save stays stopped.
+- [x] Issue 40: write a Robolectric test like the provider's, with an edited name, expecting the saved name. Then use `state.saved?.name`. Acceptance: the test passes.
+- [x] Issue 41: write a `ModelViewModel` test that loads a Claude model at `NONE`, expecting model default selected, and that Save then stores model default without throwing (Open question 4). Acceptance: the test passes.
+- [x] Issue 42: write a `ProviderViewModel` test that a key with an inner space, and one with an inner line break, are not saved and the form says why (Open question 5). Then add the check beside `keyIsBlank`. Acceptance: the test passes, and a key with spaces only at its ends still saves trimmed.
+- [x] Issue 43: reword the timeout rule in `docs/spec/llm.md` as Spec changes says (Open question 6). No code or test changes. Acceptance: the spec matches `HttpLlmClient`'s timeouts.
+
+Findings: all six fixed and archived in `docs/archive/issues/`. Change-cost check: no signal. The fake's host test failed first because `java.net.URI` reads no host for an underscore; on the corrected fake, all 550 other app JVM tests kept their outcome. Issue 42 checks for any whitespace inside the trimmed key, so a tab or non-breaking space is refused too. `docs/spec/llm.md` also gained a Decision line for issue 43, so the reason outlives this plan. The first device run aborted when the emulator's system crashed under load; after a cold boot, all 88 device tests passed.
 
 ## Open questions
 
@@ -83,9 +85,8 @@ Core rules: none changes. Issue 42 touches key handling; the existing key tests 
 - 2026-12-05: Phase 1 started. Change-cost check: no signal. Issue 35 done (uncommitted): the test failed first because the manifest did not parse, then passed. Work stopped at a usage limit.
 - 2026-12-05: Phase 1 built. How changed, not what: issue 31's screen test needed `AppScreen` to take the WebView builder. The code review's points went into issues 45 and 46.
 - 2026-12-05: the human approved Phase 1.
+- 2026-12-05: Phase 2 built. How changed, not what: issue 42 adds a `keyHasSpace` flag beside `keyIsBlank` and a screen test for its message. The issue log's note on the review's issues was cut, since none of 28 to 44 is still open.
 
 ## Handoff
 
-Phase 2 is next. The human accepted every suggested answer in Open questions on 2026-12-05. The planned spec rules are in `docs/spec/settings.md`, marked *(planned)*. The issue 43 rewording in `docs/spec/llm.md` has no marker; write it in Phase 2. Issue 46 (an app named "Any" gets "Any says" dialogs) waits for the human's decision and is not part of this plan.
-
-First step: follow `docs/feature-forge.md` for Phase 2, starting with issue 44 (`app/src/test/kotlin/com/stungeye/any/testing/FakeLlm.kt`), so the later tests run on a fake that matches the library. Phase 2 needs no emulator work beyond the standard device run, but the key tests named under its Core rules must stay green.
+Phase 2 is built and awaits the human's review. Every task is done; the plan is ready to finish (`docs/feature-forge.md` step 7) once the human approves Phase 2. Issue 46 (an app named "Any" gets "Any says" dialogs) waits for the human's decision and is not part of this plan.

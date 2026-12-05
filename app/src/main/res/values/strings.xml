@@ -105,6 +105,7 @@
     <string name="provider_new_key">New key</string>
     <string name="provider_key_saved">Key saved. Changing the host deletes it.</string>
     <string name="provider_key_blank">The key is only spaces</string>
+    <string name="provider_key_has_space">The key has a space or line break in it. Paste it again.</string>
     <string name="provider_delete_key">Delete key</string>
     <string name="provider_delete">Delete provider</string>
     <string name="provider_delete_question">Delete %1$s?</string>

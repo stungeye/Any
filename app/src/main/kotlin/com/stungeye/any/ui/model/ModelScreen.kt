@@ -118,7 +118,11 @@ fun ModelScreen(
                 }
                 if (state.askingToDelete) {
                     DeleteDialog(
-                        title = stringResource(R.string.model_delete_question, state.name),
+                        title =
+                            stringResource(
+                                R.string.model_delete_question,
+                                state.saved?.name.orEmpty(),
+                            ),
                         explanation = stringResource(R.string.model_delete_explanation),
                         onYes = onAnswerYes,
                         onNo = onAnswerNo,

@@ -145,13 +145,15 @@ class ModelViewModel(
             else null
         }
         val provider = providers.find { it.id == model.providerId } ?: return null
+        // A hand-edited file can hold an effort the type lacks. Save would refuse it.
+        val effort = model.effort.takeIf { it in provider.type.effortChoices }
         return Form(
             providers = listOf(provider),
             provider = provider,
             saved = model,
             name = model.name,
             providerModelId = model.providerModelId,
-            effort = model.effort,
+            effort = effort ?: Effort.MODEL_DEFAULT,
             tokenLimit = model.tokenLimit.toString(),
         )
     }
@@ -166,8 +168,7 @@ class ModelViewModel(
     /** [failure] is what to report if [action] cannot be stored. Done if it can. */
     private fun change(failure: ModelFailure, action: suspend () -> Unit) {
         val form = idleForm() ?: return
-        val busy = form.copy(isBusy = true, askingToDelete = false, failure = null)
-        mutableState.value = busy
+        mutableState.value = form.copy(isBusy = true, askingToDelete = false, failure = null)
         // Finishes even if the user leaves, as the provider form does.
         viewModelScope.launch {
             mutableState.value =
@@ -176,7 +177,9 @@ class ModelViewModel(
                         action()
                         ModelUiState.Done
                     } catch (_: IOException) {
-                        busy.copy(isBusy = false, failure = failure)
+                        // From the form as it is now, since a Test may have moved on meanwhile.
+                        val now = mutableState.value as? Form ?: form
+                        now.copy(isBusy = false, failure = failure)
                     }
                 }
         }

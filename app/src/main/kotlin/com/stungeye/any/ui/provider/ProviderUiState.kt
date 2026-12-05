@@ -26,6 +26,8 @@ sealed interface ProviderUiState {
         val hasKey: Boolean = false,
         val problems: Set<ProviderProblem> = emptySet(),
         val keyIsBlank: Boolean = false,
+        /** The typed key has a space or line break inside it, which no provider's key has. */
+        val keyHasSpace: Boolean = false,
         val failure: ProviderFailure? = null,
         val asking: ProviderQuestion? = null,
         override val isBusy: Boolean = false,

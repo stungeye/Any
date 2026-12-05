@@ -187,7 +187,12 @@ private fun KeyFields(
             key = form.key,
             onKeyChange = onKeyChange,
             label = if (form.hasKey) R.string.provider_new_key else R.string.provider_key,
-            error = R.string.provider_key_blank.takeIf { form.keyIsBlank },
+            error =
+                when {
+                    form.keyIsBlank -> R.string.provider_key_blank
+                    form.keyHasSpace -> R.string.provider_key_has_space
+                    else -> null
+                },
             enabled = !form.isBusy,
         )
         if (form.hasKey) {

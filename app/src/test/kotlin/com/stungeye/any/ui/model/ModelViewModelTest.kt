@@ -110,6 +110,30 @@ class ModelViewModelTest {
         )
     }
 
+    // Only a hand-edited file, or a later change to the type's choices, can hold one.
+    @Test
+    fun savedModel_withAnEffortItsTypeLacks_opensWithModelDefault_asAnUnsavedChange() = runTest {
+        llm.add(claude)
+        llm.addModel(testModel(id = "m1", providerId = "p2", effort = Effort.NONE))
+
+        val form = editing().form
+
+        assertEquals(Effort.MODEL_DEFAULT, form.effort)
+        assertTrue(form.hasUnsavedChanges)
+    }
+
+    @Test
+    fun savedModel_withAnEffortItsTypeLacks_savesModelDefault() = runTest {
+        llm.add(claude)
+        llm.addModel(testModel(id = "m1", providerId = "p2", effort = Effort.NONE))
+        val viewModel = editing()
+
+        save(viewModel)
+
+        assertEquals(Effort.MODEL_DEFAULT, llm.snapshot.value.models.single().effort)
+        assertEquals(ModelUiState.Done, viewModel.state.value)
+    }
+
     @Test
     fun savedModel_offersOnlyItsOwnProvider() = runTest {
         llm.add(gemini)
@@ -590,6 +614,43 @@ class ModelViewModelTest {
 
         assertEquals(0, llm.requests.size)
         assertNull(viewModel.form.test)
+    }
+
+    @Test
+    fun aFailedSave_keepsWhatTheTestDidMeanwhile() = runTest {
+        val viewModel = testing()
+        viewModel.changeName("Faster")
+        llm.saveModelFails = true
+        val gate = CompletableDeferred<Unit>().also { llm.gate = it }
+        save(viewModel)
+
+        reply(LlmEvent.Text("Hi"), LlmEvent.Done(StopReason.END, 1, 2))
+        gate.complete(Unit)
+        runCurrent()
+
+        assertEquals(TestRun("Hi", TestEnd.Finished(StopReason.END, 1, 2)), viewModel.form.test)
+        assertEquals(ModelFailure.NOT_SAVED, viewModel.form.failure)
+        assertEquals("Faster", viewModel.form.name)
+        assertFalse(viewModel.form.isBusy)
+    }
+
+    @Test
+    fun aFailedDelete_keepsAStopTappedMeanwhile() = runTest {
+        val viewModel = testing()
+        reply(LlmEvent.Text("Hel"))
+        llm.deleteModelFails = true
+        val gate = CompletableDeferred<Unit>().also { llm.gate = it }
+        viewModel.askToDelete()
+        viewModel.answerYes()
+        runCurrent()
+
+        viewModel.stopTest()
+        gate.complete(Unit)
+        runCurrent()
+
+        assertEquals(TestRun("Hel", TestEnd.Stopped), viewModel.form.test)
+        assertEquals(ModelFailure.NOT_DELETED, viewModel.form.failure)
+        assertEquals(0, llm.openCalls)
     }
 
     @Test

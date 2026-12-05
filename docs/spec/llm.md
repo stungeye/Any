@@ -30,7 +30,7 @@ Calls:
 - A call names a saved model and streams text. Cancelling stops the request.
 - A call ends in done or in one error type: no key, bad key, rate limit, offline, timeout, rejected request, ran out of tokens, other.
 - A reply cut off by the token limit, even an empty one, is "ran out of tokens". Thinking can use up the limit.
-- A call times out after 15 seconds without a connection, or 2 minutes with no data. There are no automatic retries and no fallback to another model.
+- A call times out after 15 seconds without a connection once the phone has found the host, or 2 minutes with no data. There are no automatic retries and no fallback to another model.
 - If a call fails partway, the text already streamed stays.
 - Redirects are never followed.
 - Calls to OpenAI and Gemini ask the provider not to store the request (`store: false`).
@@ -73,3 +73,4 @@ interface LlmClient { fun stream(request: LlmRequest): Flow<LlmEvent> }
 - 2026-12-02: OpenAI and Gemini get their own types, on OpenAI's Responses API and Gemini's Interactions API, both with `store: false`. One OpenAI-style type for them already differed by effort field, token field, and stored state. Providers saved as OpenAI-compatible are not moved; delete and add them again.
 - 2026-12-02: "Tokens out" counts thinking for every type. Gemini sends thinking apart, so it is added.
 - 2026-12-02: a key is tied to the host as OkHttp, which makes the calls, reads it. Hosts with an underscore are allowed. A saved provider whose base URL is an IPv6 address loses its key once, and asks for it again.
+- 2026-12-05: the 15-second connect limit does not cover finding the host. A limit on the whole call would cut off long streams, and one on the lookup alone needs it run on another thread. Slow lookups are rare, and the 2-minute limit still ends the call.
