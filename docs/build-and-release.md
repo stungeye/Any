@@ -70,7 +70,9 @@ One device test class, on a running device (name the `:app` module: the filter f
 - The debug build is `com.stungeye.any.debug`, labelled "Any Debug" in the launcher, so it installs next to the release build. Its top bar still says "Any".
 - `connectedDebugAndroidTest` uninstalls the debug build when it finishes, which deletes that build's data. The release build is left alone.
 - To put a file in the debug build's data for a demo, such as a made-up `files/llm/settings.json`, force-stop the app, then pipe the file in from Git Bash: `adb exec-in run-as com.stungeye.any.debug sh -c 'mkdir -p files/llm && cat > files/llm/settings.json' < settings.json`. Writing JSON with `adb shell` from PowerShell loses its quotes.
-- Phone: Pixel 8 Pro, serial `38231FDJG00136`.
+- Phone: Pixel 8 Pro, serial `38231FDJG00136`. Before device tests, unlock it and set a long screen timeout: a test that runs after the screen locks fails with "No compose hierarchies found".
+- Another session may share the emulator, and may reboot it or add load. If its boot reason (`getprop sys.boot.reason`) is one you did not cause, or runs slow down for no reason, ask the human, or use the phone.
+- `connectedDebugAndroidTest` can report `BUILD SUCCESSFUL` having run no tests, such as when the device is still booting and the APKs fail to install. Check the test counts in `app/build/outputs/androidTest-results/connected/debug/TEST-*.xml`, not only the exit code.
 - `connectedDebugAndroidTest` runs on every attached device. With both attached, set `$env:ANDROID_SERIAL` to the target serial (from `adb devices`) in the same command as Gradle. With the `android` CLI, pass `--device=<serial>`.
 
 ## Driving the screens
