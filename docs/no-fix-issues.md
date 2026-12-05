@@ -112,3 +112,19 @@ Status: NO FIX PLANNED. Identified: 2026-12-05. Decided: 2026-12-05.
 - Files: `ui/app/AppScreen.kt`
 - `onRelease` resumes timers for the whole process. If the activity is recreated while stopped, such as for dark mode, the new WebView may never be paused. Unconfirmed.
 - Decision: accept it. It is rare and costs a little battery. Reopen if an app's background work is seen to matter. The fix then: in the factory, pause the new WebView when the lifecycle is below `STARTED`.
+
+## Issue 45: A WebView that throws partway through being set up is never destroyed
+
+Status: NO FIX PLANNED. Identified: 2026-12-05. Decided: 2026-12-05.
+
+- Files: `runtime/AppWebView.kt`, `ui/app/AppScreen.kt`
+- `newAppWebView` builds the WebView, then sets it up. If setup throws, the screen shows "WebView is not available" (issue 31), but the half-built WebView is never destroyed.
+- Decision: accept it. The WebView calls that could fail are already behind feature checks, so what is left is very unlikely to throw once `WebView(context)` succeeds. The cost is one WebView kept until Android ends Any, and a test would need a way to make setup fail on purpose. Reopen if it is seen. The fix then: in `newAppWebView`, destroy the WebView and rethrow if setup throws.
+
+## Issue 46: An app named "Any" gets page dialogs titled "Any says"
+
+Status: NO FIX PLANNED. Identified: 2026-12-05. Decided: 2026-12-05.
+
+- Files: `ui/app/JsDialog.kt`, `apps/AppImporter.kt`
+- Page dialogs are titled "*name* says" (issue 29), and the name comes from the app's own `app.json`. An app named "Any" can pose as Any.
+- Decision: accept it. Apps come from the owner, who would not be fooled by their own app. Reopen with issue 17, before importing apps from others. The fix then: add something a page cannot set, such as a mark beside the title.
