@@ -158,14 +158,14 @@ class AppImporterTest {
 
     @Test
     fun import_anAppHtmlOverOneMegabyte_isTooBig() = runTest {
-        serve(HTML_PATH, "a".repeat(AppImporter.MAX_HTML_BYTES + 1))
+        serve(HTML_PATH, "a".repeat(MAX_HTML_BYTES + 1))
 
         assertFailed(ImportProblem.HTML_TOO_BIG, importer.import(URL))
     }
 
     @Test
     fun import_anAppHtmlOfExactlyOneMegabyte_isSaved() = runTest {
-        serve(HTML_PATH, "a".repeat(AppImporter.MAX_HTML_BYTES))
+        serve(HTML_PATH, "a".repeat(MAX_HTML_BYTES))
 
         assertEquals(true, importer.import(URL) is ImportResult.Imported)
     }

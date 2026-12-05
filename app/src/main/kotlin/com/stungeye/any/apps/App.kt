@@ -3,6 +3,7 @@ package com.stungeye.any.apps
 import java.util.UUID
 import kotlin.time.Instant
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
 
 /** Random and never reused. Also the app's folder name, and later its origin's host label. */
 @JvmInline
@@ -16,6 +17,14 @@ value class AppId(val value: String) {
 /** The version of Any's shell that new apps are written for. */
 const val SHELL_VERSION = 1
 
+/** The most `app.html` may hold. */
+const val MAX_HTML_BYTES = 1024 * 1024
+
+/** True if [html] is a whole page, not the body fragment `app.html` must be. */
+fun isWholePage(html: String): Boolean = WHOLE_PAGE.containsMatchIn(html)
+
+private val WHOLE_PAGE = Regex("<!doctype|<html[\\s>]", RegexOption.IGNORE_CASE)
+
 /** `app.json` as the app's author writes it. Only the name is required. */
 @Serializable
 data class AppManifest(
@@ -23,6 +32,24 @@ data class AppManifest(
     val name: String,
     val description: String = "",
 ) {
+    companion object {
+        /**
+         * The manifest in [text], or null if it does not parse or has no name. Other fields, such
+         * as an `id`, are ignored: only Any assigns IDs.
+         */
+        fun parse(text: String): AppManifest? {
+            val manifest =
+                try {
+                    MANIFEST_JSON.decodeFromString<AppManifest>(text)
+                } catch (_: IllegalArgumentException) {
+                    return null
+                }
+            return manifest.takeIf { it.name.isNotBlank() }
+        }
+
+        private val MANIFEST_JSON = Json { ignoreUnknownKeys = true }
+    }
+
     /** Any's copy, written for the current shell. */
     fun toInfo(id: AppId, created: Instant, updated: Instant, sourceUrl: String? = null) =
         AppInfo(

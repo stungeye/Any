@@ -6,7 +6,6 @@ import kotlin.time.Instant
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.Json
 import okhttp3.HttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -47,10 +46,10 @@ class AppImporter(
     suspend fun import(url: String): ImportResult {
         val folder = GitHubFolder.parse(url) ?: return failed(ImportProblem.NOT_A_GITHUB_FOLDER)
         return try {
-            val manifest =
-                parseManifest(fetch(folder, "app.json") ?: fail(ImportProblem.BAD_MANIFEST))
+            val manifestText = fetch(folder, "app.json") ?: fail(ImportProblem.BAD_MANIFEST)
+            val manifest = AppManifest.parse(manifestText) ?: fail(ImportProblem.BAD_MANIFEST)
             val html = fetch(folder, "app.html") ?: fail(ImportProblem.HTML_TOO_BIG)
-            if (WHOLE_PAGE.containsMatchIn(html)) fail(ImportProblem.WHOLE_PAGE)
+            if (isWholePage(html)) fail(ImportProblem.WHOLE_PAGE)
             val spec = fetchSpec(folder)
             save(folder, manifest, html, spec)
         } catch (e: ImportFailure) {
@@ -112,17 +111,6 @@ class AppImporter(
             }
         }
 
-    private fun parseManifest(text: String): AppManifest {
-        val manifest =
-            try {
-                MANIFEST_JSON.decodeFromString<AppManifest>(text)
-            } catch (_: IllegalArgumentException) {
-                fail(ImportProblem.BAD_MANIFEST)
-            }
-        if (manifest.name.isBlank()) fail(ImportProblem.BAD_MANIFEST)
-        return manifest
-    }
-
     private class ImportFailure(val problem: ImportProblem) : Exception()
 
     private fun fail(problem: ImportProblem): Nothing = throw ImportFailure(problem)
@@ -130,15 +118,9 @@ class AppImporter(
     private fun failed(problem: ImportProblem) = ImportResult.Failed(problem)
 
     companion object {
-        const val MAX_HTML_BYTES = 1024 * 1024
         const val MAX_SPEC_BYTES = 100 * 1024
-
-        /** Other fields, such as an `id`, are ignored: only Any assigns IDs. */
-        private val MANIFEST_JSON = Json { ignoreUnknownKeys = true }
 
         /** Windows tools often start UTF-8 files with one, and the JSON parser rejects it. */
         private const val BYTE_ORDER_MARK = "\uFEFF"
-
-        private val WHOLE_PAGE = Regex("<!doctype|<html[\\s>]", RegexOption.IGNORE_CASE)
     }
 }
