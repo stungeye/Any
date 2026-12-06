@@ -1,6 +1,6 @@
 # Plan: Generator
 
-Status: Phase 1 awaiting review.
+Status: ACCEPTED 2026-12-05. Phase 2 is next.
 
 ## Goal
 
@@ -88,31 +88,20 @@ Core rules: *Each app runs in its own origin* (a new app gets `AppId.random()`: 
 - [x] `generator/` (new package): `GeneratorReply` reads tagged blocks into a new app's files, or a check failure: a block missing, `app.json` without a name, a whole page, over 1 MB. JVM tests first, one per failure, plus text around the blocks and a `` ``` `` fence round them.
 - [x] `generator/Generator.kt`: builds the request (system prompt, the user's words), streams the reply from `LlmClient` with progress, checks it, and saves a new app with `AppId.random()` and empty grants. A failed call, a reply cut off by the token limit, or a failed check saves nothing and says why. Cancelling saves nothing. JVM tests first with `FakeLlm` and `FakeAppStore`.
 
-Findings:
-
-- 2026-12-05: `RunAppTest.goingToTheBackground_hidesThePage_andComingBack_showsIt` passes on the emulator: the page sees `hidden` when Any stops and `visible` when it starts. The prompt keeps "pause sound on `visibilitychange`".
-- An import whose `spec.md` is over 100 KB fails with its own message, "spec.md is over 100 KB." (`ImportProblem.SPEC_TOO_BIG`).
-- `system.md` covers making an app only. Phase 2 adds the change reply (`<edit>` blocks) and "keep saved data readable", which only a change needs.
-- `parseNewApp` also takes a code fence off the inside of a block, not just round the blocks: LLMs do both. A block starts at the last opening tag before its closing tag, so intro text that names a tag is not taken for the block. A blank block counts as missing. A guard test checks that `system.md` asks for each block the parser reads.
-- `Generator.make` is a cold `Flow<MakeEvent>`: `Progress(characters)`, then `Made(info)` or `Failed(MakeFailure)`. `MakeFailure` is `CallFailed(error, providerMessage)`, `CutOff`, `Refused` (the provider stopped with `CONTENT_FILTER`), `BadReply(problem)`, or `NotSaved`. It is not built in `AnyApplication` yet; 1b wires it.
-- Code review (a subagent, `/code-review` high): no problems with the core rules. Fixed test-first: a tag named before the blocks, refusals, blank blocks, a fence closing on the last line, and a `null` field in `app.json` (now read as left out, for imports too). The prompt now gives `any.fetch`'s plain result, the headers apps may not set, the time limits, and that the page may start again at any time. Logged as Issue 47: a generated `spec.md` has no size limit. Not fixed: an unreadable `spec.md` makes the app unreadable (rare, and not worth a rule).
-
 #### Checkpoint 1b: The New app screen
 
 - [x] `ui/generate/` (new): the route, a stateless screen, and a ViewModel. The screen has the description box, the model picker (starts on the default), and Make. While it runs: a progress line (about how many tokens have come, and the time taken) and Stop. The count is the characters received over 4, shown as "about", because `LlmClient` gives real token counts only at the end, and nothing while the model thinks. Back while running asks "Stop making this app?". The work runs in the ViewModel's scope, so it goes on in the background and through rotation. When done, the app opens in place of this screen. Robolectric tests first for each state: no saved models ("Add a model in Settings first."), ready, running, failed (the reason, the description kept), cut off ("The reply was cut off by the model's token limit. Raise it in Settings and try again.").
 - [x] `ui/main/MainScreen.kt`: a "New app" floating button. `Navigation.kt`: a `NewApp` key. Device test: the button opens the screen, and Back returns to the list.
 - [x] Docs: the Phase 1 rules in `generator.md` and `runtime.md` (New app, `spec.md`, its import) lose *(planned)*.
 
-Findings:
+Findings (kept for later phases):
 
-- `GenerateViewModel` takes the `Generator` itself, not an interface: its tests build a real one over `FakeLlm` and `FakeAppStore`, as `GeneratorTest` does.
-- The time is read from a `TimeSource` mark each second. JVM tests pass the test scheduler's time source, and build each ViewModel in a `ViewModelStore` that is cleared when the test body ends, or the running clock keeps `runTest` from ending.
-- Back while making asks first; the back arrow and system Back go through `GenerateViewModel.back`. When idle, system Back leaves at once, so predictive Back still works.
-- The made app's `OpenApp` replaces `NewApp` on the back stack (`replace` in `Navigation.kt`), so Back goes to the list. `MainRoute` asks `MainViewModel.refresh` each time it shows; `refresh` waits for the first list, so the samples are copied first.
-- The New app button is a plain floating button with the label as its content description. An extended button's label did not reach its merged accessibility node, so TalkBack might not have read it.
-- The `LlmError` words moved to `ui/common/LlmErrorText.kt` (a `[tidy]` first). Stop shows "Stopped. Nothing was saved." Each `ReplyProblem` has its own words.
-- No core rule changed in 1b, so no code review was run; 1a's covered the generator.
-- 2026-12-06, the human's check on the phone: four apps made with an OpenAI model at low effort, 2 to 6 cents each: a rhyming clock that calls `any.llm`, a "Don't Press" button with a synthesized siren, a landscape platformer level, and two-player Pong. None was reported broken. Read back from the phone: each `app.html` is 4 to 10 KB with a `spec.md` in the asked-for form. Games time frames from `requestAnimationFrame`'s timestamp and pause on `visibilitychange`; the siren stops when hidden; the clock maps every bridge error code to words, and its grant holds only the model the user picked. Three of the four restyle the frame `any.css` already makes: logged as Issue 48.
+- `system.md` covers making an app only. Phase 2 adds the change reply (`<edit>` blocks) and "keep saved data readable".
+- `parseNewApp` takes a code fence off a block's contents as well as round the blocks, starts a block at the last opening tag before its closing tag, and counts a blank block as missing. A guard test checks that `system.md` asks for each block the parser reads. The change parser should do the same.
+- `Generator.make` is a cold `Flow<MakeEvent>`: `Progress(characters)`, then `Made(info)` or `Failed(MakeFailure)`. `MakeFailure` is `CallFailed`, `CutOff`, `Refused`, `BadReply(problem)`, or `NotSaved`.
+- `GenerateViewModel` takes the `Generator` itself; its tests build a real one over `FakeLlm` and `FakeAppStore`. Its time comes from a `TimeSource`, and its tests clear each ViewModel when the test body ends, or the running clock keeps `runTest` from ending.
+- A made app's `OpenApp` replaces `NewApp` on the back stack (`replace` in `Navigation.kt`). `MainRoute` asks `MainViewModel.refresh` each time it shows.
+- 2026-12-06: the human made four apps on the phone (a rhyming clock using `any.llm`, a button with a siren, a platformer level, two-player Pong), 2 to 6 cents each, and none was reported broken. They follow the prompt's timing and sound rules. Open: Issue 47 (no `spec.md` size limit) and Issue 48 (apps restyle the frame `any.css` already makes).
 
 ### Phase 2: Change an app, and undo
 
@@ -160,12 +149,11 @@ Core rules: none new.
 - 2026-12-05: planning rounds 1 to 4 answered. Plan accepted; `generator.md` written, and the planned changes to `runtime.md`, `bridge.md`, and `overview.md`.
 - 2026-12-05: Checkpoint 1a is committed in three steps, not one: `spec.md` in the app format, then a `[tidy]` that moves the `app.json`, whole-page, and size checks out of `AppImporter` so the generator shares them, then the generator. The tidy has to sit between two behaviour changes.
 - 2026-12-05: Checkpoint 1b is committed after two `[tidy]` commits (the LLM error words to `ui/common/`, and the good generator reply shared between tests). Phase 1 awaits the human's review, with apps made on the phone with a real model.
+- 2026-12-06: the human approved Phase 1 after making four apps on the phone. Phase 1's findings are cut to what later phases need.
 
 ## Handoff
 
-Phase 1 is built and awaits review. The human makes two or three apps on the phone with a real model, including one that plays sound and one with a timer. Record what they find under Phase 1, then follow `docs/feature-forge.md` step 6.4.
-
-Next: Phase 2, Change an app. It builds on:
+Phase 1 is approved (2026-12-06). Next: Phase 2, Change an app, and undo. Follow `docs/feature-forge.md` from step 1 for it (the change-cost check first). It builds on:
 
 - `Generator.make` in `generator/Generator.kt`: a cold `Flow<MakeEvent>` of `Progress(characters)`, then `Made` or `Failed(MakeFailure)`. A change adds a second entry point with its own reply parser (`<edit>` blocks).
 - `ui/generate/`: `GenerateViewModel`, `GenerateUiState`, and `GenerateScreen` for New app. The change screen reuses them, asking "What should change?", with the same model picker (Open question 3).
