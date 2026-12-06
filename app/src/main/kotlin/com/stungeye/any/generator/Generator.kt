@@ -19,6 +19,7 @@ import kotlin.time.Instant
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.withContext
 
@@ -65,7 +66,17 @@ class Generator(
     fun make(description: String, model: SavedModelId): Flow<MakeEvent> = flow {
         val system = withContext(dispatcher) { assets.read(SYSTEM_PROMPT) }
         val request = LlmRequest(model, system, listOf(LlmMessage(LlmRole.USER, description)))
+        val reply = streamReply(request) ?: return@flow
+        emit(save(parseNewApp(reply)))
+    }
+
+    /**
+     * Streams the reply to [request], telling of its progress. Gives the whole reply, or null once
+     * it has told why there is none.
+     */
+    private suspend fun FlowCollector<MakeEvent>.streamReply(request: LlmRequest): String? {
         val reply = StringBuilder()
+        var complete = false
         llm.stream(request).collect { event ->
             when (event) {
                 is LlmEvent.Text -> {
@@ -77,10 +88,11 @@ class Generator(
                     if (event.stopReason == StopReason.CONTENT_FILTER) {
                         emit(MakeEvent.Failed(MakeFailure.Refused))
                     } else {
-                        emit(save(parseNewApp(reply.toString())))
+                        complete = true
                     }
             }
         }
+        return reply.toString().takeIf { complete }
     }
 
     private fun callFailure(event: LlmEvent.Failed): MakeFailure =
