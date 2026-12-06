@@ -112,6 +112,7 @@ Findings:
 - The New app button is a plain floating button with the label as its content description. An extended button's label did not reach its merged accessibility node, so TalkBack might not have read it.
 - The `LlmError` words moved to `ui/common/LlmErrorText.kt` (a `[tidy]` first). Stop shows "Stopped. Nothing was saved." Each `ReplyProblem` has its own words.
 - No core rule changed in 1b, so no code review was run; 1a's covered the generator.
+- 2026-12-06, the human's check on the phone: four apps made with an OpenAI model at low effort, 2 to 6 cents each: a rhyming clock that calls `any.llm`, a "Don't Press" button with a synthesized siren, a landscape platformer level, and two-player Pong. None was reported broken. Read back from the phone: each `app.html` is 4 to 10 KB with a `spec.md` in the asked-for form. Games time frames from `requestAnimationFrame`'s timestamp and pause on `visibilitychange`; the siren stops when hidden; the clock maps every bridge error code to words, and its grant holds only the model the user picked. Three of the four restyle the frame `any.css` already makes: logged as Issue 48.
 
 ### Phase 2: Change an app, and undo
 
