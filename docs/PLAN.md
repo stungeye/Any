@@ -175,7 +175,7 @@ Phase 2 is built and awaits the human's review. Before anything else, ask them t
 Then record the OK (`feature-forge.md` step 6.4) and go on to Phase 3, Fix from the error bar. It builds on:
 
 - `Generator.change(id, request, model)` in `generator/Generator.kt`, and its user message, built by `changeRequest`. A fix adds each error's message, place, and stack to it.
-- The change screen: `GenerateViewModel(settings, generator, changing = id)`, opened by the `ChangeApp` key in `Navigation.kt`. Fix opens it with the errors attached.
+- The change screen: `GenerateViewModel(settings, generator, changing = id)`, opened by the `ChangeApp` key in `Navigation.kt`. Fix opens it with the errors attached. The words that differ by kind of screen are one `FormWords` each in `GenerateScreen.kt`; a fix adds a third.
 - `AppViewModel.onError` and `PageErrors(first, count)` in `ui/app/`, which Phase 3 turns into a list of up to 20.
 
 Gotchas:

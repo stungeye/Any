@@ -91,13 +91,7 @@ fun GenerateScreen(
         modifier = modifier,
         topBar = {
             // Blank until the form shows whether it makes or changes an app.
-            val title =
-                when (form?.changing) {
-                    null -> ""
-                    false -> stringResource(R.string.generate_title)
-                    true -> stringResource(R.string.change_title)
-                }
-            BackTopBar(title, onBack)
+            BackTopBar(form?.let { stringResource(it.words.title) }.orEmpty(), onBack)
         },
     ) { innerPadding ->
         val bodyModifier =
@@ -120,7 +114,7 @@ fun GenerateScreen(
                     onStop = onStop,
                     modifier = bodyModifier,
                 )
-                if (state.askingToStop) StopDialog(state.changing, onStopAndLeave, onKeepMaking)
+                if (state.askingToStop) StopDialog(state.words, onStopAndLeave, onKeepMaking)
             }
         }
     }
@@ -144,22 +138,8 @@ private fun FormBody(
             onValueChange = onDescriptionChange,
             modifier = Modifier.fillMaxWidth(),
             enabled = !form.isMaking,
-            label = {
-                Text(
-                    stringResource(
-                        if (form.changing) R.string.change_description
-                        else R.string.generate_description
-                    )
-                )
-            },
-            supportingText = {
-                Text(
-                    stringResource(
-                        if (form.changing) R.string.change_description_hint
-                        else R.string.generate_description_hint
-                    )
-                )
-            },
+            label = { Text(stringResource(form.words.description)) },
+            supportingText = { Text(stringResource(form.words.hint)) },
             minLines = 4,
         )
         Text(stringResource(R.string.generate_model), style = MaterialTheme.typography.titleSmall)
@@ -177,11 +157,7 @@ private fun FormBody(
         val progress = form.progress
         if (progress == null) {
             Button(onClick = onMake, enabled = form.canMake, modifier = Modifier.fillMaxWidth()) {
-                Text(
-                    stringResource(
-                        if (form.changing) R.string.change_make else R.string.generate_make
-                    )
-                )
+                Text(stringResource(form.words.make))
             }
         } else {
             Text(progressText(progress))
@@ -233,7 +209,7 @@ private fun EndText(ended: MakeEnd) {
 }
 
 @Composable
-private fun StopDialog(changing: Boolean, onStopAndLeave: () -> Unit, onKeepMaking: () -> Unit) {
+private fun StopDialog(words: FormWords, onStopAndLeave: () -> Unit, onKeepMaking: () -> Unit) {
     AlertDialog(
         onDismissRequest = onKeepMaking,
         confirmButton = {
@@ -243,31 +219,49 @@ private fun StopDialog(changing: Boolean, onStopAndLeave: () -> Unit, onKeepMaki
         },
         dismissButton = {
             TextButton(onClick = onKeepMaking) {
-                Text(
-                    stringResource(
-                        if (changing) R.string.change_keep_changing
-                        else R.string.generate_keep_making
-                    )
-                )
+                Text(stringResource(words.keepGoing))
             }
         },
-        title = {
-            Text(
-                stringResource(
-                    if (changing) R.string.change_stop_question else R.string.generate_stop_question
-                )
-            )
-        },
-        text = {
-            Text(
-                stringResource(
-                    if (changing) R.string.change_stop_explanation
-                    else R.string.generate_stop_explanation
-                )
-            )
-        },
+        title = { Text(stringResource(words.stopQuestion)) },
+        text = { Text(stringResource(words.stopExplanation)) },
     )
 }
+
+/** The words that differ between making an app and changing one. */
+private class FormWords(
+    @StringRes val title: Int,
+    @StringRes val description: Int,
+    @StringRes val hint: Int,
+    @StringRes val make: Int,
+    @StringRes val stopQuestion: Int,
+    @StringRes val stopExplanation: Int,
+    @StringRes val keepGoing: Int,
+)
+
+private val makeWords =
+    FormWords(
+        title = R.string.generate_title,
+        description = R.string.generate_description,
+        hint = R.string.generate_description_hint,
+        make = R.string.generate_make,
+        stopQuestion = R.string.generate_stop_question,
+        stopExplanation = R.string.generate_stop_explanation,
+        keepGoing = R.string.generate_keep_making,
+    )
+
+private val changeWords =
+    FormWords(
+        title = R.string.change_title,
+        description = R.string.change_description,
+        hint = R.string.change_description_hint,
+        make = R.string.change_make,
+        stopQuestion = R.string.change_stop_question,
+        stopExplanation = R.string.change_stop_explanation,
+        keepGoing = R.string.change_keep_changing,
+    )
+
+private val GenerateUiState.Form.words: FormWords
+    get() = if (changing) changeWords else makeWords
 
 private val MakeFailure.message: Int
     @StringRes
