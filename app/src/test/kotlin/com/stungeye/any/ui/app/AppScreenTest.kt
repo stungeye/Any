@@ -56,6 +56,8 @@ class AppScreenTest {
         ::newAppWebView
     private val hostsRemoved = mutableListOf<String>()
     private val homeNetworkSet = mutableListOf<Pair<String, Boolean>>()
+    private val undoEvents = mutableListOf<String>()
+    private var changesAsked = 0
 
     @Test
     fun appScreen_running_showsTheAppsNameInTheTopBar() {
@@ -404,6 +406,61 @@ class AppScreenTest {
     }
 
     @Test
+    fun topBarMenu_changeApp_isSent() {
+        show(AppUiState.Running(testApp()))
+
+        composeTestRule.onNodeWithContentDescription("More options").performClick()
+        composeTestRule.onNodeWithText("Change app").performClick()
+
+        assertEquals(1, changesAsked)
+    }
+
+    @Test
+    fun topBarMenu_withNoPreviousVersion_hasNoUndo() {
+        show(AppUiState.Running(testApp()))
+
+        composeTestRule.onNodeWithContentDescription("More options").performClick()
+
+        composeTestRule.onNodeWithText("Change app").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Undo last change").assertDoesNotExist()
+    }
+
+    @Test
+    fun topBarMenu_undoLastChange_asksFirst() {
+        show(AppUiState.Running(testApp(), canUndo = true))
+
+        composeTestRule.onNodeWithContentDescription("More options").performClick()
+        composeTestRule.onNodeWithText("Undo last change").performClick()
+
+        assertEquals(listOf("ask"), undoEvents)
+    }
+
+    @Test
+    fun undoQuestion_saysWhatUndoDoes_andUndoConfirms() {
+        show(AppUiState.Running(testApp(name = "Tally"), canUndo = true, askingToUndo = true))
+
+        composeTestRule.onNodeWithText("Undo last change?").assertIsDisplayed()
+        composeTestRule
+            .onNodeWithText(
+                "Tally goes back to how it was before the last change",
+                substring = true,
+            )
+            .assertIsDisplayed()
+        composeTestRule.onNodeWithText("Undo").performClick()
+
+        assertEquals(listOf("confirm"), undoEvents)
+    }
+
+    @Test
+    fun undoQuestion_cancel_cancels() {
+        show(AppUiState.Running(testApp(), canUndo = true, askingToUndo = true))
+
+        composeTestRule.onNodeWithText("Cancel").performClick()
+
+        assertEquals(listOf("cancel"), undoEvents)
+    }
+
+    @Test
     fun topBarMenu_whenTheAppIsNotRunning_isNotShown() {
         show(AppUiState.CouldNotOpen)
 
@@ -516,6 +573,22 @@ class AppScreenTest {
     }
 
     @Test
+    fun appSettings_aboutThisApp_showsTheSpec() {
+        val spec = "# Tally\n\nCount things with one tap."
+        show(AppUiState.Running(testApp(spec = spec), settings = AppSettings(listOf(FAST), null)))
+
+        composeTestRule.onNodeWithText("About this app").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithText(spec).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun appSettings_withNoSpec_hasNoAboutThisApp() {
+        show(AppUiState.Running(testApp(spec = null), settings = AppSettings(listOf(FAST), null)))
+
+        composeTestRule.onNodeWithText("About this app").assertDoesNotExist()
+    }
+
+    @Test
     fun appSettings_withNoHosts_saysTheAppAsksFirst() {
         show(
             AppUiState.Running(
@@ -558,6 +631,10 @@ class AppScreenTest {
                 questionAnswers += answer
             },
             onOpenAppSettings = { settingsOpened++ },
+            onChangeApp = { changesAsked++ },
+            onAskToUndo = { undoEvents += "ask" },
+            onCancelUndo = { undoEvents += "cancel" },
+            onConfirmUndo = { undoEvents += "confirm" },
             onChooseModel = { modelsChosen += it },
             onRemoveHost = { hostsRemoved += it },
             onSetHomeNetwork = { host, on -> homeNetworkSet += host to on },

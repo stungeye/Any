@@ -11,12 +11,14 @@ sealed interface GenerateUiState {
     data object LoadFailed : GenerateUiState
 
     /**
-     * [picked] is null only when there are no [models]. [progress] is set while the app is being
-     * made. [ended] says how the last try ended, if it did not make an app.
+     * [picked] is null only when there are no [models]. [changing] is true when the screen changes
+     * an app, not makes one. [progress] is set while the app is being made or changed. [ended] says
+     * how the last try ended, if it did not make or change an app.
      */
     data class Form(
         val models: List<SavedModel>,
         val picked: SavedModelId?,
+        val changing: Boolean = false,
         val description: String = "",
         val progress: MakeProgress? = null,
         val ended: MakeEnd? = null,
@@ -29,7 +31,7 @@ sealed interface GenerateUiState {
             get() = picked != null && description.isNotBlank() && !isMaking
     }
 
-    /** The app is made and saved. The screen gives way to it. */
+    /** The app is made or changed, and saved. The screen gives way to it. */
     data class Made(val id: AppId) : GenerateUiState
 
     /** The user left. */

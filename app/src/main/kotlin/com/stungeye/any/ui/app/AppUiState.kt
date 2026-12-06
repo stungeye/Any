@@ -13,10 +13,13 @@ sealed interface AppUiState {
     /**
      * [dialog] is a JavaScript dialog the page waits on. [errors] are the page's, until dismissed.
      * [question] is the first that a call through the bridge waits on. [settings] is the App
-     * settings sheet, when open.
+     * settings sheet, when open. [canUndo] is true when the app has a previous version, and
+     * [askingToUndo] while Undo last change asks first.
      */
     data class Running(
         val app: App,
+        val canUndo: Boolean = false,
+        val askingToUndo: Boolean = false,
         val dialog: PageDialog? = null,
         val errors: PageErrors? = null,
         val question: BridgeQuestion? = null,

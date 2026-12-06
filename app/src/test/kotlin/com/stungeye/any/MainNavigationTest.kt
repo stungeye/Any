@@ -20,12 +20,14 @@ import com.stungeye.any.testing.FakeAppStore
 import com.stungeye.any.testing.FakeLlm
 import com.stungeye.any.testing.NEW_APP_REPLY
 import com.stungeye.any.testing.TEST_KEY
+import com.stungeye.any.testing.testApp
 import com.stungeye.any.testing.testModel
 import com.stungeye.any.testing.testProvider
 import com.stungeye.any.ui.theme.AnyTheme
 import com.stungeye.llm.LlmEvent
 import com.stungeye.llm.StopReason
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Rule
@@ -121,6 +123,47 @@ class MainNavigationTest {
             .assertIsDisplayed()
     }
 
+    // The App screen comes back with the new version, and Back from it goes to the list.
+    @Test
+    fun changeApp_change_showsTheNewVersion_andBackListsIt() {
+        llm.add(testProvider(), TEST_KEY)
+        llm.addModel(testModel())
+        runBlocking { apps.save(testApp(name = "Tally")) }
+        showNavigation()
+        composeTestRule.onNodeWithText("Tally").performClick()
+        composeTestRule.onNodeWithContentDescription("More options").performClick()
+        composeTestRule.onNodeWithText("Change app").performClick()
+        field("What should change?").performTextInput("Call it Counter.")
+
+        composeTestRule.onNodeWithText("Change").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.waitUntil(5_000) { llm.requests.isNotEmpty() }
+        llm.replies.trySend(LlmEvent.Text(RENAME_REPLY))
+        llm.replies.trySend(LlmEvent.Done(StopReason.END, null, null))
+        composeTestRule.waitUntil(5_000) { apps.previous.isNotEmpty() }
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("What should change?").assertDoesNotExist()
+        composeTestRule.onNodeWithText("Counter").assertIsDisplayed()
+        pressBack()
+        composeTestRule.onNodeWithText("Any").assertIsDisplayed()
+    }
+
+    @Test
+    fun changeApp_back_returnsToTheApp() {
+        runBlocking { apps.save(testApp(name = "Tally")) }
+        showNavigation()
+        composeTestRule.onNodeWithText("Tally").performClick()
+        composeTestRule.onNodeWithContentDescription("More options").performClick()
+        composeTestRule.onNodeWithText("Change app").performClick()
+        composeTestRule.onNodeWithText("Add a model in Settings first.").assertExists()
+
+        pressBack()
+
+        composeTestRule.onNodeWithText("Tally").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("More options").assertIsDisplayed()
+    }
+
     private fun showNavigation() {
         composeTestRule.setContent {
             AnyTheme {
@@ -149,5 +192,11 @@ class MainNavigationTest {
             composeTestRule.activity.onBackPressedDispatcher.onBackPressed()
         }
         composeTestRule.waitForIdle()
+    }
+
+    private companion object {
+        const val RENAME_REPLY =
+            """<app-json>{ "name": "Counter" }</app-json><spec-md># Counter</spec-md>""" +
+                "<edit><find>0</find><replace>1</replace></edit>"
     }
 }

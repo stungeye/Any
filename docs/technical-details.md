@@ -11,7 +11,7 @@ Hard constraints, architecture, and conventions: how the code is built. What the
 
 ## Architecture
 
-The main screen lists apps from `AppStore`, and the App screen runs one in a WebView. The screens follow the route, screen, and ViewModel pattern below, on top of `:llm`. A Test call runs in the model form's `viewModelScope`, and making an app in the New app screen's, so each lives through rotation and the background, and stops when its nav entry is cleared.
+The main screen lists apps from `AppStore`, and the App screen runs one in a WebView. The screens follow the route, screen, and ViewModel pattern below, on top of `:llm`. A Test call runs in the model form's `viewModelScope`, and making or changing an app in the New app screen's, so each lives through rotation and the background, and stops when its nav entry is cleared.
 
 | Piece              | File                    | Job                                              |
 | ------------------ | ----------------------- | ------------------------------------------------ |
@@ -20,14 +20,15 @@ The main screen lists apps from `AppStore`, and the App screen runs one in a Web
 | `MainNavigation`   | `Navigation.kt`         | Navigation 3 back stack, `NavDisplay` entries, a ViewModel store for each entry |
 | Navigation keys    | `NavigationKeys.kt`     | One `@Serializable` `NavKey` per destination     |
 | App types          | `apps/App.kt`           | `AppId`, `AppManifest` (the author's `app.json`), `AppInfo` (Any's copy), `App`, and `SHELL_VERSION` |
-| `AppStore`         | `apps/AppStore.kt`, `apps/FileAppStore.kt` | List, read, save, and delete apps in their folders |
+| `AppStore`         | `apps/AppStore.kt`, `apps/FileAppStore.kt` | List, read, save, undo, and delete apps in their folders |
 | `AppGrantsStore`   | `apps/AppGrants.kt`, `apps/FileAppStore.kt` | Read and change what each app may use: its model and hosts |
 | `SampleApps`       | `apps/SampleApps.kt`    | Copies the samples from `assets/samples/` on first launch |
 | `GitHubFolder`     | `apps/GitHubFolder.kt`  | Reads a GitHub folder URL, writes it one way, and gives its files' raw URLs |
 | `AppImporter`      | `apps/AppImporter.kt`   | Fetches a folder's `app.json`, `app.html`, and `spec.md` if it has one, checks them, and saves a new app or updates the one from the same folder |
-| `Generator`        | `generator/Generator.kt` | Asks a saved model to write a new app, streams its reply with progress, checks it, and saves it with a new ID and no grants |
-| `GeneratorReply`   | `generator/GeneratorReply.kt` | Reads the reply's tagged blocks into an app's files, or the check that failed |
-| Generator prompt   | `assets/generator/system.md` | The system prompt: the app format, the page's limits, styling, the bridge, and the reply's blocks |
+| `Generator`        | `generator/Generator.kt` | Asks a saved model to write a new app or change one, streams its reply with progress, checks it, and saves it: a new app with a new ID and no grants, a change under the app's own ID. Asks once more if a change's edits do not apply |
+| `GeneratorReply`   | `generator/GeneratorReply.kt` | Reads a new app's or a change's tagged blocks, or the check that failed |
+| `Edits`            | `generator/Edits.kt`    | Applies a change's search/replace edits to `app.html`, all or none, naming each that fails |
+| Generator prompt   | `assets/generator/system.md` | The system prompt: the app format, the page's limits, styling, the bridge, changing an app, and the reply's blocks |
 | App page           | `runtime/AppPage.kt`    | Builds the whole page: Any's shell, the theme's colours as `--any-*` CSS variables, and the app's fragment |
 | `AppRequests`      | `runtime/AppRequests.kt` | The app's origin, the answer to every request its page makes (the page, the base CSS, or 404), and the CSP header sent with each |
 | App WebView        | `runtime/AppWebView.kt` | Builds a WebView for one app: its settings, request interceptor, navigation block, the script that removes WebRTC, and the hooks for dialogs, errors, and crashes |
@@ -39,8 +40,8 @@ The main screen lists apps from `AppStore`, and the App screen runs one in a Web
 | `AppDataWiper`     | `runtime/AppDataWiper.kt` | Deletes an app's WebView data: a wipe page at its origin, then `deleteOrigin` |
 | Base CSS           | `assets/any/`           | Pico 2.1.1's classless build (MIT, unmodified), and `any.css`: Any's colours over Pico's, and the app frame |
 | Main screen        | `ui/main/`              | Lists apps. A tap opens one; a row menu deletes one after a confirm. The import dialog (`ImportDialog.kt`) imports one. The gear opens Settings, and the New app button the New app screen |
-| App screen         | `ui/app/`               | Runs one app under a thin top bar, with its dialogs (`JsDialog.kt`), error bar (`ErrorBar.kt`), the bridge's questions (`BridgeDialogs.kt`), and App settings (`AppSettingsSheet.kt`). `PageThemes.kt` maps Material's colours to the page's |
-| New app screen     | `ui/generate/`          | A description, a model, and Make. Shows progress and Stop, asks before Back leaves while making, and gives way to the new app |
+| App screen         | `ui/app/`               | Runs one app under a thin top bar, with its dialogs (`JsDialog.kt`), error bar (`ErrorBar.kt`), the bridge's questions (`BridgeDialogs.kt`), and App settings (`AppSettingsSheet.kt`), with About this app. Its menu also has Change app and Undo last change. `PageThemes.kt` maps Material's colours to the page's |
+| New app screen     | `ui/generate/`          | A description, a model, and Make; for Change app, what should change. Shows progress and Stop, asks before Back leaves while making, and gives way to the new or changed app |
 | Settings           | `ui/settings/`          | Lists providers and whether each has a key, and models with the default |
 | Provider form      | `ui/provider/`          | Adds, edits, and deletes a provider and its key  |
 | Model form         | `ui/model/`             | Adds, edits, deletes, and tests a saved model. Effort labels |
@@ -159,7 +160,7 @@ These are the target shape for all new code, and the one place they are written 
 - `AppDataWiper` runs its wipe page in a WebView that is never shown, with a JavaScript interface it calls when done. It waits at most 10 seconds, then calls `deleteOrigin` either way. An app's ID is never reused, so data a failed wipe leaves cannot be reached by any app.
 - `MainViewModel` takes an app off the list as soon as the delete is confirmed, so it cannot be opened or deleted again while its data is wiped. It wipes the data before deleting the folder, so if Any stops halfway the app is listed again on the next launch, and deleting it again finishes the job. A wipe that throws, such as with no WebView, still lets the folder be deleted.
 - `MainViewModel` updates only the list when it reads the apps again, so a delete that ends while a dialog is open leaves the dialog alone. When an import is cancelled, it waits for the import to stop, then reads the list, because the app may have been saved by then. `MainRoute` has it read the list again each time the screen shows, because its ViewModel lives on under the screens above it, and an app made or stopped there may have been saved.
-- `OpenApp` and `NewApp` carry a `visit`, like the form keys, so a screen that is still closing is never reused. A made app's `OpenApp` takes the place of `NewApp` on the back stack, so Back goes to the list.
+- `OpenApp` and `NewApp` carry a `visit`, like the form keys, so a screen that is still closing is never reused. A made app's `OpenApp` takes the place of `NewApp` on the back stack, so Back goes to the list. `ChangeApp` holds the `OpenApp` under it. When a change is saved, a new `OpenApp` takes that one's place, so a new ViewModel reads the new version and the old page never runs again. Undo stays on the App screen: its ViewModel sets a new `Running` with the old version, and the screen keys the page on the app, so it builds a new one.
 - The New app screen's time comes from a `TimeSource` mark, read each second, not from counting ticks. Its token count is the characters so far over 4, because `LlmClient` gives real counts only at the end.
 - An imported app's ID comes from `AppId.random()`, like every other. `AppImporter` matches an earlier import by `AppInfo.sourceUrl`, which is `GitHubFolder.url`.
 
@@ -170,7 +171,7 @@ These are the target shape for all new code, and the one place they are written 
 
 ## Persistence and backup
 
-- Each app is a folder, `filesDir/apps/<id>/`, holding `app.html`, `spec.md` if the app has one, and `app.json` (`AppInfo`). Each file is written to a temporary file, then moved into place, in that order, so a half-saved new app has no `app.json`. Saving an app with no spec deletes an old `spec.md`. A folder with a missing or unreadable `app.json`, or one whose ID is not the folder's name, is left out of the list.
+- Each app is a folder, `filesDir/apps/<id>/`, holding `app.html`, `spec.md` if the app has one, and `app.json` (`AppInfo`). Each file is written to a temporary file, then moved into place, in that order, so a half-saved new app has no `app.json`. Saving an app with no spec deletes an old `spec.md`. A save that replaces an app first copies its files into `previous.tmp/`, then renames that to `previous/`, in place of an older one. A crash leaves the app as it was, and a whole previous version or none. Undo writes the files back in the order a save does, then deletes `previous/`, so an undo stopped halfway leaves a readable app and can be done again. `replaceFile` tries a refused move again a few times: on Windows, where the JVM tests run, a file just read can be held for a moment, such as by a virus scanner. A folder with a missing or unreadable `app.json`, or one whose ID is not the folder's name, is left out of the list.
 - `filesDir/samples-copied` records that the samples were copied in, so a deleted sample does not come back. The main screen's ViewModel copies them before its first list. If a copy fails, the next launch tries again.
 - Providers and saved models are one JSON file, `filesDir/llm/settings.json`, with a version number. A save writes a temporary file, then moves it into place, so a crash cannot leave half a file. Changing a saved property or enum name changes the format.
 - A file with bad content, or another version, is renamed to `settings-unreadable-N.json` in the same folder. If the disk cannot read the file, it stays in place, the read throws `IOException`, and the next read tries again.

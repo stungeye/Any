@@ -2,10 +2,12 @@ package com.stungeye.any.generator
 
 import com.stungeye.any.apps.AppGrants
 import com.stungeye.any.apps.AssetReader
+import com.stungeye.any.apps.HostGrant
 import com.stungeye.any.apps.SHELL_VERSION
 import com.stungeye.any.testing.FakeAppStore
 import com.stungeye.any.testing.FakeLlm
 import com.stungeye.any.testing.NEW_APP_REPLY
+import com.stungeye.any.testing.testApp
 import com.stungeye.llm.LlmError
 import com.stungeye.llm.LlmEvent
 import com.stungeye.llm.LlmMessage
@@ -22,7 +24,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class GeneratorTest {
@@ -178,6 +182,176 @@ class GeneratorTest {
         assertEquals(0, store.apps.size)
     }
 
+    @Test
+    fun change_sendsTheSystemPrompt_theAppsFiles_andTheUsersWords_toThePickedModel() = runTest {
+        store.apps[APP.info.id] = APP
+        reply(CHANGE)
+
+        generator.change(APP.info.id, "Add a pause.", MODEL).toList()
+
+        val request = llm.requests.single()
+        assertEquals(MODEL, request.modelId)
+        assertEquals("The system prompt.", request.system)
+        val message = request.messages.single()
+        assertEquals(LlmRole.USER, message.role)
+        listOf(
+                """<app-json>{"name":"Pomodoro","description":"A focus timer."}</app-json>""",
+                "<spec-md>\n# Pomodoro\n</spec-md>",
+                "<app-html>\n${APP.html}\n</app-html>",
+                "Add a pause.",
+            )
+            .forEach { assertTrue(it, it in message.text) }
+    }
+
+    @Test
+    fun change_ofAnAppWithNoSpec_asksForOne() = runTest {
+        store.apps[APP.info.id] = APP.copy(spec = null)
+        reply(CHANGE)
+
+        generator.change(APP.info.id, "Add a pause.", MODEL).toList()
+
+        val text = llm.requests.single().messages.single().text
+        assertFalse(text, "<spec-md>" in text)
+        assertTrue(text, "has no spec.md yet" in text)
+    }
+
+    @Test
+    fun change_withAGoodReply_savesTheEditedApp_underItsOwnId_andSaysSo() = runTest {
+        store.apps[APP.info.id] = APP
+
+        reply(CHANGE)
+        val last = generator.change(APP.info.id, "Add a pause.", MODEL).toList().last()
+
+        val app = store.apps.values.single()
+        assertEquals(MakeEvent.Made(app.info), last)
+        assertEquals(APP.info.copy(updated = NOW), app.info)
+        assertEquals("# Pomodoro\n\nWith a pause.", app.spec)
+        assertEquals("<main><button>Start</button><button>Pause</button></main>", app.html)
+    }
+
+    // A sample built on Windows may ship with CRLF line endings. Models write LF.
+    @Test
+    fun change_ofAnAppWithWindowsLineEndings_appliesEditsWrittenWithPlainOnes() = runTest {
+        store.apps[APP.info.id] = APP.copy(html = "<main>\r\n<button>Start</button>\r\n</main>")
+
+        reply(
+            "<spec-md># Pomodoro</spec-md><edit><find><button>Start</button>\n</main></find>" +
+                "<replace><button>Start</button>\n<button>Pause</button>\n</main></replace></edit>"
+        )
+        generator.change(APP.info.id, "Add a pause.", MODEL).toList()
+
+        assertEquals(
+            "<main>\n<button>Start</button>\n<button>Pause</button>\n</main>",
+            store.apps.getValue(APP.info.id).html,
+        )
+    }
+
+    @Test
+    fun change_withAnAppJson_changesTheNameAndDescription() = runTest {
+        store.apps[APP.info.id] = APP
+
+        reply("""<app-json>{ "name": "Timer", "description": "Times." }</app-json>$CHANGE""")
+        generator.change(APP.info.id, "Rename it.", MODEL).toList()
+
+        val info = store.apps.getValue(APP.info.id).info
+        assertEquals("Timer", info.name)
+        assertEquals("Times.", info.description)
+    }
+
+    // Core rule: the user assigns each app's model, so a change keeps it, and the hosts too.
+    @Test
+    fun change_keepsTheAppsGrants() = runTest {
+        store.apps[APP.info.id] = APP
+        val grants =
+            AppGrants(SavedModelId("m9"), mapOf("api.example.com" to HostGrant(allowed = true)))
+        store.grants[APP.info.id] = grants
+
+        reply(CHANGE)
+        generator.change(APP.info.id, "Add a pause.", MODEL).toList()
+
+        assertEquals(CHANGE_HTML, store.apps.getValue(APP.info.id).html)
+        assertEquals(grants, store.readGrants(APP.info.id))
+    }
+
+    @Test
+    fun change_whenAnEditDoesNotApply_asksOnceMore_withWhatFailed() = runTest {
+        store.apps[APP.info.id] = APP
+
+        reply(BAD_CHANGE)
+        reply(CHANGE)
+        val last = generator.change(APP.info.id, "Add a pause.", MODEL).toList().last()
+
+        val (first, second) = llm.requests
+        assertEquals(3, second.messages.size)
+        assertEquals(first.messages.single(), second.messages[0])
+        assertEquals(LlmMessage(LlmRole.ASSISTANT, BAD_CHANGE), second.messages[1])
+        val retry = second.messages[2]
+        assertEquals(LlmRole.USER, retry.role)
+        assertTrue(retry.text, "Edit 1: its find matches nothing" in retry.text)
+        assertEquals(MakeEvent.Made(store.apps.getValue(APP.info.id).info), last)
+        assertEquals(CHANGE_HTML, store.apps.getValue(APP.info.id).html)
+    }
+
+    @Test
+    fun change_whenAnEditFailsTwice_changesNothing_andSaysSo() = runTest {
+        store.apps[APP.info.id] = APP
+
+        reply(BAD_CHANGE)
+        reply(BAD_CHANGE)
+        val last = generator.change(APP.info.id, "Add a pause.", MODEL).toList().last()
+
+        assertEquals(MakeEvent.Failed(MakeFailure.EditsFailed), last)
+        assertEquals(2, llm.requests.size)
+        assertEquals(APP, store.apps.getValue(APP.info.id))
+    }
+
+    @Test
+    fun change_tellsHowManyCharactersHaveCome_throughTheRetry() = runTest {
+        store.apps[APP.info.id] = APP
+
+        reply(BAD_CHANGE)
+        reply(CHANGE)
+        val progress =
+            generator
+                .change(APP.info.id, "Add a pause.", MODEL)
+                .toList()
+                .filterIsInstance<MakeEvent.Progress>()
+
+        val expected = listOf(BAD_CHANGE.length, BAD_CHANGE.length + CHANGE.length)
+        assertEquals(expected.map { MakeEvent.Progress(it) }, progress)
+    }
+
+    @Test
+    fun change_whenTheReplyFailsACheck_changesNothing_andDoesNotAskAgain() = runTest {
+        store.apps[APP.info.id] = APP
+
+        reply(CHANGE.substringAfter("</spec-md>"))
+        val last = generator.change(APP.info.id, "Add a pause.", MODEL).toList().last()
+
+        assertEquals(MakeEvent.Failed(MakeFailure.BadReply(ReplyProblem.MISSING_PART)), last)
+        assertEquals(1, llm.requests.size)
+        assertEquals(APP, store.apps.getValue(APP.info.id))
+    }
+
+    @Test
+    fun change_whenTheEditedPageFailsACheck_changesNothing_andSaysWhich() = runTest {
+        store.apps[APP.info.id] = APP
+
+        reply(CHANGE.replace("<button>Pause</button>", "<!doctype html>"))
+        val last = generator.change(APP.info.id, "Add a pause.", MODEL).toList().last()
+
+        assertEquals(MakeEvent.Failed(MakeFailure.BadReply(ReplyProblem.WHOLE_PAGE)), last)
+        assertEquals(APP, store.apps.getValue(APP.info.id))
+    }
+
+    @Test
+    fun change_ofAnAppThatCannotBeRead_saysSo_andCallsNoModel() = runTest {
+        val last = generator.change(APP.info.id, "Add a pause.", MODEL).toList().last()
+
+        assertEquals(MakeEvent.Failed(MakeFailure.NotRead), last)
+        assertEquals(0, llm.requests.size)
+    }
+
     private suspend fun reply(text: String) {
         llm.replies.send(LlmEvent.Text(text))
         llm.replies.send(LlmEvent.Done(StopReason.END, 10, 20))
@@ -187,5 +361,28 @@ class GeneratorTest {
         val MODEL = SavedModelId("m1")
         val NOW = Instant.parse("2026-12-05T10:00:00Z")
         const val REPLY = NEW_APP_REPLY
+
+        val APP =
+            testApp(
+                name = "Pomodoro",
+                description = "A focus timer.",
+                sourceUrl = "https://github.com/o/r/tree/main/pomodoro",
+                html = "<main><button>Start</button></main>",
+                spec = "# Pomodoro",
+            )
+
+        /** Adds a Pause button to [APP]. */
+        const val CHANGE =
+            """<spec-md># Pomodoro
+
+With a pause.</spec-md>
+<edit><find></main></find><replace><button>Pause</button></main></replace></edit>"""
+
+        const val CHANGE_HTML = "<main><button>Start</button><button>Pause</button></main>"
+
+        /** Its find matches nothing in [APP]. */
+        const val BAD_CHANGE =
+            """<spec-md># Pomodoro</spec-md>
+<edit><find></section></find><replace><button>Pause</button></section></replace></edit>"""
     }
 }

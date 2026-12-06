@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -17,6 +18,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -50,6 +52,7 @@ fun AppRoute(
     viewModel: AppViewModel,
     assets: AssetReader,
     onBack: () -> Unit,
+    onChangeApp: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -62,6 +65,10 @@ fun AppRoute(
         onDismissErrors = viewModel::dismissErrors,
         onAnswerQuestion = viewModel::answerQuestion,
         onOpenAppSettings = viewModel::openAppSettings,
+        onChangeApp = onChangeApp,
+        onAskToUndo = viewModel::askToUndo,
+        onCancelUndo = viewModel::cancelUndo,
+        onConfirmUndo = viewModel::confirmUndo,
         onChooseModel = viewModel::chooseModel,
         onRemoveHost = viewModel::removeHost,
         onSetHomeNetwork = viewModel::setHomeNetwork,
@@ -85,6 +92,10 @@ fun AppScreen(
     onDismissErrors: () -> Unit,
     onAnswerQuestion: (BridgeQuestion, QuestionAnswer) -> Unit,
     onOpenAppSettings: () -> Unit,
+    onChangeApp: () -> Unit,
+    onAskToUndo: () -> Unit,
+    onCancelUndo: () -> Unit,
+    onConfirmUndo: () -> Unit,
     onChooseModel: (SavedModelId) -> Unit,
     onRemoveHost: (String) -> Unit,
     onSetHomeNetwork: (String, Boolean) -> Unit,
@@ -100,7 +111,11 @@ fun AppScreen(
                 title = (state as? AppUiState.Running)?.app?.info?.name.orEmpty(),
                 onBack = onBack,
                 expandedHeight = 48.dp,
-                actions = { if (state is AppUiState.Running) AppMenu(onOpenAppSettings) },
+                actions = {
+                    if (state is AppUiState.Running) {
+                        AppMenu(state.canUndo, onOpenAppSettings, onChangeApp, onAskToUndo)
+                    }
+                },
             )
         },
     ) { innerPadding ->
@@ -113,14 +128,17 @@ fun AppScreen(
             AppUiState.Loading -> {}
             is AppUiState.Running ->
                 Box(contentModifier) {
-                    AppPage(
-                        state.app,
-                        assets,
-                        page,
-                        onWebViewUnavailable,
-                        buildWebView,
-                        Modifier.fillMaxSize(),
-                    )
+                    // A new version, such as after Undo, gets a new page.
+                    key(state.app) {
+                        AppPage(
+                            state.app,
+                            assets,
+                            page,
+                            onWebViewUnavailable,
+                            buildWebView,
+                            Modifier.fillMaxSize(),
+                        )
+                    }
                     state.errors?.let {
                         ErrorBar(
                             it,
@@ -136,10 +154,12 @@ fun AppScreen(
                             BridgeQuestionDialog(question, name, { onAnswerQuestion(question, it) })
                         }
                     }
+                    if (state.askingToUndo) UndoDialog(name, onConfirmUndo, onCancelUndo)
                     state.settings?.let {
                         AppSettingsSheet(
                             it,
                             name,
+                            state.app.spec,
                             onChooseModel,
                             onRemoveHost,
                             onSetHomeNetwork,
@@ -158,8 +178,15 @@ fun AppScreen(
     }
 }
 
+/** Undo last change shows only when there is a version to put back. */
 @Composable
-private fun AppMenu(onOpenAppSettings: () -> Unit, modifier: Modifier = Modifier) {
+private fun AppMenu(
+    canUndo: Boolean,
+    onOpenAppSettings: () -> Unit,
+    onChangeApp: () -> Unit,
+    onAskToUndo: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     var open by remember { mutableStateOf(false) }
     Box(modifier) {
         IconButton(onClick = { open = true }) {
@@ -173,8 +200,39 @@ private fun AppMenu(onOpenAppSettings: () -> Unit, modifier: Modifier = Modifier
                     onOpenAppSettings()
                 },
             )
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.change_title)) },
+                onClick = {
+                    open = false
+                    onChangeApp()
+                },
+            )
+            if (canUndo) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.app_undo)) },
+                    onClick = {
+                        open = false
+                        onAskToUndo()
+                    },
+                )
+            }
         }
     }
+}
+
+@Composable
+private fun UndoDialog(appName: String, onUndo: () -> Unit, onCancel: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onCancel,
+        confirmButton = {
+            TextButton(onClick = onUndo) { Text(stringResource(R.string.app_undo_confirm)) }
+        },
+        dismissButton = {
+            TextButton(onClick = onCancel) { Text(stringResource(R.string.cancel)) }
+        },
+        title = { Text(stringResource(R.string.app_undo_question)) },
+        text = { Text(stringResource(R.string.app_undo_explanation, appName)) },
+    )
 }
 
 @Composable

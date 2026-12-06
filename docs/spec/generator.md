@@ -18,22 +18,22 @@ Making an app:
 
 Changing and fixing an app:
 
-- Change app, in the App screen's menu, opens the same screen, asking "What should change?". When it is done, the App screen loads the new version. *(planned)*
+- Change app, in the App screen's menu, opens the same screen, asking "What should change?". When it is done, the App screen loads the new version.
 - Fix, on the error bar, opens it with the errors attached (up to 20 since the bar was last dismissed) and an optional note. The LLM gets each error's message, its place in `app.html`, and its full stack. *(planned)*
-- A change or fix keeps the app's saved data, model, and hosts. *(planned)*
-- Undo last change, in the App screen's menu, puts back the version before the last save (a change, a fix, or a re-import), after asking. It shows only when there is one, and undoes one step. Saved data, model, and hosts stay as they are. *(planned)*
+- A change or fix keeps the app's saved data, model, and hosts.
+- Undo last change, in the App screen's menu, puts back the version before the last save (a change, a fix, or a re-import), after asking. It shows only when there is one, and undoes one step. Saved data, model, and hosts stay as they are.
 
 The spec of an app:
 
 - Each app may have `spec.md`: what it is for, the data it keeps and where, and how it behaves, in under about 40 lines.
-- The LLM writes it with a new app, and rewrites it with each change or fix. An app without one gets one on its first change. *(planned)*
+- The LLM writes it with a new app, and rewrites it with each change or fix. An app without one gets one on its first change.
 - Each sample app comes with one.
-- App settings shows it, read-only and selectable, under "About this app". *(planned)*
+- App settings shows it, read-only and selectable, under "About this app".
 
 Checks and failures:
 
 - Nothing is saved unless the reply passes every check: it has every part, `app.json` parses and has a name, and `app.html` is a fragment (no `<!doctype` or `<html>`) under 1 MB.
-- A change's edits apply all or none. If one does not match the current `app.html` exactly once, Any asks the LLM once more, saying which failed. If that fails too, nothing changes. *(planned)*
+- A change's edits apply all or none. If one does not match the current `app.html` exactly once, Any asks the LLM once more, saying which failed. If that fails too, nothing changes.
 - A failed call, a failed check, or Stop saves nothing. The screen says why, and keeps what the user typed.
 - A reply cut off by the model's token limit says: "The reply was cut off by the model's token limit. Raise it in Settings and try again."
 - If Android kills Any while the LLM writes, the work is lost and nothing is saved.
@@ -43,7 +43,7 @@ What the prompt tells the LLM about apps:
 - The app format and the page's limits (`runtime.md`), and the bridge (`bridge.md`). Never name or suggest a model.
 - Measure elapsed time from `Date.now()`, not by counting timer ticks, because Any pauses an app's timers in the background.
 - Pause sound when the page is hidden (`visibilitychange`), because Any only mutes it.
-- On a change, keep saved data readable: keep storage keys and formats, or move old data to the new form. *(planned)*
+- On a change, keep saved data readable: keep storage keys and formats, or move old data to the new form.
 
 ## Contracts
 

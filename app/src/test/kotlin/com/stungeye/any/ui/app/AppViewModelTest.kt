@@ -66,6 +66,53 @@ class AppViewModelTest {
     }
 
     @Test
+    fun state_ofAnAppWithAPreviousVersion_canUndo() = runTest {
+        store.save(OLD)
+        store.save(NEW)
+
+        val viewModel = viewModel()
+        runCurrent()
+
+        assertEquals(AppUiState.Running(NEW, canUndo = true), viewModel.state.value)
+    }
+
+    @Test
+    fun askToUndo_asksFirst_andCancelUndoStopsAsking() = runTest {
+        val viewModel = changed()
+
+        viewModel.askToUndo()
+        assertTrue(viewModel.running().askingToUndo)
+
+        viewModel.cancelUndo()
+        assertFalse(viewModel.running().askingToUndo)
+        assertEquals(NEW, store.apps.getValue(AppId("a1")))
+    }
+
+    @Test
+    fun confirmUndo_putsThePreviousVersionBack_andRunsIt() = runTest {
+        val viewModel = changed()
+        viewModel.askToUndo()
+
+        viewModel.confirmUndo()
+        runCurrent()
+
+        assertEquals(AppUiState.Running(OLD), viewModel.state.value)
+        assertEquals(OLD, store.apps.getValue(AppId("a1")))
+    }
+
+    @Test
+    fun confirmUndo_whenItFails_keepsRunningTheApp() = runTest {
+        val viewModel = changed()
+        store.undoFailure = IOException("disk full")
+        viewModel.askToUndo()
+
+        viewModel.confirmUndo()
+        runCurrent()
+
+        assertEquals(AppUiState.Running(NEW, canUndo = true), viewModel.state.value)
+    }
+
+    @Test
     fun state_whenTheAppCannotBeRead_saysSo() = runTest {
         val viewModel = viewModel(id = "missing")
         runCurrent()
@@ -654,6 +701,15 @@ class AppViewModelTest {
 
     private fun AppViewModel.running() = state.value as AppUiState.Running
 
+    /** Running [NEW], which replaced [OLD]. */
+    private fun TestScope.changed(): AppViewModel {
+        store.apps[AppId("a1")] = NEW
+        store.previous[AppId("a1")] = OLD
+        val viewModel = viewModel()
+        runCurrent()
+        return viewModel
+    }
+
     private fun AppViewModel.answerShown(answer: QuestionAnswer) =
         answerQuestion(checkNotNull(running().question), answer)
 
@@ -665,6 +721,8 @@ class AppViewModelTest {
 
     private companion object {
         val LOCKED = NetworkLock { true }
+        val OLD = testApp(id = "a1", html = "<main>old</main>")
+        val NEW = testApp(id = "a1", name = "Tally 2", html = "<main>new</main>")
         val ERROR = PageError("Uncaught Error: boom", line = 3, column = 5, stack = null)
         val FAST = testModel(id = "m1", name = "Fast")
         val SMART = testModel(id = "m2", name = "Smart")

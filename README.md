@@ -5,8 +5,8 @@ Any is a Kotlin Android app that makes small personal apps from a text descripti
 ## Screens
 
 - **Main:** lists apps by name, with each one's description. Tapping a row opens the app. A row's menu deletes the app and its saved data after a confirm. The import button imports an app from a public GitHub folder. The gear opens Settings. The New app button opens New app.
-- **New app:** a box for the description, a model picker, and Make. While the model writes, it shows about how many tokens have come and the time, with Stop. The new app then opens in its place.
-- **App:** runs one app full-screen in a WebView, under a thin bar with its name, a back arrow, and a menu. The menu's App settings changes the app's model and the hosts it may reach.
+- **New app:** a box for the description, a model picker, and Make. While the model writes, it shows about how many tokens have come and the time, with Stop. The new app then opens in its place. Change app uses the same screen, asking what should change, then goes back to the app.
+- **App:** runs one app full-screen in a WebView, under a thin bar with its name, a back arrow, and a menu. The menu's App settings changes the app's model and the hosts it may reach, and shows what the app is for. Change app opens the change screen, and Undo last change puts back the version before.
 - **Settings:** lists LLM providers and whether each has a key, then saved models. A radio button picks the default model.
 - **Provider:** adds, edits, or deletes a provider and its key.
 - **Model:** adds, edits, or deletes a saved model: its provider, model ID, effort, and token limit. Test streams a short reply from a saved model.

@@ -56,6 +56,16 @@
     <string name="generate_whole_page">The reply\'s app.html was a whole page, not only what goes inside &lt;body&gt;. Try again.</string>
     <string name="generate_html_too_big">The reply\'s app.html is over 1 MB. Try asking for a smaller app.</string>
     <string name="generate_not_saved">The app could not be saved.</string>
+    <string name="generate_not_read">This app could not be read, so it was not changed.</string>
+    <string name="generate_edits_failed">The model\'s edits did not match the app, even on a second try. Nothing was changed. Try again, or ask for the change another way.</string>
+
+    <string name="change_title">Change app</string>
+    <string name="change_description">What should change?</string>
+    <string name="change_description_hint">For example: add a button that resets the count.</string>
+    <string name="change_make">Change</string>
+    <string name="change_stop_question">Stop changing this app?</string>
+    <string name="change_stop_explanation">Nothing is changed.</string>
+    <string name="change_keep_changing">Keep changing</string>
 
     <string name="app_could_not_open">This app could not be opened.</string>
     <string name="app_cannot_keep_offline">Apps cannot open, because this phone\'s WebView cannot keep them offline. Updating Android System WebView may fix this.</string>
@@ -75,6 +85,11 @@
     <string name="app_settings_model_not_chosen">None yet. %1$s asks the first time it needs one.</string>
     <string name="app_settings_no_models">No models are saved. Add one in Settings.</string>
     <string name="app_settings_hosts">Hosts</string>
+    <string name="app_settings_about">About this app</string>
+    <string name="app_undo">Undo last change</string>
+    <string name="app_undo_question">Undo last change?</string>
+    <string name="app_undo_explanation">%1$s goes back to how it was before the last change, and starts again. Its saved data stays as it is.</string>
+    <string name="app_undo_confirm">Undo</string>
     <string name="app_settings_no_hosts">None yet. %1$s asks before it reaches one.</string>
     <string name="app_settings_host_allowed">Allowed</string>
     <string name="app_settings_host_denied">Denied</string>

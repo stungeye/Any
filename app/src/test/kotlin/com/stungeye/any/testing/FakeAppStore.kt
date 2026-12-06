@@ -13,6 +13,9 @@ class FakeAppStore : AppStore, AppGrantsStore {
     val apps = linkedMapOf<AppId, App>()
     val grants = mutableMapOf<AppId, AppGrants>()
 
+    /** The version each app's last replacing save replaced. */
+    val previous = mutableMapOf<AppId, App>()
+
     /** When set, [readGrants] throws it. */
     var readGrantsFailure: Exception? = null
 
@@ -22,18 +25,29 @@ class FakeAppStore : AppStore, AppGrantsStore {
     /** When set, [save] throws it and saves nothing. */
     var saveFailure: IOException? = null
 
+    /** When set, [undo] throws it and changes nothing. */
+    var undoFailure: IOException? = null
+
     override suspend fun list(): List<AppInfo> = apps.values.map { it.info }
 
     override suspend fun read(id: AppId): App? = apps[id]
 
     override suspend fun save(app: App) {
         saveFailure?.let { throw it }
-        apps[app.info.id] = app
+        apps.put(app.info.id, app)?.let { previous[app.info.id] = it }
+    }
+
+    override suspend fun hasPrevious(id: AppId): Boolean = id in previous
+
+    override suspend fun undo(id: AppId) {
+        undoFailure?.let { throw it }
+        previous.remove(id)?.let { apps[id] = it }
     }
 
     override suspend fun delete(id: AppId) {
         apps.remove(id)
         grants.remove(id)
+        previous.remove(id)
     }
 
     override suspend fun readGrants(id: AppId): AppGrants {

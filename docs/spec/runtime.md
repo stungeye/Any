@@ -18,7 +18,7 @@ The list:
 
 Running an app:
 
-- Tapping an app opens it full-screen under a thin top bar with its name, a back arrow, and a menu with App settings (`bridge.md`). Back returns to the list. The menu also has Change app and Undo last change (`generator.md`). *(planned)*
+- Tapping an app opens it full-screen under a thin top bar with its name, a back arrow, and a menu with App settings (`bridge.md`). Back returns to the list. The menu also has Change app and Undo last change (`generator.md`).
 - Any builds the page from its own shell and the app's fragment. The base CSS styles plain HTML in Any's colours, light or dark as the phone is. Text follows the phone's font size.
 - Rotation keeps the app as it is. If Android kills Any in the background, the app starts again from the beginning. Switching between light and dark, or changing the font size, also starts it again, in the new colours or size.
 - While Any is in the background, the running app's timers stop. They go on when Any comes back. Audio is muted, but plays on silently, so it comes back further along.
@@ -41,7 +41,7 @@ Isolation and network:
 Import:
 
 - The main screen's import button asks for the URL of a folder in a public GitHub repo, such as `https://github.com/owner/repo/tree/main/apps/tally`, and imports the app in it. Only branch names without `/` work. A bar shows while it imports; Cancel stops it.
-- Importing the same folder again updates that app and keeps its saved data, and keeps the old version for Undo last change (`generator.md`) *(planned)*. The same folder written another way (without `https://`, with `www.` or a trailing `/`) counts as the same. A different folder makes a new app, even with the same name.
+- Importing the same folder again updates that app and keeps its saved data, and keeps the old version for Undo last change (`generator.md`). The same folder written another way (without `https://`, with `www.` or a trailing `/`) counts as the same. A different folder makes a new app, even with the same name.
 - When it is done, the dialog closes and a message says "Imported *name*." or "Updated *name*."
 - An import fails with a plain message under the URL, and changes nothing, if the URL is not a GitHub folder, the folder or a file is not found or the repo is not public (GitHub answers the same for both), the phone is offline, GitHub answers with another error, `app.html` is over 1 MB, `app.json` does not parse or has no name, or `app.html` is a whole page rather than a fragment (it has `<!doctype` or an `<html>` tag).
 - If the folder has `spec.md`, it is imported too. One over 100 KB fails the import.

@@ -2,6 +2,7 @@ package com.stungeye.any.ui.generate
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.stungeye.any.apps.AppId
 import com.stungeye.any.generator.Generator
 import com.stungeye.any.generator.MakeEvent
 import com.stungeye.any.ui.generate.GenerateUiState.Form
@@ -19,12 +20,14 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /**
- * The New app screen. Making runs in [viewModelScope], so it goes on in the background and through
- * rotation, and stops when the screen's nav entry is cleared. [timeSource] times it.
+ * The New app screen, or, given the app it is [changing], the change screen. Making runs in
+ * [viewModelScope], so it goes on in the background and through rotation, and stops when the
+ * screen's nav entry is cleared. [timeSource] times it.
  */
 class GenerateViewModel(
     private val settings: LlmSettings,
     private val generator: Generator,
+    private val changing: AppId? = null,
     private val timeSource: TimeSource = TimeSource.Monotonic,
 ) : ViewModel() {
     private val mutableState = MutableStateFlow<GenerateUiState>(GenerateUiState.Loading)
@@ -57,7 +60,11 @@ class GenerateViewModel(
                     changeProgress { it.copy(seconds = started.elapsedNow().inWholeSeconds) }
                 }
             }
-            generator.make(form.description.trim(), model).collect { event ->
+            val words = form.description.trim()
+            val events =
+                if (changing == null) generator.make(words, model)
+                else generator.change(changing, words, model)
+            events.collect { event ->
                 when (event) {
                     is MakeEvent.Progress ->
                         changeProgress { it.copy(tokens = event.characters / CHARACTERS_PER_TOKEN) }
@@ -96,7 +103,7 @@ class GenerateViewModel(
             val snapshot = settings.snapshots.first()
             val models = snapshot.models
             val default = models.find { it.id == snapshot.defaultModelId } ?: models.firstOrNull()
-            Form(models, default?.id)
+            Form(models, default?.id, changing = changing != null)
         } catch (_: IOException) {
             GenerateUiState.LoadFailed
         }

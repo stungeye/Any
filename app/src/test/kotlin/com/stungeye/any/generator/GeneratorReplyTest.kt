@@ -13,9 +13,98 @@ class GeneratorReplyTest {
     fun systemPrompt_asksForEachBlockThisReads() {
         val prompt = File("src/main/assets/generator/system.md").readText()
 
-        listOf("app-json", "spec-md", "app-html").forEach { tag ->
+        listOf("app-json", "spec-md", "app-html", "edit", "find", "replace").forEach { tag ->
             assertTrue(tag, "<$tag>" in prompt && "</$tag>" in prompt)
         }
+    }
+
+    @Test
+    fun parseChange_readsTheSpecAndEachEdit_inOrder_withoutTheSpaceRoundThem() {
+        val reply = parseChange(CHANGE)
+
+        assertEquals(
+            GeneratorReply.Change(
+                manifest = null,
+                spec = "# Pomodoro\n\nA focus timer with a pause.",
+                edits =
+                    listOf(
+                        Edit(
+                            "<button>Start</button>",
+                            "<button>Start</button>\n<button>Pause</button>",
+                        ),
+                        Edit("start();", "start();\npause();"),
+                    ),
+            ),
+            reply,
+        )
+    }
+
+    @Test
+    fun parseChange_withAnAppJson_readsIt() {
+        val reply = parseChange("""<app-json>{ "name": "Timer" }</app-json>$CHANGE""")
+
+        assertEquals(AppManifest(name = "Timer"), (reply as GeneratorReply.Change).manifest)
+    }
+
+    // Such as a whole new app.html, which a change must not send.
+    @Test
+    fun parseChange_withNoEdits_failsAsMissingPart() {
+        val reply = parseChange("<spec-md># Pomodoro</spec-md><app-html><main></main></app-html>")
+
+        assertEquals(failed(ReplyProblem.MISSING_PART), reply)
+    }
+
+    @Test
+    fun parseChange_withAnEmptyReplace_readsItAsDeletingTheText() {
+        val reply =
+            parseChange(
+                "<spec-md># Pomodoro</spec-md><edit><find>x</find><replace>\n</replace></edit>"
+            )
+
+        assertEquals(listOf(Edit("x", "")), (reply as GeneratorReply.Change).edits)
+    }
+
+    @Test
+    fun parseChange_ignoresTextRoundTheBlocks_thatNamesATag() {
+        val reply = parseChange("I will use <edit> blocks.\n$CHANGE\nDone.")
+
+        assertEquals(parseChange(CHANGE), reply)
+    }
+
+    @Test
+    fun parseChange_takesACodeFenceOffTheInsideOfAFind() {
+        val fenced =
+            CHANGE.replace("<find>start();</find>", "<find>\n```js\nstart();\n```\n</find>")
+
+        assertEquals(parseChange(CHANGE), parseChange(fenced))
+    }
+
+    @Test
+    fun parseChange_withNoSpec_failsAsMissingPart() {
+        val reply = CHANGE.replace(Regex("<spec-md>.*</spec-md>", RegexOption.DOT_MATCHES_ALL), "")
+
+        assertEquals(failed(ReplyProblem.MISSING_PART), parseChange(reply))
+    }
+
+    @Test
+    fun parseChange_withAnEditWithNoReplace_failsAsMissingPart() {
+        val reply = "$CHANGE<edit><find>stop();</find></edit>"
+
+        assertEquals(failed(ReplyProblem.MISSING_PART), parseChange(reply))
+    }
+
+    @Test
+    fun parseChange_withAnEditNotClosed_failsAsMissingPart() {
+        val cutOff = CHANGE.substringBeforeLast("</edit>")
+
+        assertEquals(failed(ReplyProblem.MISSING_PART), parseChange(cutOff))
+    }
+
+    @Test
+    fun parseChange_withAnAppJsonWithNoName_failsAsBadAppJson() {
+        val reply = parseChange("""<app-json>{ "description": "x" }</app-json>$CHANGE""")
+
+        assertEquals(failed(ReplyProblem.BAD_APP_JSON), reply)
     }
 
     @Test
@@ -153,6 +242,28 @@ class GeneratorReplyTest {
             <main><button>Start</button></main>
             <script>start();</script>
             </app-html>
+            """
+                .trimIndent()
+
+        /** A change to [REPLY]'s app: a Pause button. */
+        val CHANGE =
+            """
+            <spec-md>
+            # Pomodoro
+
+            A focus timer with a pause.
+            </spec-md>
+            <edit>
+            <find>
+            <button>Start</button>
+            </find>
+            <replace>
+            <button>Start</button>
+            <button>Pause</button>
+            </replace>
+            </edit>
+            <edit><find>start();</find><replace>start();
+            pause();</replace></edit>
             """
                 .trimIndent()
     }

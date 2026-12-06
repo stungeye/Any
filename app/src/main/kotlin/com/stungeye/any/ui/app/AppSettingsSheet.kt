@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -31,12 +32,16 @@ import com.stungeye.any.R
 import com.stungeye.any.apps.HostGrant
 import com.stungeye.llm.SavedModelId
 
-/** What the user let the app [appName] use: its model, which can be changed, and its hosts. */
+/**
+ * What the user let the app [appName] use: its model, which can be changed, and its hosts. Then
+ * About this app, with its [spec], if it has one.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AppSettingsSheet(
     settings: AppSettings,
     appName: String,
+    spec: String?,
     onChooseModel: (SavedModelId) -> Unit,
     onRemoveHost: (String) -> Unit,
     onSetHomeNetwork: (String, Boolean) -> Unit,
@@ -82,6 +87,14 @@ fun AppSettingsSheet(
             }
             settings.hosts.forEach { (host, grant) ->
                 HostRow(host, grant, onRemoveHost, onSetHomeNetwork)
+            }
+            if (spec != null) {
+                Text(
+                    stringResource(R.string.app_settings_about),
+                    Modifier.padding(top = 16.dp, bottom = 8.dp).semantics { heading() },
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                SelectionContainer { Text(spec, style = MaterialTheme.typography.bodyMedium) }
             }
         }
     }

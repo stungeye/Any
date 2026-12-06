@@ -209,6 +209,26 @@ class GenerateScreenTest {
     }
 
     @Test
+    fun change_asksWhatShouldChange_andOffersChange() {
+        show(ready.copy(changing = true))
+
+        composeTestRule.onNodeWithText("Change app").assertIsDisplayed()
+        composeTestRule.onNode(hasSetTextAction() and hasText("What should change?")).assertExists()
+        composeTestRule.onNodeWithText("Change").performScrollTo().performClick()
+        composeTestRule.onNodeWithText("New app").assertDoesNotExist()
+        assertEquals(listOf("make"), events)
+    }
+
+    @Test
+    fun change_askingToStop_asksAboutChanging() {
+        show(ready.copy(changing = true, progress = MakeProgress(), askingToStop = true))
+
+        composeTestRule.onNodeWithText("Stop changing this app?").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Nothing is changed.").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Keep changing").assertIsDisplayed()
+    }
+
+    @Test
     fun loadFailed_saysSo() {
         show(GenerateUiState.LoadFailed)
 

@@ -45,7 +45,7 @@ import com.stungeye.llm.ProviderId
 import com.stungeye.llm.SavedModel
 import com.stungeye.llm.SavedModelId
 
-/** [onMade] opens the new app in place of this screen. */
+/** [onMade] gives way to the app made or changed. */
 @Composable
 fun GenerateRoute(
     viewModel: GenerateViewModel,
@@ -89,7 +89,16 @@ fun GenerateScreen(
     BackHandler(enabled = form?.isMaking == true, onBack = onBack)
     Scaffold(
         modifier = modifier,
-        topBar = { BackTopBar(stringResource(R.string.generate_title), onBack) },
+        topBar = {
+            // Blank until the form shows whether it makes or changes an app.
+            val title =
+                when (form?.changing) {
+                    null -> ""
+                    false -> stringResource(R.string.generate_title)
+                    true -> stringResource(R.string.change_title)
+                }
+            BackTopBar(title, onBack)
+        },
     ) { innerPadding ->
         val bodyModifier =
             Modifier.padding(innerPadding).consumeWindowInsets(innerPadding).imePadding()
@@ -111,7 +120,7 @@ fun GenerateScreen(
                     onStop = onStop,
                     modifier = bodyModifier,
                 )
-                if (state.askingToStop) StopDialog(onStopAndLeave, onKeepMaking)
+                if (state.askingToStop) StopDialog(state.changing, onStopAndLeave, onKeepMaking)
             }
         }
     }
@@ -135,8 +144,22 @@ private fun FormBody(
             onValueChange = onDescriptionChange,
             modifier = Modifier.fillMaxWidth(),
             enabled = !form.isMaking,
-            label = { Text(stringResource(R.string.generate_description)) },
-            supportingText = { Text(stringResource(R.string.generate_description_hint)) },
+            label = {
+                Text(
+                    stringResource(
+                        if (form.changing) R.string.change_description
+                        else R.string.generate_description
+                    )
+                )
+            },
+            supportingText = {
+                Text(
+                    stringResource(
+                        if (form.changing) R.string.change_description_hint
+                        else R.string.generate_description_hint
+                    )
+                )
+            },
             minLines = 4,
         )
         Text(stringResource(R.string.generate_model), style = MaterialTheme.typography.titleSmall)
@@ -154,7 +177,11 @@ private fun FormBody(
         val progress = form.progress
         if (progress == null) {
             Button(onClick = onMake, enabled = form.canMake, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.generate_make))
+                Text(
+                    stringResource(
+                        if (form.changing) R.string.change_make else R.string.generate_make
+                    )
+                )
             }
         } else {
             Text(progressText(progress))
@@ -206,7 +233,7 @@ private fun EndText(ended: MakeEnd) {
 }
 
 @Composable
-private fun StopDialog(onStopAndLeave: () -> Unit, onKeepMaking: () -> Unit) {
+private fun StopDialog(changing: Boolean, onStopAndLeave: () -> Unit, onKeepMaking: () -> Unit) {
     AlertDialog(
         onDismissRequest = onKeepMaking,
         confirmButton = {
@@ -216,11 +243,29 @@ private fun StopDialog(onStopAndLeave: () -> Unit, onKeepMaking: () -> Unit) {
         },
         dismissButton = {
             TextButton(onClick = onKeepMaking) {
-                Text(stringResource(R.string.generate_keep_making))
+                Text(
+                    stringResource(
+                        if (changing) R.string.change_keep_changing
+                        else R.string.generate_keep_making
+                    )
+                )
             }
         },
-        title = { Text(stringResource(R.string.generate_stop_question)) },
-        text = { Text(stringResource(R.string.generate_stop_explanation)) },
+        title = {
+            Text(
+                stringResource(
+                    if (changing) R.string.change_stop_question else R.string.generate_stop_question
+                )
+            )
+        },
+        text = {
+            Text(
+                stringResource(
+                    if (changing) R.string.change_stop_explanation
+                    else R.string.generate_stop_explanation
+                )
+            )
+        },
     )
 }
 
@@ -239,6 +284,8 @@ private val MakeFailure.message: Int
                     ReplyProblem.HTML_TOO_BIG -> R.string.generate_html_too_big
                 }
             MakeFailure.NotSaved -> R.string.generate_not_saved
+            MakeFailure.NotRead -> R.string.generate_not_read
+            MakeFailure.EditsFailed -> R.string.generate_edits_failed
         }
 
 private val previewModels =
@@ -281,6 +328,11 @@ private fun Preview(state: GenerateUiState) {
 )
 @Composable
 private fun ReadyPreview() = Preview(previewForm)
+
+@Preview(name = "Change", showSystemUi = true)
+@Composable
+private fun ChangePreview() =
+    Preview(previewForm.copy(changing = true, description = "Add a pause button."))
 
 @Preview(name = "No models", showSystemUi = true)
 @Composable

@@ -28,6 +28,16 @@ data class NewApp(val visit: String) : NavKey {
 }
 
 /**
+ * The change screen for the [app] screen below it. Like [OpenApp], each opening is its own screen.
+ */
+@Serializable
+data class ChangeApp(val app: OpenApp, val visit: String) : NavKey {
+    companion object {
+        fun of(app: OpenApp) = ChangeApp(app, newVisit())
+    }
+}
+
+/**
  * A new provider gets its ID here, so the form keeps it if Android kills the app. [visit] makes
  * each opening its own screen, so a form that is still closing is never reused.
  */

@@ -4,12 +4,14 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.stungeye.any.apps.AppId
 import com.stungeye.any.generator.Generator
 import com.stungeye.any.generator.MakeFailure
 import com.stungeye.any.testing.FakeAppStore
 import com.stungeye.any.testing.FakeLlm
 import com.stungeye.any.testing.MainDispatcherRule
 import com.stungeye.any.testing.NEW_APP_REPLY
+import com.stungeye.any.testing.testApp
 import com.stungeye.any.testing.testModel
 import com.stungeye.any.testing.testProvider
 import com.stungeye.llm.LlmError
@@ -265,6 +267,31 @@ class GenerateViewModelTest {
      * Like [runTest], but clears the ViewModels when [body] ends, as leaving the screen does, so
      * the clock of an app still being made stops and the test can end.
      */
+    @Test
+    fun form_forANewApp_isNotAChange() = runWithViewModels {
+        assertFalse(loaded().form().changing)
+    }
+
+    @Test
+    fun form_forAChange_saysSo() = runWithViewModels {
+        assertTrue(loaded(changing = AppId("a1")).form().changing)
+    }
+
+    @Test
+    fun make_forAChange_changesTheApp_andEndsWithIt() = runWithViewModels {
+        llm.addModel(testModel())
+        store.apps[AppId("a1")] = testApp(id = "a1", html = "<main><button>0</button></main>")
+        val viewModel = loaded(changing = AppId("a1")).apply { changeDescription("Start at 1.") }
+
+        viewModel.make()
+        reply("<spec-md># Tally</spec-md><edit><find>0</find><replace>1</replace></edit>")
+        runCurrent()
+
+        assertEquals(GenerateUiState.Made(AppId("a1")), viewModel.state.value)
+        assertEquals("<main><button>1</button></main>", store.apps.getValue(AppId("a1")).html)
+        assertTrue("Start at 1." in llm.requests.single().messages.single().text)
+    }
+
     private fun runWithViewModels(body: suspend TestScope.() -> Unit) = runTest {
         try {
             body()
@@ -273,7 +300,7 @@ class GenerateViewModelTest {
         }
     }
 
-    private fun TestScope.newViewModel(): GenerateViewModel {
+    private fun TestScope.newViewModel(changing: AppId? = null): GenerateViewModel {
         val generator =
             Generator(
                 llm.client,
@@ -282,12 +309,15 @@ class GenerateViewModelTest {
                 dispatcher = Dispatchers.Unconfined,
             )
         val factory = viewModelFactory {
-            initializer { GenerateViewModel(llm.settings, generator, testScheduler.timeSource) }
+            initializer {
+                GenerateViewModel(llm.settings, generator, changing, testScheduler.timeSource)
+            }
         }
         return ViewModelProvider.create(viewModels, factory)[GenerateViewModel::class]
     }
 
-    private fun TestScope.loaded(): GenerateViewModel = newViewModel().also { runCurrent() }
+    private fun TestScope.loaded(changing: AppId? = null): GenerateViewModel =
+        newViewModel(changing).also { runCurrent() }
 
     /** Loaded, with a description typed, and a saved model if [model]. */
     private fun TestScope.ready(model: Boolean = false): GenerateViewModel {

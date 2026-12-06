@@ -2,7 +2,7 @@
 
 Open issues only. Each entry gives just enough context to fix it without repeating the investigation. Fix one with a mend brief from `docs/mind-meld.md`, or schedule it in a plan.
 
-Next issue number: 50. Numbers are never reused.
+Next issue number: 51. Numbers are never reused.
 
 Statuses:
 
@@ -57,3 +57,12 @@ Status: NEEDS DECISION. Identified: 2026-12-06. Effort: Small to Medium.
 - Possible direction: `MakeEvent.Made` carries the counts from `Done`. Decide where they show: a line on the made app's first open, App settings beside "About this app", or saved in `AppInfo` (a change to the app format). Changes add their counts too in Phase 2. For cost, `:llm` could add an optional `cost` to `Done`, read from OpenRouter only.
 - Decide: where the counts show, whether they are saved with the app, and whether cost is worth doing for one provider.
 - Acceptance: after Make, the user can see the real tokens in and out (thinking included) for that app (JVM test that `Made` carries `Done`'s counts, Robolectric test that the screen shows them). If cost is in scope: an OpenRouter reply's cost reaches `Done` (JVM test in `:llm`).
+
+## Issue 50: A save or undo stopped halfway can leave a mixed version, and undo fails silently (Low)
+
+Status: OPEN. Identified: 2026-12-06. Effort: Small.
+
+- Files: `apps/FileAppStore.kt` (`save`, `keepPrevious`, `undo`), `ui/app/AppViewModel.kt` (`confirmUndo`).
+- Each file is replaced on its own, so a crash or disk error partway through `save` leaves new `app.html` with old `app.json`. That app still reads, but the next save copies the mixed files over a clean `previous/`, so Undo then puts back the mixed version. An `undo` that fails partway is the same: `confirmUndo` drops the `IOException`, shows nothing, and keeps showing the version it had, while the files are mixed. Found by the Phase 2 code review; it needs a crash or a disk error in a window of milliseconds.
+- Possible direction: write a whole version to a folder and rename it into place, or keep only a previous version whose `app.json` and `app.html` were saved together. On a failed undo, read the app again and say it could not be undone.
+- Acceptance: JVM tests that a save failing after `app.html` keeps the clean previous version, and that a failed undo says so.

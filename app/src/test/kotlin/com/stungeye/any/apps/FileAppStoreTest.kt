@@ -12,6 +12,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -115,6 +116,121 @@ class FileAppStoreTest {
 
         assertNull(store.read(AppId("a1"))?.spec)
         assertFalse(File(temp.root, "a1/spec.md").exists())
+    }
+
+    @Test
+    fun save_ofANewApp_keepsNoPreviousVersion() = runTest {
+        store.save(testApp())
+
+        assertFalse(store.hasPrevious(AppId("a1")))
+    }
+
+    @Test
+    fun save_replacingAnApp_keepsTheReplacedFilesInPrevious() = runTest {
+        store.save(OLD)
+
+        store.save(NEW)
+
+        assertTrue(store.hasPrevious(AppId("a1")))
+        assertEquals(
+            setOf("app.html", "app.json", "spec.md"),
+            File(temp.root, "a1/previous").list().orEmpty().toSet(),
+        )
+        assertEquals(OLD.html, File(temp.root, "a1/previous/app.html").readText())
+    }
+
+    @Test
+    fun save_replacingAnApp_leavesNoTemporaryFiles() = runTest {
+        store.save(OLD)
+
+        store.save(NEW)
+
+        assertEquals(
+            setOf("app.html", "app.json", "previous"),
+            File(temp.root, "a1").list().orEmpty().toSet(),
+        )
+    }
+
+    @Test
+    fun undo_putsThePreviousVersionBack_andForgetsIt() = runTest {
+        store.save(OLD)
+        store.save(NEW)
+
+        store.undo(AppId("a1"))
+
+        assertEquals(OLD, store.read(AppId("a1")))
+        assertFalse(store.hasPrevious(AppId("a1")))
+        assertFalse(File(temp.root, "a1/previous").exists())
+    }
+
+    @Test
+    fun undo_toAVersionWithNoSpec_deletesTheSpec() = runTest {
+        store.save(NEW)
+        store.save(OLD)
+
+        store.undo(AppId("a1"))
+
+        assertEquals(NEW, store.read(AppId("a1")))
+        assertFalse(File(temp.root, "a1/spec.md").exists())
+    }
+
+    @Test
+    fun undo_afterThreeSaves_putsBackTheSecond() = runTest {
+        store.save(OLD)
+        store.save(NEW)
+        store.save(testApp(name = "Newest"))
+
+        store.undo(AppId("a1"))
+
+        assertEquals(NEW, store.read(AppId("a1")))
+    }
+
+    @Test
+    fun undo_keepsTheGrants() = runTest {
+        store.save(OLD)
+        store.updateGrants(AppId("a1")) { it.copy(model = SavedModelId("m1")) }
+        store.save(NEW)
+
+        store.undo(AppId("a1"))
+
+        assertEquals(AppGrants(model = SavedModelId("m1")), store.readGrants(AppId("a1")))
+    }
+
+    @Test
+    fun undo_withNoPreviousVersion_changesNothing() = runTest {
+        store.save(OLD)
+
+        store.undo(AppId("a1"))
+
+        assertEquals(OLD, store.read(AppId("a1")))
+    }
+
+    // A crash while the previous version is kept leaves its temporary folder.
+    @Test
+    fun aPreviousVersionHalfKept_isNotOffered_andTheAppStillReads() = runTest {
+        store.save(OLD)
+        File(temp.root, "a1/previous.tmp").mkdir()
+        File(temp.root, "a1/previous.tmp/app.html").writeText("<main>half</main>")
+
+        assertEquals(OLD, store.read(AppId("a1")))
+        assertFalse(store.hasPrevious(AppId("a1")))
+        store.save(NEW)
+        assertFalse(File(temp.root, "a1/previous.tmp").exists())
+        store.undo(AppId("a1"))
+        assertEquals(OLD, store.read(AppId("a1")))
+    }
+
+    // A crash during undo, after app.html was put back but not app.json.
+    @Test
+    fun anUndoStoppedHalfway_leavesAReadableApp_andCanBeDoneAgain() = runTest {
+        store.save(OLD)
+        store.save(NEW)
+        File(temp.root, "a1/previous/app.html").copyTo(File(temp.root, "a1/app.html"), true)
+
+        assertEquals(NEW.info, store.read(AppId("a1"))?.info)
+        assertTrue(store.hasPrevious(AppId("a1")))
+        store.undo(AppId("a1"))
+        assertEquals(OLD, store.read(AppId("a1")))
     }
 
     @Test
@@ -308,5 +424,10 @@ class FileAppStoreTest {
         store.delete(AppId("nope"))
 
         assertEquals(listOf(AppId("a1")), store.list().map { it.id })
+    }
+
+    private companion object {
+        val OLD = testApp(name = "Tally", html = "<main>old</main>", spec = "# Tally")
+        val NEW = testApp(name = "Counter", html = "<main>new</main>", spec = null)
     }
 }

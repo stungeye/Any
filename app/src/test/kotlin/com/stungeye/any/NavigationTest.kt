@@ -46,6 +46,14 @@ class NavigationTest {
         assertNotEquals(NewApp.create(), NewApp.create())
     }
 
+    // A change screen that is still closing must never be reused.
+    @Test
+    fun eachOpening_ofChangeApp_isItsOwnScreen() {
+        val app = OpenApp.of(AppId("a1"))
+
+        assertNotEquals(ChangeApp.of(app), ChangeApp.of(app))
+    }
+
     @Test
     fun replace_putsTheNewScreenInPlaceOfTheOld_soBackSkipsIt() {
         val newApp = NewApp.create()

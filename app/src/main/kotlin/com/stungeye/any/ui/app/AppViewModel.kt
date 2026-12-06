@@ -35,7 +35,7 @@ import kotlinx.coroutines.launch
  */
 class AppViewModel(
     private val id: AppId,
-    apps: AppStore,
+    private val apps: AppStore,
     private val grants: AppGrantsStore,
     llm: LlmClient,
     private val llmSettings: LlmSettings,
@@ -74,7 +74,8 @@ class AppViewModel(
                 if (!locked) {
                     AppUiState.CannotKeepOffline
                 } else {
-                    apps.read(id)?.let { AppUiState.Running(it) } ?: AppUiState.CouldNotOpen
+                    apps.read(id)?.let { AppUiState.Running(it, canUndo = apps.hasPrevious(id)) }
+                        ?: AppUiState.CouldNotOpen
                 }
         }
     }
@@ -202,6 +203,33 @@ class AppViewModel(
                 return@launch
             }
             showSavedGrants()
+        }
+    }
+
+    fun askToUndo() {
+        updateRunning { it.copy(askingToUndo = it.canUndo) }
+    }
+
+    fun cancelUndo() {
+        updateRunning { it.copy(askingToUndo = false) }
+    }
+
+    /**
+     * Puts back the app's previous version and runs it from the start. A new [AppUiState.Running]
+     * makes the screen build a new page, and closing the old one ends its dialogs and calls. If the
+     * undo fails, the app runs on as it was.
+     */
+    fun confirmUndo() {
+        updateRunning { it.copy(askingToUndo = false) }
+        viewModelScope.launch {
+            try {
+                apps.undo(id)
+            } catch (_: IOException) {
+                return@launch
+            }
+            mutableState.value =
+                apps.read(id)?.let { AppUiState.Running(it, canUndo = apps.hasPrevious(id)) }
+                    ?: AppUiState.CouldNotOpen
         }
     }
 
