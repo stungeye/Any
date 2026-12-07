@@ -111,7 +111,13 @@ android {
         warningsAsErrors = true
         // These warn when a newer AGP, library, or SDK comes out, which would fail an unchanged
         // build. They stay in the report. Versions are bumped on purpose, as [build] work.
-        informational += setOf("AndroidGradlePluginVersion", "GradleDependency", "OldTargetApi")
+        informational +=
+            setOf(
+                "AndroidGradlePluginVersion",
+                "GradleDependency",
+                "NewerVersionAvailable",
+                "OldTargetApi",
+            )
     }
 }
 

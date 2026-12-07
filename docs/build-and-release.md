@@ -125,7 +125,7 @@ To back up and restore the debug build on the emulator, without a Google account
 
 ### Lint gate
 
-Each module's `build.gradle.kts` sets `warningsAsErrors = true`, so `lintDebug` fails on any warning. Three checks are kept as informational: `AndroidGradlePluginVersion`, `GradleDependency`, and `OldTargetApi`. They warn when a newer version comes out, which would fail a build that nothing changed. They still appear in the report (`<module>/build/reports/lint-results-debug.txt`). Read it when upgrading.
+Each module's `build.gradle.kts` sets `warningsAsErrors = true`, so `lintDebug` fails on any warning. Four checks are kept as informational: `AndroidGradlePluginVersion`, `GradleDependency`, `NewerVersionAvailable`, and `OldTargetApi`. They warn when a newer version comes out, which would fail a build that nothing changed. They still appear in the report (`<module>/build/reports/lint-results-debug.txt`). Read it when upgrading.
 
 ### Gradle daemon crash
 

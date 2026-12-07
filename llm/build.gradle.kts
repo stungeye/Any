@@ -25,7 +25,13 @@ android {
     lint {
         warningsAsErrors = true
         // The same list as in :app, for the same reason.
-        informational += setOf("AndroidGradlePluginVersion", "GradleDependency", "OldTargetApi")
+        informational +=
+            setOf(
+                "AndroidGradlePluginVersion",
+                "GradleDependency",
+                "NewerVersionAvailable",
+                "OldTargetApi",
+            )
     }
 }
 
