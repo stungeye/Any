@@ -2,7 +2,7 @@
 
 Open issues only. Each entry gives just enough context to fix it without repeating the investigation. Fix one with a mend brief from `docs/mind-meld.md`, or schedule it in a plan.
 
-Next issue number: 51. Numbers are never reused.
+Next issue number: 52. Numbers are never reused.
 
 Statuses:
 
@@ -66,3 +66,12 @@ Status: OPEN. Identified: 2026-12-06. Effort: Small.
 - Each file is replaced on its own, so a crash or disk error partway through `save` leaves new `app.html` with old `app.json`. That app still reads, but the next save copies the mixed files over a clean `previous/`, so Undo then puts back the mixed version. An `undo` that fails partway is the same: `confirmUndo` drops the `IOException`, shows nothing, and keeps showing the version it had, while the files are mixed. Found by the Phase 2 code review; it needs a crash or a disk error in a window of milliseconds.
 - Possible direction: write a whole version to a folder and rename it into place, or keep only a previous version whose `app.json` and `app.html` were saved together. On a failed undo, read the app again and say it could not be undone.
 - Acceptance: JVM tests that a save failing after `app.html` keeps the clean previous version, and that a failed undo says so.
+
+## Issue 51: A hung device-test run waits silently until someone notices (Medium)
+
+Status: OPEN. Identified: 2026-12-06. Effort: Small.
+
+- Files: `tools/device.ps1` (`Invoke-Gradle`, `Invoke-DeviceTests`), `docs/build-and-release.md` (Devices).
+- On 2026-12-06 the emulator's activity manager stopped answering. `am instrument` for the `:llm` tests started, but the test process never launched, and `device.ps1 test` sat silent for about 10 minutes until the human noticed the emulator was idle. `adb` still answered `getprop`, so the emulator looked up. `am force-stop` hung for over 2 minutes and `dumpsys activity processes` listed nothing. A cold boot (`device.ps1 restart`) fixed it. Gradle prints nothing while a module's tests run, so a hang looks like a slow run.
+- Possible direction: while Gradle runs, check every minute or so that the device answers an activity manager command, such as `dumpsys activity processes` with a timeout, and that a test has started within a few minutes of `connectedDebugAndroidTest`. If not, stop the run and say the emulator is stuck and `device.ps1 restart` may fix it. Do not restart it unasked, since other sessions share the emulator.
+- Acceptance: with the activity manager hung (or a fake check that says so), `device.ps1 test` stops within a few minutes with a message naming the problem, instead of waiting forever.
