@@ -1,6 +1,6 @@
 # Plan: Generator
 
-Status: Phase 2 awaiting review.
+Status: ACCEPTED 2026-12-05. Phase 3 is next.
 
 ## Goal
 
@@ -96,8 +96,7 @@ Core rules: *Each app runs in its own origin* (a new app gets `AppId.random()`: 
 
 Findings (kept for later phases):
 
-- `system.md` covers making an app only. Phase 2 adds the change reply (`<edit>` blocks) and "keep saved data readable".
-- `parseNewApp` takes a code fence off a block's contents as well as round the blocks, starts a block at the last opening tag before its closing tag, and counts a blank block as missing. A guard test checks that `system.md` asks for each block the parser reads. The change parser should do the same.
+- `parseNewApp` takes a code fence off a block's contents as well as round the blocks, starts a block at the last opening tag before its closing tag, and counts a blank block as missing. A guard test checks that `system.md` asks for each block the parser reads.
 - `Generator.make` is a cold `Flow<MakeEvent>`: `Progress(characters)`, then `Made(info)` or `Failed(MakeFailure)`. `MakeFailure` is `CallFailed`, `CutOff`, `Refused`, `BadReply(problem)`, or `NotSaved`.
 - `GenerateViewModel` takes the `Generator` itself; its tests build a real one over `FakeLlm` and `FakeAppStore`. Its time comes from a `TimeSource`, and its tests clear each ViewModel when the test body ends, or the running clock keeps `runTest` from ending.
 - A made app's `OpenApp` replaces `NewApp` on the back stack (`replace` in `Navigation.kt`). `MainRoute` asks `MainViewModel.refresh` each time it shows.
@@ -118,15 +117,10 @@ Core rules: *Each app that needs an LLM uses one saved model* (a change keeps th
 
 Findings (kept for later phases):
 
-- The change reply: `spec-md` is required, `app-json` optional, and any number of edits. `find` and `replace` are trimmed and lose a code fence. An empty `find` fails as matching everywhere, so it gets the retry. Edits apply in order, each to the text the ones before left; every failing edit is named.
-- `parseNewApp` returns `NewAppReply` and `parseChange` returns `ChangeReply`, so neither caller handles the other's reply. `MakeFailure` gains `NotRead` (the app is gone) and `EditsFailed` (failed twice).
-- The retry sends three messages: the first request, the first reply as the assistant's, and a user message naming each failed edit and how many places its `find` matched. Progress counts on through the retry.
-- `Generator.change(id, request, model)` builds the user message (`changeRequest` in `Generator.kt`): the app's `app.json`, `spec.md` (or "It has no spec.md yet"), `app.html`, then the user's words. Phase 3 adds the errors to it.
-- `AppStore` gains `hasPrevious` and `undo`. `FakeAppStore` keeps `previous` too.
-- On Windows, a JVM test that reads a file and replaces it at once failed about half the time with `AccessDeniedException` (plain replacing saves never did). `replaceFile` now tries the move up to 5 times, 50 ms apart.
-- `ChangeApp(app: OpenApp)` is the change screen. When a change is saved, a new `OpenApp` replaces the one under it, so a fresh ViewModel reads the new version. NavDisplay shows only the top entry, so opening the change screen ends the app's page; it starts afresh when the screen closes. Undo stays in place: a new `Running`, and the screen keys the page on the app.
-- Code review (subagent, 2026-12-06): both core rules hold. Two real bugs fixed test-first: four samples had CRLF line endings in the APK built here, so a multi-line `find` never matched (`change` now turns `app.html` to plain line endings first); and a reply with no edits, such as a whole new `app-html`, saved only the spec (it now fails as a missing part). A save or undo stopped halfway is Issue 50. Opening Change app ends the running page, so in-page state not in storage (a game in progress) is lost even if the user backs out: kept as is, for the human to judge.
-- The demo shows the menu, the change screen, and the Undo question on the emulator. A real change needs a model with a key, which the emulator does not have; Robolectric (`MainNavigationTest`) covers a change end to end with a fake model.
+- The change reply: `spec-md` and at least one edit are required, `app-json` is optional. A failing edit (no match, or more than one) gets one retry, which sends the first request, the first reply, and a message naming each failed edit. `change` turns `app.html` to plain line endings first, since samples built on Windows have CRLF.
+- `Generator.change(id, request, model)` builds the user message with `changeRequest` in `Generator.kt`: the app's files, then the user's words. A fix adds the errors to it.
+- `ChangeApp(app: OpenApp)` is the change screen. A saved change replaces the `OpenApp` under it, so a fresh ViewModel reads the new version. Opening the change screen ends the app's page (NavDisplay shows only the top entry), so in-page state not in storage is lost even if the user backs out. Kept as is.
+- 2026-12-06: the human changed Moss Hop once and Rhyme Clock twice on the phone, and changed then undid Bee Squadron. Read back from the phone: grants untouched, each app's `localStorage` key the same before and after, Undo restored Bee Squadron exactly and removed `previous/`. Open: Issue 50 (a save or undo stopped halfway).
 
 ### Phase 3: Fix from the error bar
 
@@ -163,16 +157,11 @@ Core rules: none new.
 - 2026-12-05: Checkpoint 1b is committed after two `[tidy]` commits (the LLM error words to `ui/common/`, and the good generator reply shared between tests). Phase 1 awaits the human's review, with apps made on the phone with a real model.
 - 2026-12-06: the human approved Phase 1 after making four apps on the phone. Phase 1's findings are cut to what later phases need.
 - 2026-12-06: Phase 2 is committed after one `[tidy]` (the reply's streaming rules in one helper, `streamReply`, since a change streams twice). Phase 2 awaits the human's review, with two apps changed on the phone and one undone.
+- 2026-12-06: the human approved Phase 2 after changing three apps on the phone and undoing one. Phase 2's findings are cut to what Phase 3 needs.
 
 ## Handoff
 
-Phase 2 is built and awaits the human's review. Before anything else, ask them to:
-
-1. Change two apps on the phone (App screen, menu, Change app), at least one that keeps data in `localStorage`, such as the to-do list or the tally.
-2. Undo one of the changes (menu, Undo last change).
-3. Check that each app's saved data survived both the change and the undo.
-
-Then record the OK (`feature-forge.md` step 6.4) and go on to Phase 3, Fix from the error bar. It builds on:
+Phase 2 is approved (2026-12-06). Next: Phase 3, Fix from the error bar. Follow `docs/feature-forge.md` from step 1 for it (the change-cost check first). It builds on:
 
 - `Generator.change(id, request, model)` in `generator/Generator.kt`, and its user message, built by `changeRequest`. A fix adds each error's message, place, and stack to it.
 - The change screen: `GenerateViewModel(settings, generator, changing = id)`, opened by the `ChangeApp` key in `Navigation.kt`. Fix opens it with the errors attached. The words that differ by kind of screen are one `FormWords` each in `GenerateScreen.kt`; a fix adds a third.
