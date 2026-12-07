@@ -1,6 +1,6 @@
 # Plan: Generator follow-ups
 
-Status: Phase 2 awaiting review.
+Status: ACCEPTED 2026-12-06. Phase 3 is next.
 
 ## Goal
 
@@ -60,7 +60,7 @@ Core rules: none.
 - [x] Tests that undo puts back the earlier counts (`FileAppStoreTest`) and a re-import clears them (`AppImporterTest`).
 - [x] Write the spec changes for 49 into `generator.md` and `runtime.md`.
 
-Findings: the undo and re-import tests passed when written, since undo puts back the old `app.json` whole and the importer builds fresh info; they guard that. With no count known, the app saves none, so the line and a stale earlier count both go. Issue 49 is archived.
+Done and OK'd 2026-12-07. Issue 49 is archived.
 
 ### Phase 3: Hung device-test run
 
@@ -89,9 +89,12 @@ Core rules: none.
 - 2026-12-06: Phase 1 built: places for errors with no place or in the shell (Issue 53), and the prompt says the frame is styled (Issue 48).
 - 2026-12-06: Phase 1 OK'd by the human, after two apps made on the phone left the frame alone.
 - 2026-12-06: Phase 2 built: each app saves and shows the tokens of its last make, change, or fix (Issue 49). Kotlin 2.5.0 came out mid-phase and lint's `NewerVersionAvailable` failed the unchanged build, so it joined the informational checks in its own `[build]` commit.
+- 2026-12-07: Phase 2 OK'd by the human, after reading the counts in App settings on the phone.
 
 ## Handoff
 
-Phase 2 is built and awaits the human's review: make or change an app on the phone, then read the counts under About this app in App settings. The phone runs only the debug build (`com.stungeye.any.debug`); install it with `adb -s 38231FDJG00136 install -r app\build\outputs\apk\debug\app-debug.apk`.
+Phases 1 and 2 are done and OK'd. Phase 3 is next. Issue 51 is `PLANNED (Phase 3)`.
 
-Once Phase 2 is OK'd, Phase 3 is next. Issue 51 is `PLANNED (Phase 3)`. First step of Phase 3: time a full `.\tools\device.ps1 test` run, module by module, and write the slowest in this Handoff.
+A data point for the limit: the full `device.ps1 test` run at the end of Phase 2 (2026-12-06, emulator already running) took 4 min 55 s in all, not split by module.
+
+First step of Phase 3: time a full `.\tools\device.ps1 test` run, module by module, and write the slowest in this Handoff. Then follow `docs/feature-forge.md`.
