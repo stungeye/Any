@@ -3,6 +3,7 @@ package com.stungeye.any.testing
 import com.stungeye.any.apps.App
 import com.stungeye.any.apps.AppId
 import com.stungeye.any.apps.AppInfo
+import com.stungeye.any.apps.TokenCounts
 import kotlin.time.Instant
 
 fun testApp(
@@ -12,6 +13,7 @@ fun testApp(
     sourceUrl: String? = null,
     html: String = "<main><button>0</button></main>",
     spec: String? = null,
+    tokens: TokenCounts? = null,
 ) =
     App(
         AppInfo(
@@ -23,6 +25,7 @@ fun testApp(
             updated = Instant.parse("2026-12-02T11:30:00Z"),
             shellVersion = 1,
             sourceUrl = sourceUrl,
+            tokens = tokens,
         ),
         html,
         spec,

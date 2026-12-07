@@ -22,6 +22,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -30,11 +31,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.stungeye.any.R
 import com.stungeye.any.apps.HostGrant
+import com.stungeye.any.apps.TokenCounts
 import com.stungeye.llm.SavedModelId
 
 /**
  * What the user let the app [appName] use: its model, which can be changed, and its hosts. Then
- * About this app, with its [spec], if it has one.
+ * About this app, with its [spec] and the [tokens] its last make or change used, if it has them.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -42,6 +44,7 @@ fun AppSettingsSheet(
     settings: AppSettings,
     appName: String,
     spec: String?,
+    tokens: TokenCounts?,
     onChooseModel: (SavedModelId) -> Unit,
     onRemoveHost: (String) -> Unit,
     onSetHomeNetwork: (String, Boolean) -> Unit,
@@ -88,15 +91,40 @@ fun AppSettingsSheet(
             settings.hosts.forEach { (host, grant) ->
                 HostRow(host, grant, onRemoveHost, onSetHomeNetwork)
             }
-            if (spec != null) {
+            val tokensLine = tokens?.let { tokensText(it) }
+            if (spec != null || tokensLine != null) {
                 Text(
                     stringResource(R.string.app_settings_about),
                     Modifier.padding(top = 16.dp, bottom = 8.dp).semantics { heading() },
                     style = MaterialTheme.typography.titleMedium,
                 )
+            }
+            if (spec != null) {
                 SelectionContainer { Text(spec, style = MaterialTheme.typography.bodyMedium) }
             }
+            if (tokensLine != null) {
+                Text(
+                    tokensLine,
+                    Modifier.padding(top = 8.dp),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
+    }
+}
+
+/** Says the counts that are known, or null if none is. */
+@Composable
+private fun tokensText(tokens: TokenCounts): String? {
+    val input = tokens.input
+    val output = tokens.output
+    return when {
+        input != null && output != null ->
+            pluralStringResource(R.plurals.app_settings_tokens, input, input, output)
+        input != null -> pluralStringResource(R.plurals.app_settings_tokens_in, input, input)
+        output != null -> pluralStringResource(R.plurals.app_settings_tokens_out, output, output)
+        else -> null
     }
 }
 

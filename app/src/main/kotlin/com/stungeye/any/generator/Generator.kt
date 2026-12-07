@@ -6,6 +6,7 @@ import com.stungeye.any.apps.AppInfo
 import com.stungeye.any.apps.AppManifest
 import com.stungeye.any.apps.AppStore
 import com.stungeye.any.apps.AssetReader
+import com.stungeye.any.apps.TokenCounts
 import com.stungeye.any.runtime.PageError
 import com.stungeye.llm.LlmClient
 import com.stungeye.llm.LlmError
@@ -76,7 +77,7 @@ class Generator(
         val request =
             LlmRequest(model, systemPrompt(), listOf(LlmMessage(LlmRole.USER, description)))
         val reply = streamReply(request) ?: return@flow
-        emit(save(parseNewApp(reply)))
+        emit(save(parseNewApp(reply.text), reply.tokens))
     }
 
     /**
@@ -99,17 +100,19 @@ class Generator(
         val ask = LlmMessage(LlmRole.USER, changeRequest(app, request, errors))
         val first = LlmRequest(model, systemPrompt(), listOf(ask))
         val firstReply = streamReply(first) ?: return@flow
-        var outcome = changed(app, parseChange(firstReply))
+        var tokens = firstReply.tokens
+        var outcome = changed(app, parseChange(firstReply.text))
         if (outcome is ChangeOutcome.EditsFailed) {
-            val answer = LlmMessage(LlmRole.ASSISTANT, firstReply)
+            val answer = LlmMessage(LlmRole.ASSISTANT, firstReply.text)
             val again = LlmMessage(LlmRole.USER, retryRequest(outcome.failures))
             val retry = first.copy(messages = listOf(ask, answer, again))
-            val secondReply = streamReply(retry, before = firstReply.length) ?: return@flow
-            outcome = changed(app, parseChange(secondReply))
+            val secondReply = streamReply(retry, before = firstReply.text.length) ?: return@flow
+            tokens += secondReply.tokens
+            outcome = changed(app, parseChange(secondReply.text))
         }
         emit(
             when (outcome) {
-                is ChangeOutcome.Changed -> saved(outcome.app)
+                is ChangeOutcome.Changed -> saved(outcome.app.withTokens(tokens))
                 is ChangeOutcome.Failed -> MakeEvent.Failed(outcome.failure)
                 is ChangeOutcome.EditsFailed -> MakeEvent.Failed(MakeFailure.EditsFailed)
             }
@@ -126,32 +129,35 @@ class Generator(
     private suspend fun FlowCollector<MakeEvent>.streamReply(
         request: LlmRequest,
         before: Int = 0,
-    ): String? {
-        val reply = StringBuilder()
-        var complete = false
+    ): Reply? {
+        val text = StringBuilder()
+        var tokens: TokenCounts? = null
         llm.stream(request).collect { event ->
             when (event) {
                 is LlmEvent.Text -> {
-                    reply.append(event.text)
-                    emit(MakeEvent.Progress(before + reply.length))
+                    text.append(event.text)
+                    emit(MakeEvent.Progress(before + text.length))
                 }
                 is LlmEvent.Failed -> emit(MakeEvent.Failed(callFailure(event)))
                 is LlmEvent.Done ->
                     if (event.stopReason == StopReason.CONTENT_FILTER) {
                         emit(MakeEvent.Failed(MakeFailure.Refused))
                     } else {
-                        complete = true
+                        tokens = TokenCounts(event.inputTokens, event.outputTokens)
                     }
             }
         }
-        return reply.toString().takeIf { complete }
+        return tokens?.let { Reply(text.toString(), it) }
     }
+
+    /** A whole reply, and the tokens its call used. */
+    private class Reply(val text: String, val tokens: TokenCounts)
 
     private fun callFailure(event: LlmEvent.Failed): MakeFailure =
         if (event.error == LlmError.OUT_OF_TOKENS) MakeFailure.CutOff
         else MakeFailure.CallFailed(event.error, event.providerMessage)
 
-    private suspend fun save(reply: NewAppReply): MakeEvent {
+    private suspend fun save(reply: NewAppReply, tokens: TokenCounts): MakeEvent {
         val files =
             when (reply) {
                 is GeneratorReply.Failed ->
@@ -161,7 +167,7 @@ class Generator(
         val time = now()
         // A new ID gives the app its own origin. Its grants start empty: no model, no hosts.
         val info = files.manifest.toInfo(AppId.random(), created = time, updated = time)
-        return saved(App(info, files.html, files.spec))
+        return saved(App(info, files.html, files.spec).withTokens(tokens))
     }
 
     /** [app] with the [reply]'s change made, or why it cannot be. */
@@ -212,6 +218,12 @@ class Generator(
     private companion object {
         const val SYSTEM_PROMPT = "generator/system.md"
     }
+}
+
+/** This app with [tokens] in place of any earlier counts. With no count known, it has none. */
+private fun App.withTokens(tokens: TokenCounts): App {
+    val known = tokens.takeIf { it.input != null || it.output != null }
+    return copy(info = info.copy(tokens = known))
 }
 
 /**

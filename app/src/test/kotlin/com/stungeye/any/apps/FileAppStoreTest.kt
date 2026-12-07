@@ -119,6 +119,48 @@ class FileAppStoreTest {
     }
 
     @Test
+    fun save_withTokenCounts_thenRead_givesThemBack() = runTest {
+        val app = testApp(tokens = TokenCounts(input = 12_100, output = 3_450))
+
+        store.save(app)
+
+        assertEquals(app, store.read(app.info.id))
+    }
+
+    @Test
+    fun save_withOneCountUnknown_thenRead_keepsItUnknown() = runTest {
+        val app = testApp(tokens = TokenCounts(input = 12_100, output = null))
+
+        store.save(app)
+
+        assertEquals(
+            TokenCounts(input = 12_100, output = null),
+            store.read(app.info.id)?.info?.tokens,
+        )
+    }
+
+    @Test
+    fun read_ofAnAppJsonWithoutTokenCounts_hasNone() = runTest {
+        File(temp.root, "a1").mkdir()
+        File(temp.root, "a1/app.html").writeText("<main></main>")
+        File(temp.root, "a1/app.json")
+            .writeText(
+                """{"formatVersion":1,"name":"Tally","description":"","id":"a1",""" +
+                    """"created":"2026-12-01T10:00:00Z","updated":"2026-12-01T10:00:00Z",""" +
+                    """"shellVersion":1}"""
+            )
+
+        assertNull(store.read(AppId("a1"))?.info?.tokens)
+    }
+
+    @Test
+    fun save_withNoTokenCounts_writesNoTokensField() = runTest {
+        store.save(testApp(tokens = null))
+
+        assertFalse(File(temp.root, "a1/app.json").readText().contains("tokens"))
+    }
+
+    @Test
     fun save_ofANewApp_keepsNoPreviousVersion() = runTest {
         store.save(testApp())
 
@@ -161,6 +203,16 @@ class FileAppStoreTest {
         assertEquals(OLD, store.read(AppId("a1")))
         assertFalse(store.hasPrevious(AppId("a1")))
         assertFalse(File(temp.root, "a1/previous").exists())
+    }
+
+    @Test
+    fun undo_putsBackTheEarlierTokenCounts() = runTest {
+        store.save(testApp(tokens = TokenCounts(input = 100, output = 20)))
+        store.save(testApp(tokens = TokenCounts(input = 300, output = 40)))
+
+        store.undo(AppId("a1"))
+
+        assertEquals(TokenCounts(input = 100, output = 20), store.read(AppId("a1"))?.info?.tokens)
     }
 
     @Test

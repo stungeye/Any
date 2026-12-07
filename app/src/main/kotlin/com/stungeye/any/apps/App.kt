@@ -78,7 +78,21 @@ data class AppInfo(
     val updated: Instant,
     val shellVersion: Int,
     val sourceUrl: String? = null,
+    /** What the app's last make, change, or fix used, or null if none was saved. */
+    val tokens: TokenCounts? = null,
 )
+
+/**
+ * Tokens in and out of an LLM call, thinking included. A count is null if the provider sent none.
+ */
+@Serializable
+data class TokenCounts(val input: Int? = null, val output: Int? = null) {
+    /** The counts of two calls together. A count missing from either is unknown. */
+    operator fun plus(other: TokenCounts) =
+        TokenCounts(sumOrNull(input, other.input), sumOrNull(output, other.output))
+
+    private fun sumOrNull(a: Int?, b: Int?): Int? = if (a == null || b == null) null else a + b
+}
 
 /**
  * [html] is the body fragment in `app.html`. [spec] is `spec.md`, a short description of the app

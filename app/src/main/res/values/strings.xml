@@ -97,6 +97,18 @@
     <string name="app_settings_no_models">No models are saved. Add one in Settings.</string>
     <string name="app_settings_hosts">Hosts</string>
     <string name="app_settings_about">About this app</string>
+    <plurals name="app_settings_tokens">
+        <item quantity="one">The last make or change used %1$,d token in and %2$,d out.</item>
+        <item quantity="other">The last make or change used %1$,d tokens in and %2$,d out.</item>
+    </plurals>
+    <plurals name="app_settings_tokens_in">
+        <item quantity="one">The last make or change used %1$,d token in.</item>
+        <item quantity="other">The last make or change used %1$,d tokens in.</item>
+    </plurals>
+    <plurals name="app_settings_tokens_out">
+        <item quantity="one">The last make or change used %1$,d token out.</item>
+        <item quantity="other">The last make or change used %1$,d tokens out.</item>
+    </plurals>
     <string name="app_undo">Undo last change</string>
     <string name="app_undo_question">Undo last change?</string>
     <string name="app_undo_explanation">%1$s goes back to how it was before the last change, and starts again. Its saved data stays as it is.</string>

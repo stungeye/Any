@@ -19,7 +19,7 @@ The main screen lists apps from `AppStore`, and the App screen runs one in a Web
 | `MainActivity`     | `MainActivity.kt`       | Edge-to-edge, `AnyTheme`, hosts `MainNavigation` with the `Llm` settings, keys, and client, and the apps' pieces |
 | `MainNavigation`   | `Navigation.kt`         | Navigation 3 back stack, `NavDisplay` entries, a ViewModel store for each entry |
 | Navigation keys    | `NavigationKeys.kt`     | One `@Serializable` `NavKey` per destination     |
-| App types          | `apps/App.kt`           | `AppId`, `AppManifest` (the author's `app.json`), `AppInfo` (Any's copy), `App`, and `SHELL_VERSION` |
+| App types          | `apps/App.kt`           | `AppId`, `AppManifest` (the author's `app.json`), `AppInfo` (Any's copy), `TokenCounts`, `App`, and `SHELL_VERSION` |
 | `AppStore`         | `apps/AppStore.kt`, `apps/FileAppStore.kt` | List, read, save, undo, and delete apps in their folders |
 | `AppGrantsStore`   | `apps/AppGrants.kt`, `apps/FileAppStore.kt` | Read and change what each app may use: its model and hosts |
 | `SampleApps`       | `apps/SampleApps.kt`    | Copies the samples from `assets/samples/` on first launch |

@@ -1,9 +1,11 @@
 package com.stungeye.any.generator
 
+import com.stungeye.any.apps.App
 import com.stungeye.any.apps.AppGrants
 import com.stungeye.any.apps.AssetReader
 import com.stungeye.any.apps.HostGrant
 import com.stungeye.any.apps.SHELL_VERSION
+import com.stungeye.any.apps.TokenCounts
 import com.stungeye.any.runtime.PageError
 import com.stungeye.any.testing.FakeAppStore
 import com.stungeye.any.testing.FakeLlm
@@ -27,6 +29,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -89,6 +92,38 @@ class GeneratorTest {
         assertEquals(null, app.info.sourceUrl)
         assertEquals("# Pomodoro", app.spec)
         assertEquals("<main>Pomodoro</main>", app.html)
+    }
+
+    @Test
+    fun make_savesTheCallsTokenCounts_andSaysThem() = runTest {
+        reply(REPLY, inputTokens = 12_100, outputTokens = 3_450)
+
+        val last = generator.make("A focus timer.", MODEL).toList().last()
+
+        val tokens = TokenCounts(input = 12_100, output = 3_450)
+        assertEquals(tokens, store.apps.values.single().info.tokens)
+        assertEquals(tokens, (last as MakeEvent.Made).info.tokens)
+    }
+
+    @Test
+    fun make_whenTheProviderSendsNoCounts_savesNone() = runTest {
+        reply(REPLY, inputTokens = null, outputTokens = null)
+
+        generator.make("A focus timer.", MODEL).toList()
+
+        assertNull(store.apps.values.single().info.tokens)
+    }
+
+    @Test
+    fun make_whenTheProviderSendsOneCount_savesThatOne() = runTest {
+        reply(REPLY, inputTokens = null, outputTokens = 3_450)
+
+        generator.make("A focus timer.", MODEL).toList()
+
+        assertEquals(
+            TokenCounts(input = null, output = 3_450),
+            store.apps.values.single().info.tokens,
+        )
     }
 
     // Core rule: each app runs in its own origin, which comes from its ID.
@@ -293,7 +328,7 @@ class GeneratorTest {
 
         val app = store.apps.values.single()
         assertEquals(MakeEvent.Made(app.info), last)
-        assertEquals(APP.info.copy(updated = NOW), app.info)
+        assertEquals(APP.info.copy(updated = NOW, tokens = TokenCounts(10, 20)), app.info)
         assertEquals("# Pomodoro\n\nWith a pause.", app.spec)
         assertEquals("<main><button>Start</button><button>Pause</button></main>", app.html)
     }
@@ -362,6 +397,49 @@ class GeneratorTest {
     }
 
     @Test
+    fun change_savesTheCallsTokenCounts_inPlaceOfTheEarlierOnes() = runTest {
+        store.apps[APP.info.id] = APP.withTokens(TokenCounts(input = 1, output = 2))
+
+        reply(CHANGE, inputTokens = 300, outputTokens = 40)
+        generator.change(APP.info.id, "Add a pause.", MODEL).toList()
+
+        assertEquals(TokenCounts(300, 40), store.apps.getValue(APP.info.id).info.tokens)
+    }
+
+    @Test
+    fun change_whenTheProviderSendsNoCounts_dropsTheEarlierOnes() = runTest {
+        store.apps[APP.info.id] = APP.withTokens(TokenCounts(input = 1, output = 2))
+
+        reply(CHANGE, inputTokens = null, outputTokens = null)
+        generator.change(APP.info.id, "Add a pause.", MODEL).toList()
+
+        assertNull(store.apps.getValue(APP.info.id).info.tokens)
+    }
+
+    @Test
+    fun change_withARetry_addsBothCallsCounts() = runTest {
+        store.apps[APP.info.id] = APP
+
+        reply(BAD_CHANGE, inputTokens = 100, outputTokens = 10)
+        reply(CHANGE, inputTokens = 250, outputTokens = 30)
+        val last = generator.change(APP.info.id, "Add a pause.", MODEL).toList().last()
+
+        assertEquals(TokenCounts(350, 40), store.apps.getValue(APP.info.id).info.tokens)
+        assertEquals(TokenCounts(350, 40), (last as MakeEvent.Made).info.tokens)
+    }
+
+    @Test
+    fun change_withARetry_whereOneCallSentNoCount_keepsThatCountUnknown() = runTest {
+        store.apps[APP.info.id] = APP
+
+        reply(BAD_CHANGE, inputTokens = null, outputTokens = 10)
+        reply(CHANGE, inputTokens = 250, outputTokens = 30)
+        generator.change(APP.info.id, "Add a pause.", MODEL).toList()
+
+        assertEquals(TokenCounts(null, 40), store.apps.getValue(APP.info.id).info.tokens)
+    }
+
+    @Test
     fun change_whenAnEditFailsTwice_changesNothing_andSaysSo() = runTest {
         store.apps[APP.info.id] = APP
 
@@ -421,10 +499,12 @@ class GeneratorTest {
         assertEquals(0, llm.requests.size)
     }
 
-    private suspend fun reply(text: String) {
+    private suspend fun reply(text: String, inputTokens: Int? = 10, outputTokens: Int? = 20) {
         llm.replies.send(LlmEvent.Text(text))
-        llm.replies.send(LlmEvent.Done(StopReason.END, 10, 20))
+        llm.replies.send(LlmEvent.Done(StopReason.END, inputTokens, outputTokens))
     }
+
+    private fun App.withTokens(tokens: TokenCounts) = copy(info = info.copy(tokens = tokens))
 
     private companion object {
         val MODEL = SavedModelId("m1")

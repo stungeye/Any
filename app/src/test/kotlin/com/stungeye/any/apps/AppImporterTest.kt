@@ -12,6 +12,7 @@ import mockwebserver3.RecordedRequest
 import okhttp3.OkHttpClient
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class AppImporterTest {
@@ -98,6 +99,27 @@ class AppImporterTest {
         assertEquals("Tally 2", app.info.name)
         assertEquals("More", app.info.description)
         assertEquals("<main>new</main>", app.html)
+    }
+
+    // The counts were for the last make or change, which the import has replaced.
+    @Test
+    fun import_theSameUrlAgain_clearsTheTokenCounts() = runTest {
+        importer.import(URL)
+        val app = store.apps.values.single()
+        store.save(app.copy(info = app.info.copy(tokens = TokenCounts(input = 100, output = 20))))
+
+        importer.import(URL)
+
+        assertNull(store.apps.values.single().info.tokens)
+    }
+
+    @Test
+    fun import_ignoresTokenCountsInAppJson() = runTest {
+        serve(JSON_PATH, """{ "name": "Tally", "tokens": { "input": 100, "output": 20 } }""")
+
+        importer.import(URL)
+
+        assertNull(store.apps.values.single().info.tokens)
     }
 
     @Test

@@ -165,6 +165,7 @@ fun AppScreen(
                             it,
                             name,
                             state.app.spec,
+                            state.app.info.tokens,
                             onChooseModel,
                             onRemoveHost,
                             onSetHomeNetwork,

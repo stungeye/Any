@@ -1,6 +1,6 @@
 # Plan: Generator follow-ups
 
-Status: ACCEPTED 2026-12-06. Phase 2 is next.
+Status: Phase 2 awaiting review.
 
 ## Goal
 
@@ -54,11 +54,13 @@ Goal: App settings shows the real tokens of the app's last make, change, or fix.
 Needs from the human: after the phase, make or change an app on the phone and read the counts in App settings.
 Core rules: none.
 
-- [ ] `apps/App.kt`: an optional `tokens` field on `AppInfo`, each count nullable. Test first in `FileAppStoreTest`: counts save and read back, and an `app.json` without them reads as none.
-- [ ] `generator/Generator.kt`: `streamReply` gives `Done`'s counts with the text. Make and change save them in the app's info, replacing any earlier ones. A retry adds both calls; a count missing from either call is unknown. Tests first in `GeneratorTest`: `Made` and the saved app carry the counts; a retry sums them; a missing count stays unknown.
-- [ ] `ui/app/AppSettingsSheet.kt`: a line under "About this app", such as "The last make or change used 12,100 tokens in and 3,450 out." The section shows when there is a spec or counts. Robolectric tests in `AppScreenTest`: the line shows with counts, and not without.
-- [ ] Tests that undo puts back the earlier counts (`FileAppStoreTest`) and a re-import clears them (`AppImporterTest`).
-- [ ] Write the spec changes for 49 into `generator.md` and `runtime.md`.
+- [x] `apps/App.kt`: an optional `tokens` field on `AppInfo`, each count nullable. Test first in `FileAppStoreTest`: counts save and read back, and an `app.json` without them reads as none.
+- [x] `generator/Generator.kt`: `streamReply` gives `Done`'s counts with the text. Make and change save them in the app's info, replacing any earlier ones. A retry adds both calls; a count missing from either call is unknown. Tests first in `GeneratorTest`: `Made` and the saved app carry the counts; a retry sums them; a missing count stays unknown.
+- [x] `ui/app/AppSettingsSheet.kt`: a line under "About this app", such as "The last make or change used 12,100 tokens in and 3,450 out." The section shows when there is a spec or counts. Robolectric tests in `AppScreenTest`: the line shows with counts, and not without.
+- [x] Tests that undo puts back the earlier counts (`FileAppStoreTest`) and a re-import clears them (`AppImporterTest`).
+- [x] Write the spec changes for 49 into `generator.md` and `runtime.md`.
+
+Findings: the undo and re-import tests passed when written, since undo puts back the old `app.json` whole and the importer builds fresh info; they guard that. With no count known, the app saves none, so the line and a stale earlier count both go. Issue 49 is archived.
 
 ### Phase 3: Hung device-test run
 
@@ -86,11 +88,10 @@ Core rules: none.
 - 2026-12-06: plan accepted, with the suggested wordings. Spec changes written into `generator.md` and `runtime.md`, marked *(planned)*.
 - 2026-12-06: Phase 1 built: places for errors with no place or in the shell (Issue 53), and the prompt says the frame is styled (Issue 48).
 - 2026-12-06: Phase 1 OK'd by the human, after two apps made on the phone left the frame alone.
+- 2026-12-06: Phase 2 built: each app saves and shows the tokens of its last make, change, or fix (Issue 49). Kotlin 2.5.0 came out mid-phase and lint's `NewerVersionAvailable` failed the unchanged build, so it joined the informational checks in its own `[build]` commit.
 
 ## Handoff
 
-Phase 1 is done and OK'd. Phase 2 is next. Issue 49 is `PLANNED (Phase 2)`, 51 `PLANNED (Phase 3)`. Their spec rules in `docs/spec/generator.md` and `docs/spec/runtime.md` are still marked *(planned)*; take the mark off each as its phase builds it.
+Phase 2 is built and awaits the human's review: make or change an app on the phone, then read the counts under About this app in App settings. The phone runs only the debug build (`com.stungeye.any.debug`); install it with `adb -s 38231FDJG00136 install -r app\build\outputs\apk\debug\app-debug.apk`.
 
-The phone runs only the debug build (`com.stungeye.any.debug`), so a phone check after Phase 2 means installing it there with `adb -s 38231FDJG00136 install -r app\build\outputs\apk\debug\app-debug.apk`.
-
-First step of Phase 2: in `FileAppStoreTest`, write a failing test that token counts on `AppInfo` save and read back, and that an `app.json` without them reads as none. Then follow `docs/feature-forge.md`.
+Once Phase 2 is OK'd, Phase 3 is next. Issue 51 is `PLANNED (Phase 3)`. First step of Phase 3: time a full `.\tools\device.ps1 test` run, module by module, and write the slowest in this Handoff.

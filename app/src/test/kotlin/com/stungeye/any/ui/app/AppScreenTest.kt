@@ -24,6 +24,7 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.stungeye.any.apps.AssetReader
 import com.stungeye.any.apps.HostGrant
+import com.stungeye.any.apps.TokenCounts
 import com.stungeye.any.runtime.AppRequests
 import com.stungeye.any.runtime.PageDialog
 import com.stungeye.any.runtime.PageError
@@ -591,10 +592,56 @@ class AppScreenTest {
     }
 
     @Test
-    fun appSettings_withNoSpec_hasNoAboutThisApp() {
+    fun appSettings_withNoSpecOrCounts_hasNoAboutThisApp() {
         show(AppUiState.Running(testApp(spec = null), settings = AppSettings(listOf(FAST), null)))
 
         composeTestRule.onNodeWithText("About this app").assertDoesNotExist()
+        composeTestRule.onNodeWithText("tokens", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun appSettings_withCounts_saysWhatTheLastMakeOrChangeUsed() {
+        val app = testApp(spec = "# Tally", tokens = TokenCounts(input = 12_100, output = 3_450))
+        show(AppUiState.Running(app, settings = AppSettings(listOf(FAST), null)))
+
+        composeTestRule
+            .onNodeWithText("The last make or change used 12,100 tokens in and 3,450 out.")
+            .performScrollTo()
+            .assertIsDisplayed()
+    }
+
+    @Test
+    fun appSettings_withCountsButNoSpec_stillHasAboutThisApp() {
+        val app = testApp(spec = null, tokens = TokenCounts(input = 12_100, output = 3_450))
+        show(AppUiState.Running(app, settings = AppSettings(listOf(FAST), null)))
+
+        composeTestRule.onNodeWithText("About this app").performScrollTo().assertIsDisplayed()
+        composeTestRule
+            .onNodeWithText("The last make or change used 12,100 tokens in and 3,450 out.")
+            .performScrollTo()
+            .assertIsDisplayed()
+    }
+
+    @Test
+    fun appSettings_withOnlyTheCountOut_saysJustThatOne() {
+        val app = testApp(tokens = TokenCounts(input = null, output = 3_450))
+        show(AppUiState.Running(app, settings = AppSettings(listOf(FAST), null)))
+
+        composeTestRule
+            .onNodeWithText("The last make or change used 3,450 tokens out.")
+            .performScrollTo()
+            .assertIsDisplayed()
+    }
+
+    @Test
+    fun appSettings_withOnlyTheCountIn_saysJustThatOne() {
+        val app = testApp(tokens = TokenCounts(input = 12_100, output = null))
+        show(AppUiState.Running(app, settings = AppSettings(listOf(FAST), null)))
+
+        composeTestRule
+            .onNodeWithText("The last make or change used 12,100 tokens in.")
+            .performScrollTo()
+            .assertIsDisplayed()
     }
 
     @Test
