@@ -48,6 +48,8 @@ Core rules: none.
 
 Findings: `PageError` gained `inShell` (default false), set when the hook sends a line before the fragment. Issues 48 and 53 are archived.
 
+Issue 48 check, 2026-12-06: two apps made on the phone with the new prompt (Hue Match, Flip Five). Neither styles `body`, `header`, `main`, or `footer`, in CSS or from script; both use the frame as given.
+
 ### Phase 2: Token counts
 
 Goal: App settings shows the real tokens of the app's last make, change, or fix.
@@ -88,7 +90,7 @@ Core rules: none.
 
 ## Handoff
 
-Phase 1 is built and committed, awaiting the human's review. They are asked to make two or three apps on the phone with a real model and check that none styles `body` for layout (Issue 48's acceptance). Issues 48 and 53 are archived in `docs/archive/issues/`.
+Phase 1 is built and committed, awaiting the human's OK. Issue 48's check on the phone passed (see Phase 1). Issues 48 and 53 are archived in `docs/archive/issues/`.
 
 Phase 2 is next once Phase 1 is OK'd. Issue 49 is `PLANNED (Phase 2)`, 51 `PLANNED (Phase 3)`. Their spec rules in `docs/spec/generator.md` and `docs/spec/runtime.md` are still marked *(planned)*.
 
