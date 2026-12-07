@@ -211,6 +211,7 @@ class GeneratorTest {
         val errors =
             listOf(
                 PageError("Uncaught TypeError: x", 3, 5, "at add", "at add (app.html:3:5)\nat go"),
+                PageError("Uncaught Error: no-model", null, null, null, null, inShell = true),
                 PageError("Uncaught (in promise) nope", null, null, null, null),
             )
 
@@ -222,7 +223,8 @@ class GeneratorTest {
                 "Error 1: Uncaught TypeError: x\n" +
                     "Place: app.html line 3, column 5\n" +
                     "Stack:\nat add (app.html:3:5)\nat go\n",
-                "Error 2: Uncaught (in promise) nope\nPlace: not in app.html\n",
+                "Error 2: Uncaught Error: no-model\nPlace: in Any's shell\n",
+                "Error 3: Uncaught (in promise) nope\nPlace: unknown\n",
             )
             .forEach { assertTrue(text, it in text) }
         assertFalse(text, "The user adds" in text)
@@ -230,6 +232,26 @@ class GeneratorTest {
             "<main><button>Start</button><button>Pause</button></main>",
             store.apps.getValue(APP.info.id).html,
         )
+    }
+
+    @Test
+    fun fix_ofARejectionWithNoPlace_saysThePlaceIsUnknown_andPointsToTheStack() = runTest {
+        store.apps[APP.info.id] = APP
+        reply(CHANGE)
+        val rejection =
+            PageError(
+                "Uncaught (in promise) Error: nope",
+                null,
+                null,
+                "at load",
+                "at load (app.html:7:3)",
+            )
+
+        generator.change(APP.info.id, "", MODEL, listOf(rejection)).toList()
+
+        val text = llm.requests.single().messages.single().text
+        assertTrue(text, "Place: unknown, see the stack\nStack:\nat load (app.html:7:3)" in text)
+        assertFalse(text, "not in app.html" in text)
     }
 
     @Test

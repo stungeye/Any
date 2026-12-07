@@ -122,10 +122,17 @@ class PageErrorTest {
     }
 
     @Test
-    fun parsePageError_withALineInAnysShell_hasNoPlace() {
+    fun parsePageError_withALineInAnysShell_isInTheShell() {
         val error = parsePageError("""{"message":"m","line":4,"column":2,"firstLine":10}""")
 
-        assertEquals(PageError("m", null, null, null), error)
+        assertEquals(PageError("m", null, null, null, inShell = true), error)
+    }
+
+    @Test
+    fun parsePageError_withNoLine_isNotInTheShell() {
+        val error = parsePageError("""{"message":"Uncaught (in promise) nope","firstLine":10}""")
+
+        assertEquals(false, error?.inShell)
     }
 
     @Test

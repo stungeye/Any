@@ -19,6 +19,17 @@ class GeneratorReplyTest {
     }
 
     @Test
+    fun systemPrompt_saysAnysCssMakesTheFrame_soTheAppDoesNotStyleItForLayout() {
+        val prompt = File("src/main/assets/generator/system.md").readText()
+
+        assertTrue(
+            prompt,
+            "Any's CSS already makes this frame, so do not style `body`, `header`, `main`, or " +
+                "`footer` for layout" in prompt,
+        )
+    }
+
+    @Test
     fun parseChange_readsTheSpecAndEachEdit_inOrder_withoutTheSpaceRoundThem() {
         val reply = parseChange(CHANGE)
 

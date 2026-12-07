@@ -1,6 +1,6 @@
 # Plan: Generator follow-ups
 
-Status: ACCEPTED 2026-12-06. Phase 1 is next.
+Status: Phase 1 awaiting review
 
 ## Goal
 
@@ -41,10 +41,12 @@ Goal: a fix request gives the right place for every error, and the prompt says t
 Needs from the human: after the phase, make two or three apps on the phone with a real model, and check that none styles `body` for layout (Issue 48's acceptance).
 Core rules: none.
 
-- [ ] Issue 53: `runtime/PageError.kt` tells an error with no place from one in Any's shell. Test first in `PageErrorTest`: a report with no line has no place; a line before the fragment is in the shell. The new field has a default, since `PageError` rides in the `ChangeApp` key.
-- [ ] Issue 53: `generator/Generator.kt` `changeRequest` says "Place: in Any's shell" for the shell and "Place: unknown, see the stack" for no place. Test first in `GeneratorTest`: a rejection with no line, whose stack names `app.html`, does not say "not in app.html". Update `fix_sendsEachErrorsMessagePlaceAndStack_withTheFiles`. Match `system.md`'s fix paragraph (line 78) to the new wording.
-- [ ] Issue 48: one line in `system.md`: Any's CSS already makes this frame, so do not style `body`, `header`, `main`, or `footer` for layout; a canvas game may still fill `main`. Guard test beside the prompt test in `GeneratorReplyTest`.
-- [ ] Write the spec changes for 48 and 53 into `generator.md`.
+- [x] Issue 53: `runtime/PageError.kt` tells an error with no place from one in Any's shell. Test first in `PageErrorTest`: a report with no line has no place; a line before the fragment is in the shell. The new field has a default, since `PageError` rides in the `ChangeApp` key.
+- [x] Issue 53: `generator/Generator.kt` `changeRequest` says "Place: in Any's shell" for the shell and "Place: unknown, see the stack" for no place. Test first in `GeneratorTest`: a rejection with no line, whose stack names `app.html`, does not say "not in app.html". Update `fix_sendsEachErrorsMessagePlaceAndStack_withTheFiles`. Match `system.md`'s fix paragraph (line 78) to the new wording.
+- [x] Issue 48: one line in `system.md`: Any's CSS already makes this frame, so do not style `body`, `header`, `main`, or `footer` for layout; a canvas game may still fill `main`. Guard test beside the prompt test in `GeneratorReplyTest`.
+- [x] Write the spec changes for 48 and 53 into `generator.md`.
+
+Findings: `PageError` gained `inShell` (default false), set when the hook sends a line before the fragment. Issues 48 and 53 are archived.
 
 ### Phase 2: Token counts
 
@@ -82,11 +84,12 @@ Core rules: none.
 
 - 2026-12-06: Issues 47, 50, 52, and 54 moved to `no-fix-issues.md`; Issue 51 cut to Low. The human picked counts without cost for 49, and answered the first round.
 - 2026-12-06: plan accepted, with the suggested wordings. Spec changes written into `generator.md` and `runtime.md`, marked *(planned)*.
+- 2026-12-06: Phase 1 built: places for errors with no place or in the shell (Issue 53), and the prompt says the frame is styled (Issue 48).
 
 ## Handoff
 
-Accepted; no code written yet. Spec changes are in `docs/spec/generator.md` and `docs/spec/runtime.md`, marked *(planned)*; take the mark off each rule as its phase builds it. Issues 48 and 53 are `PLANNED (Phase 1)`, 49 `PLANNED (Phase 2)`, 51 `PLANNED (Phase 3)`.
+Phase 1 is built and committed, awaiting the human's review. They are asked to make two or three apps on the phone with a real model and check that none styles `body` for layout (Issue 48's acceptance). Issues 48 and 53 are archived in `docs/archive/issues/`.
 
-Gotcha for Phase 1: `PageError` is serialized into the `ChangeApp` navigation key, so a new field needs a default.
+Phase 2 is next once Phase 1 is OK'd. Issue 49 is `PLANNED (Phase 2)`, 51 `PLANNED (Phase 3)`. Their spec rules in `docs/spec/generator.md` and `docs/spec/runtime.md` are still marked *(planned)*.
 
-First step of Phase 1: in `PageErrorTest`, write a failing test that a report with no line comes out as having no place, while a line before the fragment comes out as in Any's shell. Then follow `docs/feature-forge.md`.
+First step of Phase 2: in `FileAppStoreTest`, write a failing test that token counts on `AppInfo` save and read back, and that an `app.json` without them reads as none. Then follow `docs/feature-forge.md`.

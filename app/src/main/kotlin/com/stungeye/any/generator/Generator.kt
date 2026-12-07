@@ -240,11 +240,15 @@ private fun changeRequest(app: App, words: String, errors: List<PageError>): Str
     errors.forEachIndexed { index, error ->
         appendLine()
         appendLine("Error ${index + 1}: ${error.message}")
-        if (error.line != null && error.column != null) {
-            appendLine("Place: app.html line ${error.line}, column ${error.column}")
-        } else {
-            appendLine("Place: not in app.html")
-        }
+        val place =
+            when {
+                error.line != null && error.column != null ->
+                    "app.html line ${error.line}, column ${error.column}"
+                error.inShell -> "in Any's shell"
+                error.fullStack != null -> "unknown, see the stack"
+                else -> "unknown"
+            }
+        appendLine("Place: $place")
         error.fullStack?.let { appendLine("Stack:\n$it") }
     }
     if (words.isNotBlank()) {

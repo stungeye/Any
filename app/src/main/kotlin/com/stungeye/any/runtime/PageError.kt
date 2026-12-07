@@ -6,9 +6,10 @@ import kotlinx.serialization.json.Json
 
 /**
  * An uncaught error or rejected promise in an app's page. [line] and [column] are in the app's
- * `app.html`, and null when the error has no place there. [stack] is the chain of named calls that
- * led to it, one per line, or null if there are none. [fullStack] is every frame, with each place
- * given as a line and column in `app.html`, or as in Any's shell, for the LLM to fix it.
+ * `app.html`, and null when the error has no place there: either it is in Any's shell ([inShell]),
+ * or it has no place at all, as a rejected promise has none. [stack] is the chain of named calls
+ * that led to it, one per line, or null if there are none. [fullStack] is every frame, with each
+ * place given as a line and column in `app.html`, or as in Any's shell, for the LLM to fix it.
  * Serializable, so Fix can carry it to the change screen.
  */
 @Serializable
@@ -18,6 +19,7 @@ data class PageError(
     val column: Int?,
     val stack: String?,
     val fullStack: String? = null,
+    val inShell: Boolean = false,
 )
 
 /**
@@ -42,6 +44,7 @@ fun parsePageError(json: String): PageError? {
         stack = namedCalls(frames),
         fullStack =
             frames.joinToString("\n") { withAppPlaces(it, report.firstLine) }.ifEmpty { null },
+        inShell = report.line != null && line == null,
     )
 }
 

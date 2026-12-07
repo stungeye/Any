@@ -19,7 +19,7 @@ Making an app:
 Changing and fixing an app:
 
 - Change app, in the App screen's menu, opens the same screen, asking "What should change?". When it is done, the App screen loads the new version.
-- Fix, on the error bar, opens it with the errors attached (up to 20 since the bar was last dismissed) and an optional note. The LLM gets each error's message, its place in `app.html`, and its full stack, with places in Any's shell marked as such, and an error with no place, such as a rejected promise, marked as having none *(planned)*. The note may be left blank.
+- Fix, on the error bar, opens it with the errors attached (up to 20 since the bar was last dismissed) and an optional note. The LLM gets each error's message, its place in `app.html`, and its full stack, with places in Any's shell marked as such, and an error with no place, such as a rejected promise, marked as having none. The note may be left blank.
 - A change or fix keeps the app's saved data, model, and hosts.
 - Undo last change, in the App screen's menu, puts back the version before the last save (a change, a fix, or a re-import), after asking. It shows only when there is one, and undoes one step. Saved data, model, and hosts stay as they are.
 - App settings shows the real tokens in and out (thinking included) of the last make, change, or fix, when the provider sent them: "The last make or change used 12,100 tokens in and 3,450 out." A change that asked the LLM twice counts both calls. Undo puts back the earlier version's counts, and a re-import clears them. *(planned)*
@@ -45,7 +45,7 @@ What the prompt tells the LLM about apps:
 - Measure elapsed time from `Date.now()`, not by counting timer ticks, because Any pauses an app's timers in the background.
 - Pause sound when the page is hidden (`visibilitychange`), because Any only mutes it.
 - On a change, keep saved data readable: keep storage keys and formats, or move old data to the new form.
-- Any's CSS already lays out the `header`, `main`, and `footer` frame, so do not style `body`, `header`, `main`, or `footer` for layout. *(planned)*
+- Any's CSS already lays out the `header`, `main`, and `footer` frame, so do not style `body`, `header`, `main`, or `footer` for layout.
 
 ## Contracts
 
