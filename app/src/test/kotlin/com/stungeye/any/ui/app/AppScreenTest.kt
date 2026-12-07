@@ -190,7 +190,7 @@ class AppScreenTest {
     fun errorBar_withOneError_saysSomethingWentWrong() {
         show(AppUiState.Running(testApp(), errors = PageErrors(listOf(ERROR), count = 1)))
 
-        composeTestRule.onNodeWithText("Something went wrong in this app.").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Something went wrong.").assertIsDisplayed()
         composeTestRule.onNodeWithText(ERROR.message).assertDoesNotExist()
     }
 
@@ -198,9 +198,7 @@ class AppScreenTest {
     fun errorBar_withSeveralErrors_countsThem() {
         show(AppUiState.Running(testApp(), errors = PageErrors(listOf(ERROR), count = 3)))
 
-        composeTestRule
-            .onNodeWithText("Something went wrong in this app (3 errors).")
-            .assertIsDisplayed()
+        composeTestRule.onNodeWithText("Something went wrong (3 errors).").assertIsDisplayed()
     }
 
     @Test

@@ -83,8 +83,8 @@
     <string name="app_stopped">This app stopped.</string>
     <string name="page_dialog_title">%1$s says</string>
     <plurals name="app_error_headline">
-        <item quantity="one">Something went wrong in this app.</item>
-        <item quantity="other">Something went wrong in this app (%d errors).</item>
+        <item quantity="one">Something went wrong.</item>
+        <item quantity="other">Something went wrong (%d errors).</item>
     </plurals>
     <string name="app_error_details">Details</string>
     <string name="app_error_fix">Fix</string>

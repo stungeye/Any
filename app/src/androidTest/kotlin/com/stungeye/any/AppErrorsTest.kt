@@ -52,7 +52,7 @@ class AppErrorsTest {
         withFailingOpen { scenario ->
             scenario.evaluateInApp(failing.info.id, "fail()")
 
-            composeTestRule.awaitText("Something went wrong in this app.")
+            composeTestRule.awaitText("Something went wrong.")
             composeTestRule.onNodeWithText("Details").performClick()
 
             composeTestRule.onNodeWithText("Uncaught Error: boom").assertIsDisplayed()
@@ -65,10 +65,10 @@ class AppErrorsTest {
     fun aRejectedPromise_afterAnError_isCounted_andTheFirstErrorIsShown() {
         withFailingOpen { scenario ->
             scenario.evaluateInApp(failing.info.id, "fail()")
-            composeTestRule.awaitText("Something went wrong in this app.")
+            composeTestRule.awaitText("Something went wrong.")
             scenario.evaluateInApp(failing.info.id, "reject()")
 
-            composeTestRule.awaitText("Something went wrong in this app (2 errors).")
+            composeTestRule.awaitText("Something went wrong (2 errors).")
             composeTestRule.onNodeWithText("Details").performClick()
 
             composeTestRule.onNodeWithText("Uncaught Error: boom").assertIsDisplayed()
@@ -80,7 +80,7 @@ class AppErrorsTest {
         withFailingOpen { scenario ->
             scenario.evaluateInApp(failing.info.id, "reject()")
 
-            composeTestRule.awaitText("Something went wrong in this app.")
+            composeTestRule.awaitText("Something went wrong.")
             composeTestRule.onNodeWithText("Details").performClick()
 
             composeTestRule.onNodeWithText("Uncaught (in promise) Error: nope").assertIsDisplayed()
@@ -91,9 +91,9 @@ class AppErrorsTest {
     fun fix_opensTheFixScreen_withTheErrorsAttached() {
         withFailingOpen { scenario ->
             scenario.evaluateInApp(failing.info.id, "fail()")
-            composeTestRule.awaitText("Something went wrong in this app.")
+            composeTestRule.awaitText("Something went wrong.")
             scenario.evaluateInApp(failing.info.id, "reject()")
-            composeTestRule.awaitText("Something went wrong in this app (2 errors).")
+            composeTestRule.awaitText("Something went wrong (2 errors).")
 
             composeTestRule.onNodeWithText("Fix").performClick()
 
@@ -106,11 +106,11 @@ class AppErrorsTest {
     fun dismissingTheBar_hidesIt() {
         withFailingOpen { scenario ->
             scenario.evaluateInApp(failing.info.id, "fail()")
-            composeTestRule.awaitText("Something went wrong in this app.")
+            composeTestRule.awaitText("Something went wrong.")
 
             composeTestRule.onNodeWithContentDescription("Dismiss").performClick()
 
-            composeTestRule.onNodeWithText("Something went wrong in this app.").assertDoesNotExist()
+            composeTestRule.onNodeWithText("Something went wrong.").assertDoesNotExist()
         }
     }
 
