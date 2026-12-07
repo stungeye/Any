@@ -128,3 +128,35 @@ Status: NO FIX PLANNED. Identified: 2026-12-05. Decided: 2026-12-05.
 - Files: `ui/app/JsDialog.kt`, `apps/AppImporter.kt`
 - Page dialogs are titled "*name* says" (issue 29), and the name comes from the app's own `app.json`. An app named "Any" can pose as Any.
 - Decision: accept it. Apps come from the owner, who would not be fooled by their own app. Reopen with issue 17, before importing apps from others. The fix then: add something a page cannot set, such as a mark beside the title.
+
+## Issue 47: A generated spec.md has no size limit, but import has one
+
+Status: NO FIX PLANNED. Identified: 2026-12-05. Decided: 2026-12-06.
+
+- Files: `generator/GeneratorReply.kt`, `apps/AppImporter.kt` (`MAX_SPEC_BYTES`).
+- Import rejects a `spec.md` over 100 KB, but `parseNewApp` takes one of any size. Such an app would save, then fail to import later.
+- Decision: accept it. Every reply rewrites the whole spec, so it cannot grow over changes, and the default token limit (16,000) holds about 64 KB for the whole reply, `app.html` included. It takes a much higher limit and a very long spec. Reopen if a spec near 100 KB is seen. The fix then: move `MAX_SPEC_BYTES` to `apps/App.kt` beside `MAX_HTML_BYTES`, add a `SPEC_TOO_BIG` reply problem and its check in `generator.md`, with a JVM test that an oversized `spec-md` saves nothing.
+
+## Issue 50: A save or undo stopped halfway can leave a mixed version, and undo fails silently
+
+Status: NO FIX PLANNED. Identified: 2026-12-06. Decided: 2026-12-06.
+
+- Files: `apps/FileAppStore.kt` (`save`, `keepPrevious`, `undo`), `ui/app/AppViewModel.kt` (`confirmUndo`).
+- Each file is replaced on its own, so a crash or disk error partway through `save` or `undo` leaves new `app.html` with old `app.json`, and the next save copies the mix into `previous/`. A save that fails before any file is written has already copied the current version into `previous/`, so Undo then puts back the same version. `confirmUndo` drops an `IOException` and says nothing.
+- Decision: accept it, as for issue 33. It needs a disk error or crash in a window of milliseconds, and nothing the user wrote is lost. Reopen with issue 33. The fix then: write a whole version to a folder and rename it into place, and on a failed undo, read the app again and say it could not be undone.
+
+## Issue 52: Stop during the save keeps the app but says "Nothing was saved"
+
+Status: NO FIX PLANNED. Identified: 2026-12-06. Decided: 2026-12-06.
+
+- Files: `generator/Generator.kt` (`saved`), `apps/FileAppStore.kt` (`save`), `ui/generate/GenerateViewModel.kt` (`stop`, `stopAndLeave`).
+- Stop still shows while the save runs. Cancelling then does not stop the writes, but `Made` is never sent, so the screen says "Stopped. Nothing was saved." while the app or change is on disk. This breaks the generator spec's rule that Stop saves nothing.
+- Decision: accept it. The window is a few small file writes, and the result is an app or change the user can delete or undo. `NonCancellable` alone does not fix it, because the ViewModel has stopped collecting. Reopen if it is seen, or if saves grow slow. The fix then: a `Saving` event that hides Stop, with a JVM test in `GenerateViewModelTest` using a store whose `save` waits on a gate.
+
+## Issue 54: A reply that drafts its parts in `<think>` text has the draft taken
+
+Status: NO FIX PLANNED. Identified: 2026-12-06. Decided: 2026-12-06.
+
+- Files: `generator/GeneratorReply.kt` (`contents`, `edits`).
+- Some OpenAI-compatible servers, such as llama.cpp or Ollama with a reasoning model, put thinking in the reply text as `<think>…</think>`. If it holds a draft block, `contents` takes the draft, and `edits` applies draft edits too.
+- Decision: do not fix it until it is seen. Base URLs must be HTTPS, which makes a local llama.cpp or Ollama server unlikely, and hosted reasoning APIs mostly send thinking apart from the text. Reopen if a provider in use does this. The fix then: drop a leading `<think>…</think>` before parsing, with a JVM test in `GeneratorReplyTest`.
