@@ -27,6 +27,7 @@ The goal is code that is simple, modular, testable, and easy for a person or an 
 - **Testable.** Logic lives in plain Kotlin and ViewModels, not in composables. Dependencies come in through the constructor as interfaces, so tests pass fakes. Composables take state and lambdas.
 - **Understandable.** Names say what things are for. Comments explain only a non-obvious why. Follow the conventions in `docs/technical-details.md`.
 - **In scope.** Change only what the task needs. Log anything else you notice in `docs/issues-and-fixes.md` instead of fixing it in passing.
+- **Backslashes.** Write text that holds backslashes (`\n`, regex, escaped JSON) with the Write or Edit tool. A Git Bash heredoc fed to a script turns `\n` into a real line break.
 
 ### Red/green TDD
 
