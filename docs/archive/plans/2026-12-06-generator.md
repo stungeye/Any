@@ -1,6 +1,6 @@
 # Plan: Generator
 
-Status: Phase 3 awaiting review.
+Status: COMPLETE 2026-12-06.
 
 ## Goal
 
@@ -133,7 +133,7 @@ Core rules: none new.
 - [x] `ui/app/ErrorBar.kt`: a Fix button opens the change screen with the errors attached, shown as "Fixing *n* errors", and an optional note. Robolectric tests first. Device test beside `AppErrorsTest`: Fix opens the screen.
 - [x] `Generator`: a fix sends each error's message, place, and stack with the files. JVM test first.
 - [x] Docs: Phase 3 rules lose *(planned)*.
-- [ ] The plan is archived, once the human approves Phase 3 (`feature-forge.md` step 7).
+- [x] The plan is archived, once the human approves Phase 3 (`feature-forge.md` step 7).
 
 Findings:
 
@@ -167,14 +167,8 @@ Findings:
 - 2026-12-06: Phase 2 is committed after one `[tidy]` (the reply's streaming rules in one helper, `streamReply`, since a change streams twice). Phase 2 awaits the human's review, with two apps changed on the phone and one undone.
 - 2026-12-06: the human approved Phase 2 after changing three apps on the phone and undoing one. Phase 2's findings are cut to what Phase 3 needs.
 - 2026-12-06: Phase 3 is built with no tidy first (the change-cost check found no signal). Two changes to the how: error texts are cut to 2,000 characters, so 20 errors fit in the saved back stack; and archiving the plan is its own task, since it waits for the human's OK. Phase 3 awaits the human's review.
+- 2026-12-06: the human approved Phase 3 after breaking an app on the phone and fixing it from the error bar. The docs the plan changed are tidied, and the plan is archived.
 
 ## Handoff
 
-Phase 3 awaits the human's review: break an app on the phone (ask for a change that throws), then fix it from the error bar. Once they approve, this is the plan's last phase, so finish with `docs/feature-forge.md` step 7: tidy the docs the plan changed (show the human the cuts), archive this plan, and look back with the human.
-
-What Phase 3 built is in its Findings. Docs to tidy in step 7: `docs/spec/generator.md`, `runtime.md` (the error bar rules and Decisions), `bridge.md`, and the roadmap in `overview.md`.
-
-Gotchas:
-
-- In Git Bash, a heredoc fed to Python turns `\n` into a real line break. Use the Edit tool for text with backslashes.
-- In Robolectric, `MainNavigationTest` needs a `waitForIdle` after tapping Make or Change before the call starts.
+None. The plan is complete. The next step on the roadmap is Sync.
