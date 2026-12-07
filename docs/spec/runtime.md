@@ -80,7 +80,7 @@ The page may load only from its own origin, and may use inline `<style>` and `<s
 
 The base CSS is Pico's classless build, which styles elements, not classes. A `type="reset"` button gets the secondary colours. Any's colours are CSS variables named after Material's colour roles, such as `--any-primary` and `--any-on-surface`. Pico's own variables, such as `--pico-primary-background`, are set from them.
 
-Any adds its own fields to its copy of `app.json`: the app's ID, created and updated dates, shell version, and the source URL of an imported app. Each app runs at `https://<id>.apps.any.stungeye.com`.
+Any adds its own fields to its copy of `app.json`: the app's ID, created and updated dates, shell version, the source URL of an imported app, and the token counts of the last make or change *(planned)*. Each app runs at `https://<id>.apps.any.stungeye.com`.
 
 ## Decisions
 

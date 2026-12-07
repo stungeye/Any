@@ -1,6 +1,6 @@
 # Plan: Generator follow-ups
 
-Status: DRAFT 2026-12-06.
+Status: ACCEPTED 2026-12-06. Phase 1 is next.
 
 ## Goal
 
@@ -71,8 +71,8 @@ Core rules: none.
 
 ## Open questions
 
-1. Open: wording of the counts line. Suggested: "The last make or change used 12,100 tokens in and 3,450 out.", with numbers grouped for the phone's locale. With one count known, show just that one; with none, no line.
-2. Open: wording for an error with no place. Suggested: "Place: unknown, see the stack" with a stack, "Place: unknown" without.
+1. Decided 2026-12-06: the counts line says "The last make or change used 12,100 tokens in and 3,450 out.", with numbers grouped for the phone's locale. With one count known, it shows just that one; with none, no line.
+2. Decided 2026-12-06: an error with no place says "Place: unknown, see the stack" with a stack, "Place: unknown" without.
 3. Decided 2026-12-06: counts show in App settings and are saved with the app, not as a one-time message.
 4. Decided 2026-12-06: counts cover the last make or change only; a retry adds both calls.
 5. Decided 2026-12-06: a silence limit, not a whole-run limit, since a whole-run limit must grow with the tests.
@@ -81,7 +81,12 @@ Core rules: none.
 ## Progress log
 
 - 2026-12-06: Issues 47, 50, 52, and 54 moved to `no-fix-issues.md`; Issue 51 cut to Low. The human picked counts without cost for 49, and answered the first round.
+- 2026-12-06: plan accepted, with the suggested wordings. Spec changes written into `generator.md` and `runtime.md`, marked *(planned)*.
 
 ## Handoff
 
-Draft, after one round of questions. Next: the human reviews this plan and answers the two open questions. Once they confirm, set the status to `ACCEPTED`, write the spec changes into `docs/spec/` marked *(planned)*, mark Issues 48 and 53 `PLANNED (Phase 1)`, 49 `PLANNED (Phase 2)`, and 51 `PLANNED (Phase 3)` in `docs/issues-and-fixes.md`, and commit as `[docs] Plan generator follow-ups`. Then hand off to a fresh session for Phase 1.
+Accepted; no code written yet. Spec changes are in `docs/spec/generator.md` and `docs/spec/runtime.md`, marked *(planned)*; take the mark off each rule as its phase builds it. Issues 48 and 53 are `PLANNED (Phase 1)`, 49 `PLANNED (Phase 2)`, 51 `PLANNED (Phase 3)`.
+
+Gotcha for Phase 1: `PageError` is serialized into the `ChangeApp` navigation key, so a new field needs a default.
+
+First step of Phase 1: in `PageErrorTest`, write a failing test that a report with no line comes out as having no place, while a line before the fragment comes out as in Any's shell. Then follow `docs/feature-forge.md`.
