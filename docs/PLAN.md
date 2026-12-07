@@ -1,6 +1,6 @@
 # Plan: Generator follow-ups
 
-Status: Phase 1 awaiting review
+Status: ACCEPTED 2026-12-06. Phase 2 is next.
 
 ## Goal
 
@@ -46,9 +46,7 @@ Core rules: none.
 - [x] Issue 48: one line in `system.md`: Any's CSS already makes this frame, so do not style `body`, `header`, `main`, or `footer` for layout; a canvas game may still fill `main`. Guard test beside the prompt test in `GeneratorReplyTest`.
 - [x] Write the spec changes for 48 and 53 into `generator.md`.
 
-Findings: `PageError` gained `inShell` (default false), set when the hook sends a line before the fragment. Issues 48 and 53 are archived.
-
-Issue 48 check, 2026-12-06: two apps made on the phone with the new prompt (Hue Match, Flip Five). Neither styles `body`, `header`, `main`, or `footer`, in CSS or from script; both use the frame as given.
+Done and OK'd 2026-12-06. Issues 48 and 53 are archived.
 
 ### Phase 2: Token counts
 
@@ -87,11 +85,12 @@ Core rules: none.
 - 2026-12-06: Issues 47, 50, 52, and 54 moved to `no-fix-issues.md`; Issue 51 cut to Low. The human picked counts without cost for 49, and answered the first round.
 - 2026-12-06: plan accepted, with the suggested wordings. Spec changes written into `generator.md` and `runtime.md`, marked *(planned)*.
 - 2026-12-06: Phase 1 built: places for errors with no place or in the shell (Issue 53), and the prompt says the frame is styled (Issue 48).
+- 2026-12-06: Phase 1 OK'd by the human, after two apps made on the phone left the frame alone.
 
 ## Handoff
 
-Phase 1 is built and committed, awaiting the human's OK. Issue 48's check on the phone passed (see Phase 1). Issues 48 and 53 are archived in `docs/archive/issues/`.
+Phase 1 is done and OK'd. Phase 2 is next. Issue 49 is `PLANNED (Phase 2)`, 51 `PLANNED (Phase 3)`. Their spec rules in `docs/spec/generator.md` and `docs/spec/runtime.md` are still marked *(planned)*; take the mark off each as its phase builds it.
 
-Phase 2 is next once Phase 1 is OK'd. Issue 49 is `PLANNED (Phase 2)`, 51 `PLANNED (Phase 3)`. Their spec rules in `docs/spec/generator.md` and `docs/spec/runtime.md` are still marked *(planned)*.
+The phone runs only the debug build (`com.stungeye.any.debug`), so a phone check after Phase 2 means installing it there with `adb -s 38231FDJG00136 install -r app\build\outputs\apk\debug\app-debug.apk`.
 
 First step of Phase 2: in `FileAppStoreTest`, write a failing test that token counts on `AppInfo` save and read back, and that an `app.json` without them reads as none. Then follow `docs/feature-forge.md`.
