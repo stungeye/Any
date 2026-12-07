@@ -38,10 +38,16 @@ import com.stungeye.any.ui.theme.AnyTheme
 
 /**
  * Says the page hit errors, as a card that floats over the page. Details shows the first one: its
- * message, its line in `app.html`, and the named functions that led to it.
+ * message, its line in `app.html`, and the named functions that led to it. [onFix] asks the LLM to
+ * fix the errors kept.
  */
 @Composable
-fun ErrorBar(errors: PageErrors, onDismiss: () -> Unit, modifier: Modifier = Modifier) {
+fun ErrorBar(
+    errors: PageErrors,
+    onDismiss: () -> Unit,
+    onFix: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     var expanded by remember { mutableStateOf(false) }
     Surface(
         modifier = modifier,
@@ -76,14 +82,17 @@ fun ErrorBar(errors: PageErrors, onDismiss: () -> Unit, modifier: Modifier = Mod
                         .verticalScroll(rememberScrollState())
                         .padding(top = 12.dp, end = 12.dp, bottom = 12.dp),
                 )
-            } else {
-                TextButton(
-                    onClick = { expanded = true },
-                    modifier = Modifier.align(Alignment.End),
-                    colors =
-                        ButtonDefaults.textButtonColors(contentColor = LocalContentColor.current),
-                ) {
-                    Text(stringResource(R.string.app_error_details))
+            }
+            Row(Modifier.align(Alignment.End)) {
+                val colors =
+                    ButtonDefaults.textButtonColors(contentColor = LocalContentColor.current)
+                if (!expanded) {
+                    TextButton(onClick = { expanded = true }, colors = colors) {
+                        Text(stringResource(R.string.app_error_details))
+                    }
+                }
+                TextButton(onClick = onFix, colors = colors) {
+                    Text(stringResource(R.string.app_error_fix))
                 }
             }
         }
@@ -134,5 +143,5 @@ private fun ErrorBarPreview() {
             58,
             "at document.getElementById.onclick",
         )
-    AnyTheme { ErrorBar(PageErrors(error, count = 2), {}) }
+    AnyTheme { ErrorBar(PageErrors(listOf(error, error), count = 2), {}, {}) }
 }

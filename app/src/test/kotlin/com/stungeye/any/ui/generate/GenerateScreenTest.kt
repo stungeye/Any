@@ -229,6 +229,40 @@ class GenerateScreenTest {
     }
 
     @Test
+    fun fix_saysHowManyErrors_andFixesWithNoNote() {
+        show(ready.copy(changing = true, errorsToFix = 3, description = ""))
+
+        composeTestRule.onNodeWithText("Fix app").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Fixing 3 errors").assertIsDisplayed()
+        composeTestRule.onNode(hasSetTextAction() and hasText("Note (optional)")).assertExists()
+        composeTestRule.onNodeWithText("Fix").performScrollTo().assertIsEnabled().performClick()
+        assertEquals(listOf("make"), events)
+    }
+
+    @Test
+    fun fix_ofOneError_saysSo() {
+        show(ready.copy(changing = true, errorsToFix = 1))
+
+        composeTestRule.onNodeWithText("Fixing 1 error").assertIsDisplayed()
+    }
+
+    @Test
+    fun fix_askingToStop_asksAboutFixing() {
+        show(
+            ready.copy(
+                changing = true,
+                errorsToFix = 2,
+                progress = MakeProgress(),
+                askingToStop = true,
+            )
+        )
+
+        composeTestRule.onNodeWithText("Stop fixing this app?").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Nothing is changed.").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Keep fixing").assertIsDisplayed()
+    }
+
+    @Test
     fun loadFailed_saysSo() {
         show(GenerateUiState.LoadFailed)
 

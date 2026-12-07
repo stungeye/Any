@@ -212,17 +212,29 @@ class AppViewModelTest {
 
         viewModel.onError(ERROR)
 
-        assertEquals(PageErrors(ERROR, count = 1), viewModel.running().errors)
+        assertEquals(PageErrors(listOf(ERROR), count = 1), viewModel.running().errors)
     }
 
     @Test
-    fun onError_again_keepsTheFirst_andCountsThem() = runTest {
+    fun onError_again_keepsEach_inOrder_andCountsThem() = runTest {
         val viewModel = running()
+        val later = ERROR.copy(message = "Later")
 
         viewModel.onError(ERROR)
-        viewModel.onError(ERROR.copy(message = "Later"))
+        viewModel.onError(later)
 
-        assertEquals(PageErrors(ERROR, count = 2), viewModel.running().errors)
+        assertEquals(PageErrors(listOf(ERROR, later), count = 2), viewModel.running().errors)
+        assertEquals(ERROR, viewModel.running().errors?.first)
+    }
+
+    @Test
+    fun onError_pastTwenty_keepsTheFirstTwenty_andCountsThemAll() = runTest {
+        val viewModel = running()
+        val errors = (1..25).map { ERROR.copy(message = "Error $it") }
+
+        errors.forEach(viewModel::onError)
+
+        assertEquals(PageErrors(errors.take(20), count = 25), viewModel.running().errors)
     }
 
     @Test
@@ -235,7 +247,7 @@ class AppViewModelTest {
 
         viewModel.onError(ERROR.copy(message = "Later"))
         assertEquals(
-            PageErrors(ERROR.copy(message = "Later"), count = 1),
+            PageErrors(listOf(ERROR.copy(message = "Later")), count = 1),
             viewModel.running().errors,
         )
     }

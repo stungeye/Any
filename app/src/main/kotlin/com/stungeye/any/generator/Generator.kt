@@ -6,6 +6,7 @@ import com.stungeye.any.apps.AppInfo
 import com.stungeye.any.apps.AppManifest
 import com.stungeye.any.apps.AppStore
 import com.stungeye.any.apps.AssetReader
+import com.stungeye.any.runtime.PageError
 import com.stungeye.llm.LlmClient
 import com.stungeye.llm.LlmError
 import com.stungeye.llm.LlmEvent
@@ -80,16 +81,22 @@ class Generator(
 
     /**
      * Asks [model] to change the app [id] as the user [request]s, and saves it, under the same ID,
-     * if the reply passes every check. Its saved data and grants stay as they are. If an edit does
-     * not apply, asks once more, saying which failed. Tells of [MakeEvent.Progress] as the replies
+     * if the reply passes every check. Given page [errors], it is a fix: they go with the request,
+     * which may then be blank. Its saved data and grants stay as they are. If an edit does not
+     * apply, asks once more, saying which failed. Tells of [MakeEvent.Progress] as the replies
      * come, then ends with [MakeEvent.Made] or [MakeEvent.Failed]. Stopping the collection stops
      * the call and changes nothing.
      */
-    fun change(id: AppId, request: String, model: SavedModelId): Flow<MakeEvent> = flow {
+    fun change(
+        id: AppId,
+        request: String,
+        model: SavedModelId,
+        errors: List<PageError> = emptyList(),
+    ): Flow<MakeEvent> = flow {
         val saved = store.read(id) ?: return@flow emit(MakeEvent.Failed(MakeFailure.NotRead))
         // Models write plain line endings, so a `find` would miss a file saved with Windows ones.
         val app = saved.copy(html = saved.html.replace("\r\n", "\n"))
-        val ask = LlmMessage(LlmRole.USER, changeRequest(app, request))
+        val ask = LlmMessage(LlmRole.USER, changeRequest(app, request, errors))
         val first = LlmRequest(model, systemPrompt(), listOf(ask))
         val firstReply = streamReply(first) ?: return@flow
         var outcome = changed(app, parseChange(firstReply))
@@ -207,8 +214,11 @@ class Generator(
     }
 }
 
-/** The user message for a change: the app's files as they are now, then the user's [words]. */
-private fun changeRequest(app: App, words: String): String = buildString {
+/**
+ * The user message for a change: the app's files as they are now, then the user's [words]. For a
+ * fix, the page [errors] come before the words, which may be blank.
+ */
+private fun changeRequest(app: App, words: String, errors: List<PageError>): String = buildString {
     val manifest = AppManifest(app.info.formatVersion, app.info.name, app.info.description)
     appendLine("Change this app. Its files as they are now:")
     appendLine()
@@ -220,9 +230,29 @@ private fun changeRequest(app: App, words: String): String = buildString {
     }
     appendLine("<app-html>\n${app.html}\n</app-html>")
     appendLine()
-    appendLine("The change the user asks for:")
-    appendLine()
-    append(words)
+    if (errors.isEmpty()) {
+        appendLine("The change the user asks for:")
+        appendLine()
+        append(words)
+        return@buildString
+    }
+    appendLine("The app hit these errors while it ran. Fix their cause.")
+    errors.forEachIndexed { index, error ->
+        appendLine()
+        appendLine("Error ${index + 1}: ${error.message}")
+        if (error.line != null && error.column != null) {
+            appendLine("Place: app.html line ${error.line}, column ${error.column}")
+        } else {
+            appendLine("Place: not in app.html")
+        }
+        error.fullStack?.let { appendLine("Stack:\n$it") }
+    }
+    if (words.isNotBlank()) {
+        appendLine()
+        appendLine("The user adds:")
+        appendLine()
+        append(words)
+    }
 }
 
 /** The user message that asks again, naming each edit in [failures]. */

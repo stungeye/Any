@@ -75,6 +75,8 @@ Sometimes the user asks for a change to an app they have. Then the message holds
 - Keep saved data readable. The user's data is already in `localStorage` or IndexedDB, written by the app as it is now. Keep the same keys and formats, or add code that moves old data to the new form when the app loads. Never lose it.
 - Rewrite `spec.md` so it describes the app after the change. If the app has none yet, write one.
 
+A fix is a change too. Its message lists the errors the app hit while it ran: each one's message, its line and column in `app.html`, and its stack. A place marked "Any's shell" is Any's code, which you cannot change; look for the app's call that led there. Fix the cause, not only the line that threw. The user may add a note.
+
 # Your reply
 
 For a new app, reply with exactly three tagged blocks, in this order, and nothing else:

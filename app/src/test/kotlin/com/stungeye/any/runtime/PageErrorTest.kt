@@ -19,9 +19,55 @@ class PageErrorTest {
                 line = 3,
                 column = 5,
                 stack = "at add",
+                fullStack = "at add (app.html:3:5)",
             ),
             error,
         )
+    }
+
+    @Test
+    fun parsePageError_keepsTheFullStack_withEachPlaceAsALineInAppHtml() {
+        val error =
+            parsePageError(
+                """{"message":"Uncaught Error: boom","firstLine":10,"stack":"Error: boom\n    at inner (https://a1.apps.any.stungeye.com/:14:9)\n    at https://a1.apps.any.stungeye.com/:20:3\n    at outer (https://a1.apps.any.stungeye.com/:30:1)"}"""
+            )
+
+        assertEquals(
+            "at inner (app.html:5:9)\nat app.html:11:3\nat outer (app.html:21:1)",
+            error?.fullStack,
+        )
+    }
+
+    @Test
+    fun parsePageError_marksPlacesInAnysShell_inTheFullStack() {
+        val error =
+            parsePageError(
+                """{"message":"Uncaught (in promise) Error: no-model","firstLine":10,"stack":"Error: no-model\n    at failure (https://a1.apps.any.stungeye.com/:4:20)\n    at https://a1.apps.any.stungeye.com/:6:2\n    at ask (https://a1.apps.any.stungeye.com/:12:7)"}"""
+            )
+
+        assertEquals(
+            "at failure (Any's shell)\nat Any's shell\nat ask (app.html:3:7)",
+            error?.fullStack,
+        )
+    }
+
+    @Test
+    fun parsePageError_keepsFramesWithNoPlace_inTheFullStack() {
+        val error =
+            parsePageError(
+                """{"message":"Uncaught TypeError: x","firstLine":10,"stack":"TypeError: x\n    at Array.map (<anonymous>)\n    at f (https://a1.apps.any.stungeye.com/:11:1)"}"""
+            )
+
+        assertEquals("at Array.map (<anonymous>)\nat f (app.html:2:1)", error?.fullStack)
+    }
+
+    @Test
+    fun parsePageError_cutsAVeryLongMessageAndStack() {
+        val long = "x".repeat(5_000)
+        val error = parsePageError("""{"message":"$long","stack":"at f\n$long"}""")
+
+        assertEquals(2_000, error?.message?.length)
+        assertEquals(2_000, error?.fullStack?.length)
     }
 
     @Test

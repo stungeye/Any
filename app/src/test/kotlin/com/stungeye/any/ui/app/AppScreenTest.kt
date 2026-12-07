@@ -58,6 +58,7 @@ class AppScreenTest {
     private val homeNetworkSet = mutableListOf<Pair<String, Boolean>>()
     private val undoEvents = mutableListOf<String>()
     private var changesAsked = 0
+    private val fixes = mutableListOf<List<PageError>>()
 
     @Test
     fun appScreen_running_showsTheAppsNameInTheTopBar() {
@@ -187,7 +188,7 @@ class AppScreenTest {
 
     @Test
     fun errorBar_withOneError_saysSomethingWentWrong() {
-        show(AppUiState.Running(testApp(), errors = PageErrors(ERROR, count = 1)))
+        show(AppUiState.Running(testApp(), errors = PageErrors(listOf(ERROR), count = 1)))
 
         composeTestRule.onNodeWithText("Something went wrong in this app.").assertIsDisplayed()
         composeTestRule.onNodeWithText(ERROR.message).assertDoesNotExist()
@@ -195,7 +196,7 @@ class AppScreenTest {
 
     @Test
     fun errorBar_withSeveralErrors_countsThem() {
-        show(AppUiState.Running(testApp(), errors = PageErrors(ERROR, count = 3)))
+        show(AppUiState.Running(testApp(), errors = PageErrors(listOf(ERROR), count = 3)))
 
         composeTestRule
             .onNodeWithText("Something went wrong in this app (3 errors).")
@@ -204,7 +205,7 @@ class AppScreenTest {
 
     @Test
     fun errorBar_details_showsTheFirstErrorsMessagePlaceAndStack() {
-        show(AppUiState.Running(testApp(), errors = PageErrors(ERROR, count = 1)))
+        show(AppUiState.Running(testApp(), errors = PageErrors(listOf(ERROR), count = 1)))
 
         composeTestRule.onNodeWithText("Details").performClick()
 
@@ -215,7 +216,7 @@ class AppScreenTest {
 
     @Test
     fun errorBar_details_onceOpen_isGone() {
-        show(AppUiState.Running(testApp(), errors = PageErrors(ERROR, count = 1)))
+        show(AppUiState.Running(testApp(), errors = PageErrors(listOf(ERROR), count = 1)))
 
         composeTestRule.onNodeWithText("Details").performClick()
 
@@ -228,7 +229,7 @@ class AppScreenTest {
     @Test
     fun errorBar_details_withNoPlace_leavesItOut() {
         val error = PageError("Uncaught (in promise) nope", null, null, null)
-        show(AppUiState.Running(testApp(), errors = PageErrors(error, count = 1)))
+        show(AppUiState.Running(testApp(), errors = PageErrors(listOf(error), count = 1)))
 
         composeTestRule.onNodeWithText("Details").performClick()
 
@@ -237,8 +238,18 @@ class AppScreenTest {
     }
 
     @Test
+    fun errorBar_fix_asksToFixTheKeptErrors() {
+        val errors = PageErrors(listOf(ERROR, ERROR.copy(message = "Later")), count = 3)
+        show(AppUiState.Running(testApp(), errors = errors))
+
+        composeTestRule.onNodeWithText("Fix").performClick()
+
+        assertEquals(listOf(errors.kept), fixes)
+    }
+
+    @Test
     fun errorBar_dismiss_dismissesTheErrors() {
-        show(AppUiState.Running(testApp(), errors = PageErrors(ERROR, count = 1)))
+        show(AppUiState.Running(testApp(), errors = PageErrors(listOf(ERROR), count = 1)))
 
         composeTestRule.onNodeWithContentDescription("Dismiss").performClick()
 
@@ -626,6 +637,7 @@ class AppScreenTest {
             onBack = { backs++ },
             onAnswerDialog = { answers += it },
             onDismissErrors = { dismissals++ },
+            onFixErrors = { fixes += it },
             onAnswerQuestion = { question, answer ->
                 questionsAnswered += question
                 questionAnswers += answer

@@ -25,7 +25,7 @@ Running an app:
 - An app whose files cannot be read shows "This app could not be opened."
 - `alert`, `confirm`, and `prompt` show as Any's own dialogs, titled "*name* says", so a page cannot pose as Any. The app waits until one is answered. Rotation keeps an open dialog.
 - An uncaught error or rejected promise shows a bar: "Something went wrong in this app." More errors before it is dismissed add a count, such as "(3 errors)". The bar floats over the bottom of the app. Details shows the first error's message, its line and column in `app.html`, and the named functions that led to it. The X dismisses the bar.
-- The bar keeps up to 20 errors since it was last dismissed, each with its full stack, and Fix sends them to the LLM (`generator.md`). *(planned)*
+- The bar keeps up to 20 errors since it was last dismissed, each with its full stack, and Fix sends them to the LLM (`generator.md`). A message or stack over 2,000 characters is cut short.
 - If the page crashes or runs out of memory, Any keeps running, and the App screen says "This app stopped." Opening the app again starts it afresh.
 
 Isolation and network:
@@ -89,5 +89,5 @@ Any adds its own fields to its copy of `app.json`: the app's ID, created and upd
 - 2026-12-02: the base CSS is Pico's classless build plus a thin layer of Any's colours and app frame. Plain HTML looks right with no classes, which saves tokens. Tailwind needs a build step the phone does not have.
 - 2026-12-02: import from public repos only. Private repos need a stored token, which waits for Sync.
 - 2026-12-02: the WebRTC gap is accepted for now, because the only full fix is a second APK with no `INTERNET` permission. Revisit before any public release.
-- 2026-12-03: the error bar keeps the first error since it was last dismissed, and counts the rest. The first is usually the cause. 2026-12-05: it will keep up to 20, each with its full stack, so Fix can send them all; Details still shows the first. *(planned)*
+- 2026-12-05: the error bar keeps up to 20 errors since it was last dismissed, each with its full stack, and counts the rest, so Fix can send them all. Details still shows the first, which is usually the cause. This replaces the 2026-12-03 decision to keep only the first.
 - 2026-12-03: an imported app is matched to an earlier import by its folder URL, written one way. GitHub's own names (owner, repo, branch, path) are kept as typed, so a change of case makes a new app.

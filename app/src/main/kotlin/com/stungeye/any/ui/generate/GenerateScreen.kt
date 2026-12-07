@@ -133,6 +133,12 @@ private fun FormBody(
         modifier = modifier.verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
+        if (form.errorsToFix > 0) {
+            Text(
+                pluralStringResource(R.plurals.fix_errors, form.errorsToFix, form.errorsToFix),
+                style = MaterialTheme.typography.titleSmall,
+            )
+        }
         OutlinedTextField(
             value = form.description,
             onValueChange = onDescriptionChange,
@@ -227,7 +233,7 @@ private fun StopDialog(words: FormWords, onStopAndLeave: () -> Unit, onKeepMakin
     )
 }
 
-/** The words that differ between making an app and changing one. */
+/** The words that differ between making an app, changing one, and fixing one. */
 private class FormWords(
     @StringRes val title: Int,
     @StringRes val description: Int,
@@ -260,8 +266,24 @@ private val changeWords =
         keepGoing = R.string.change_keep_changing,
     )
 
+private val fixWords =
+    FormWords(
+        title = R.string.fix_title,
+        description = R.string.fix_note,
+        hint = R.string.fix_note_hint,
+        make = R.string.fix_make,
+        stopQuestion = R.string.fix_stop_question,
+        stopExplanation = R.string.change_stop_explanation,
+        keepGoing = R.string.fix_keep_fixing,
+    )
+
 private val GenerateUiState.Form.words: FormWords
-    get() = if (changing) changeWords else makeWords
+    get() =
+        when {
+            errorsToFix > 0 -> fixWords
+            changing -> changeWords
+            else -> makeWords
+        }
 
 private val MakeFailure.message: Int
     @StringRes
@@ -327,6 +349,11 @@ private fun ReadyPreview() = Preview(previewForm)
 @Composable
 private fun ChangePreview() =
     Preview(previewForm.copy(changing = true, description = "Add a pause button."))
+
+@Preview(name = "Fix", showSystemUi = true)
+@Composable
+private fun FixPreview() =
+    Preview(previewForm.copy(changing = true, errorsToFix = 3, description = ""))
 
 @Preview(name = "No models", showSystemUi = true)
 @Composable

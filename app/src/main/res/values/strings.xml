@@ -66,6 +66,16 @@
     <string name="change_stop_question">Stop changing this app?</string>
     <string name="change_stop_explanation">Nothing is changed.</string>
     <string name="change_keep_changing">Keep changing</string>
+    <string name="fix_title">Fix app</string>
+    <plurals name="fix_errors">
+        <item quantity="one">Fixing %d error</item>
+        <item quantity="other">Fixing %d errors</item>
+    </plurals>
+    <string name="fix_note">Note (optional)</string>
+    <string name="fix_note_hint">Each error goes to the model, with where it happened. Add what you were doing, if it helps.</string>
+    <string name="fix_make">Fix</string>
+    <string name="fix_stop_question">Stop fixing this app?</string>
+    <string name="fix_keep_fixing">Keep fixing</string>
 
     <string name="app_could_not_open">This app could not be opened.</string>
     <string name="app_cannot_keep_offline">Apps cannot open, because this phone\'s WebView cannot keep them offline. Updating Android System WebView may fix this.</string>
@@ -77,6 +87,7 @@
         <item quantity="other">Something went wrong in this app (%d errors).</item>
     </plurals>
     <string name="app_error_details">Details</string>
+    <string name="app_error_fix">Fix</string>
     <string name="app_error_dismiss">Dismiss</string>
     <string name="app_error_place">Line %1$d, column %2$d</string>
     <string name="app_more_options">More options</string>

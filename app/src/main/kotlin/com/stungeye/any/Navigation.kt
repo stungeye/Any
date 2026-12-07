@@ -86,6 +86,9 @@ fun MainNavigation(
                         assets = assets,
                         onBack = { backStack.remove(key) },
                         onChangeApp = { backStack.open(from = key, to = ChangeApp.of(key)) },
+                        onFixErrors = { errors ->
+                            backStack.open(from = key, to = ChangeApp.of(key, errors))
+                        },
                     )
                 }
                 entry<NewApp> { key ->
@@ -99,7 +102,12 @@ fun MainNavigation(
                     GenerateRoute(
                         viewModel =
                             viewModel {
-                                GenerateViewModel(llmSettings, generator, changing = key.app.id)
+                                GenerateViewModel(
+                                    llmSettings,
+                                    generator,
+                                    changing = key.app.id,
+                                    errors = key.errors,
+                                )
                             },
                         onClose = { backStack.remove(key) },
                         // A new opening of the app, so it loads the new version.

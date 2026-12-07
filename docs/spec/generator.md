@@ -19,7 +19,7 @@ Making an app:
 Changing and fixing an app:
 
 - Change app, in the App screen's menu, opens the same screen, asking "What should change?". When it is done, the App screen loads the new version.
-- Fix, on the error bar, opens it with the errors attached (up to 20 since the bar was last dismissed) and an optional note. The LLM gets each error's message, its place in `app.html`, and its full stack. *(planned)*
+- Fix, on the error bar, opens it with the errors attached (up to 20 since the bar was last dismissed) and an optional note. The LLM gets each error's message, its place in `app.html`, and its full stack, with places in Any's shell marked as such. The note may be left blank.
 - A change or fix keeps the app's saved data, model, and hosts.
 - Undo last change, in the App screen's menu, puts back the version before the last save (a change, a fix, or a re-import), after asking. It shows only when there is one, and undoes one step. Saved data, model, and hosts stay as they are.
 

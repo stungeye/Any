@@ -94,8 +94,7 @@ class AppViewModel(
 
     override fun onError(error: PageError) {
         updateRunning {
-            val errors = it.errors
-            it.copy(errors = errors?.copy(count = errors.count + 1) ?: PageErrors(error, count = 1))
+            it.copy(errors = it.errors?.plus(error) ?: PageErrors(listOf(error), count = 1))
         }
     }
 

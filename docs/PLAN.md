@@ -1,6 +1,6 @@
 # Plan: Generator
 
-Status: ACCEPTED 2026-12-05. Phase 3 is next.
+Status: Phase 3 awaiting review.
 
 ## Goal
 
@@ -128,11 +128,19 @@ Goal: Fix on the error bar sends every error, with its full details, to the LLM 
 Needs from the human: at the end, break an app on the phone (ask for a change that throws) and fix it from the bar.
 Core rules: none new.
 
-- [ ] `runtime/PageError.kt`: `PageError` keeps the full stack, with each place turned into a line and column in `app.html` (places in Any's shell are marked as such). The bar's Details still shows the named frames only. JVM tests first in `PageErrorTest`.
-- [ ] `ui/app/AppViewModel.kt`, `AppUiState.kt`: the bar keeps up to 20 errors since it was last dismissed, and counts them all. JVM tests first.
-- [ ] `ui/app/ErrorBar.kt`: a Fix button opens the change screen with the errors attached, shown as "Fixing *n* errors", and an optional note. Robolectric tests first. Device test beside `AppErrorsTest`: Fix opens the screen.
-- [ ] `Generator`: a fix sends each error's message, place, and stack with the files. JVM test first.
-- [ ] Docs: Phase 3 rules lose *(planned)*; the plan is archived.
+- [x] `runtime/PageError.kt`: `PageError` keeps the full stack, with each place turned into a line and column in `app.html` (places in Any's shell are marked as such). The bar's Details still shows the named frames only. JVM tests first in `PageErrorTest`.
+- [x] `ui/app/AppViewModel.kt`, `AppUiState.kt`: the bar keeps up to 20 errors since it was last dismissed, and counts them all. JVM tests first.
+- [x] `ui/app/ErrorBar.kt`: a Fix button opens the change screen with the errors attached, shown as "Fixing *n* errors", and an optional note. Robolectric tests first. Device test beside `AppErrorsTest`: Fix opens the screen.
+- [x] `Generator`: a fix sends each error's message, place, and stack with the files. JVM test first.
+- [x] Docs: Phase 3 rules lose *(planned)*.
+- [ ] The plan is archived, once the human approves Phase 3 (`feature-forge.md` step 7).
+
+Findings:
+
+- `PageError` keeps `stack` (named calls, for Details) and gains `fullStack`: every frame, each place written `app.html:<line>:<column>`, or `Any's shell` for the shell's lines. Frames with no place, such as `at Array.map (<anonymous>)`, stay as they are.
+- The errors travel to the change screen in the `ChangeApp` nav key, so `PageError` is `@Serializable`. The back stack is saved state, which has a size limit, so `parsePageError` cuts a message or stack to 2,000 characters. That is up to about 100 KB for 20 errors.
+- A fix is the change screen with `errorsToFix > 0` in its `Form`: a third `FormWords` ("Fix app", "Note (optional)", "Fix"), "Fixing *n* errors" above the note, and Fix works with a blank note.
+- `Generator.change(id, request, model, errors)`: with errors, the user message lists each as `Error n:`, `Place:` (or "not in app.html"), and `Stack:`, then "The user adds:" and the note, if any. `system.md` gains a short paragraph on fixes.
 
 ## Open questions
 
@@ -158,20 +166,15 @@ Core rules: none new.
 - 2026-12-06: the human approved Phase 1 after making four apps on the phone. Phase 1's findings are cut to what later phases need.
 - 2026-12-06: Phase 2 is committed after one `[tidy]` (the reply's streaming rules in one helper, `streamReply`, since a change streams twice). Phase 2 awaits the human's review, with two apps changed on the phone and one undone.
 - 2026-12-06: the human approved Phase 2 after changing three apps on the phone and undoing one. Phase 2's findings are cut to what Phase 3 needs.
+- 2026-12-06: Phase 3 is built with no tidy first (the change-cost check found no signal). Two changes to the how: error texts are cut to 2,000 characters, so 20 errors fit in the saved back stack; and archiving the plan is its own task, since it waits for the human's OK. Phase 3 awaits the human's review.
 
 ## Handoff
 
-Phase 2 is approved (2026-12-06). Next: Phase 3, Fix from the error bar. Follow `docs/feature-forge.md` from step 1 for it (the change-cost check first). It builds on:
+Phase 3 awaits the human's review: break an app on the phone (ask for a change that throws), then fix it from the error bar. Once they approve, this is the plan's last phase, so finish with `docs/feature-forge.md` step 7: tidy the docs the plan changed (show the human the cuts), archive this plan, and look back with the human.
 
-- `Generator.change(id, request, model)` in `generator/Generator.kt`, and its user message, built by `changeRequest`. A fix adds each error's message, place, and stack to it.
-- The change screen: `GenerateViewModel(settings, generator, changing = id)`, opened by the `ChangeApp` key in `Navigation.kt`. Fix opens it with the errors attached. The words that differ by kind of screen are one `FormWords` each in `GenerateScreen.kt`; a fix adds a third.
-- `AppViewModel.onError` and `PageErrors(first, count)` in `ui/app/`, which Phase 3 turns into a list of up to 20.
+What Phase 3 built is in its Findings. Docs to tidy in step 7: `docs/spec/generator.md`, `runtime.md` (the error bar rules and Decisions), `bridge.md`, and the roadmap in `overview.md`.
 
 Gotchas:
 
-- `LlmClient` streams text only, with no thinking events, so a thinking model shows nothing but time for a while.
-- A saved model's token limit is 16,000 unless changed. A whole app with thinking may run past it; the cut-off message covers that.
-- A ViewModel test that leaves an app being made must clear the ViewModel (see `GenerateViewModelTest.runWithViewModels`), or `runTest` never ends.
-- In Robolectric, `MainNavigationTest` needs a `waitForIdle` after tapping Make or Change before the call starts.
-- Error hook places: `parsePageError` today drops each frame's place. Phase 3 keeps them, turned into lines in `app.html`.
 - In Git Bash, a heredoc fed to Python turns `\n` into a real line break. Use the Edit tool for text with backslashes.
+- In Robolectric, `MainNavigationTest` needs a `waitForIdle` after tapping Make or Change before the call starts.

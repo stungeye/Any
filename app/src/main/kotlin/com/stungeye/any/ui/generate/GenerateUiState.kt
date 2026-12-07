@@ -12,13 +12,15 @@ sealed interface GenerateUiState {
 
     /**
      * [picked] is null only when there are no [models]. [changing] is true when the screen changes
-     * an app, not makes one. [progress] is set while the app is being made or changed. [ended] says
-     * how the last try ended, if it did not make or change an app.
+     * an app, not makes one. [errorsToFix] is how many page errors a fix sends, and 0 for any other
+     * change. A fix needs no description. [progress] is set while the app is being made or changed.
+     * [ended] says how the last try ended, if it did not make or change an app.
      */
     data class Form(
         val models: List<SavedModel>,
         val picked: SavedModelId?,
         val changing: Boolean = false,
+        val errorsToFix: Int = 0,
         val description: String = "",
         val progress: MakeProgress? = null,
         val ended: MakeEnd? = null,
@@ -28,7 +30,7 @@ sealed interface GenerateUiState {
             get() = progress != null
 
         val canMake: Boolean
-            get() = picked != null && description.isNotBlank() && !isMaking
+            get() = picked != null && (description.isNotBlank() || errorsToFix > 0) && !isMaking
     }
 
     /** The app is made or changed, and saved. The screen gives way to it. */

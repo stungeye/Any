@@ -39,6 +39,7 @@ import com.stungeye.any.R
 import com.stungeye.any.apps.App
 import com.stungeye.any.apps.AssetReader
 import com.stungeye.any.runtime.AppRequests
+import com.stungeye.any.runtime.PageError
 import com.stungeye.any.runtime.PageListener
 import com.stungeye.any.runtime.buildAppPage
 import com.stungeye.any.runtime.newAppWebView
@@ -53,6 +54,7 @@ fun AppRoute(
     assets: AssetReader,
     onBack: () -> Unit,
     onChangeApp: () -> Unit,
+    onFixErrors: (List<PageError>) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -63,6 +65,7 @@ fun AppRoute(
         onBack = onBack,
         onAnswerDialog = viewModel::answerDialog,
         onDismissErrors = viewModel::dismissErrors,
+        onFixErrors = onFixErrors,
         onAnswerQuestion = viewModel::answerQuestion,
         onOpenAppSettings = viewModel::openAppSettings,
         onChangeApp = onChangeApp,
@@ -90,6 +93,7 @@ fun AppScreen(
     onBack: () -> Unit,
     onAnswerDialog: (String?) -> Unit,
     onDismissErrors: () -> Unit,
+    onFixErrors: (List<PageError>) -> Unit,
     onAnswerQuestion: (BridgeQuestion, QuestionAnswer) -> Unit,
     onOpenAppSettings: () -> Unit,
     onChangeApp: () -> Unit,
@@ -143,6 +147,7 @@ fun AppScreen(
                         ErrorBar(
                             it,
                             onDismissErrors,
+                            { onFixErrors(it.kept) },
                             Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(12.dp),
                         )
                     }

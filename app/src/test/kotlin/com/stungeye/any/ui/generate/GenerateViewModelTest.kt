@@ -7,6 +7,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.stungeye.any.apps.AppId
 import com.stungeye.any.generator.Generator
 import com.stungeye.any.generator.MakeFailure
+import com.stungeye.any.runtime.PageError
 import com.stungeye.any.testing.FakeAppStore
 import com.stungeye.any.testing.FakeLlm
 import com.stungeye.any.testing.MainDispatcherRule
@@ -292,6 +293,30 @@ class GenerateViewModelTest {
         assertTrue("Start at 1." in llm.requests.single().messages.single().text)
     }
 
+    @Test
+    fun form_forAFix_saysHowManyErrors() = runWithViewModels {
+        val form = loaded(changing = AppId("a1"), errors = listOf(ERROR, ERROR)).form()
+
+        assertTrue(form.changing)
+        assertEquals(2, form.errorsToFix)
+    }
+
+    @Test
+    fun make_forAFix_withNoNote_sendsTheErrors_andFixesTheApp() = runWithViewModels {
+        llm.addModel(testModel())
+        store.apps[AppId("a1")] = testApp(id = "a1", html = "<main><button>0</button></main>")
+        val viewModel = loaded(changing = AppId("a1"), errors = listOf(ERROR))
+        assertTrue(viewModel.form().canMake)
+
+        viewModel.make()
+        reply("<spec-md># Tally</spec-md><edit><find>0</find><replace>1</replace></edit>")
+        runCurrent()
+
+        assertEquals(GenerateUiState.Made(AppId("a1")), viewModel.state.value)
+        val text = llm.requests.single().messages.single().text
+        assertTrue(text, "Error 1: ${ERROR.message}" in text)
+    }
+
     private fun runWithViewModels(body: suspend TestScope.() -> Unit) = runTest {
         try {
             body()
@@ -300,7 +325,10 @@ class GenerateViewModelTest {
         }
     }
 
-    private fun TestScope.newViewModel(changing: AppId? = null): GenerateViewModel {
+    private fun TestScope.newViewModel(
+        changing: AppId? = null,
+        errors: List<PageError> = emptyList(),
+    ): GenerateViewModel {
         val generator =
             Generator(
                 llm.client,
@@ -310,14 +338,22 @@ class GenerateViewModelTest {
             )
         val factory = viewModelFactory {
             initializer {
-                GenerateViewModel(llm.settings, generator, changing, testScheduler.timeSource)
+                GenerateViewModel(
+                    llm.settings,
+                    generator,
+                    changing,
+                    errors,
+                    testScheduler.timeSource,
+                )
             }
         }
         return ViewModelProvider.create(viewModels, factory)[GenerateViewModel::class]
     }
 
-    private fun TestScope.loaded(changing: AppId? = null): GenerateViewModel =
-        newViewModel(changing).also { runCurrent() }
+    private fun TestScope.loaded(
+        changing: AppId? = null,
+        errors: List<PageError> = emptyList(),
+    ): GenerateViewModel = newViewModel(changing, errors).also { runCurrent() }
 
     /** Loaded, with a description typed, and a saved model if [model]. */
     private fun TestScope.ready(model: Boolean = false): GenerateViewModel {
@@ -330,5 +366,9 @@ class GenerateViewModelTest {
     private suspend fun reply(text: String) {
         llm.replies.send(LlmEvent.Text(text))
         llm.replies.send(LlmEvent.Done(StopReason.END, null, null))
+    }
+
+    private companion object {
+        val ERROR = PageError("Uncaught Error: boom", 3, 5, "at add", "at add (app.html:3:5)")
     }
 }

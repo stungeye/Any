@@ -4,6 +4,7 @@ import com.stungeye.any.apps.AppGrants
 import com.stungeye.any.apps.AssetReader
 import com.stungeye.any.apps.HostGrant
 import com.stungeye.any.apps.SHELL_VERSION
+import com.stungeye.any.runtime.PageError
 import com.stungeye.any.testing.FakeAppStore
 import com.stungeye.any.testing.FakeLlm
 import com.stungeye.any.testing.NEW_APP_REPLY
@@ -201,6 +202,52 @@ class GeneratorTest {
                 "Add a pause.",
             )
             .forEach { assertTrue(it, it in message.text) }
+    }
+
+    @Test
+    fun fix_sendsEachErrorsMessagePlaceAndStack_withTheFiles() = runTest {
+        store.apps[APP.info.id] = APP
+        reply(CHANGE)
+        val errors =
+            listOf(
+                PageError("Uncaught TypeError: x", 3, 5, "at add", "at add (app.html:3:5)\nat go"),
+                PageError("Uncaught (in promise) nope", null, null, null, null),
+            )
+
+        generator.change(APP.info.id, "", MODEL, errors).toList()
+
+        val text = llm.requests.single().messages.single().text
+        listOf(
+                "<app-html>\n${APP.html}\n</app-html>",
+                "Error 1: Uncaught TypeError: x\n" +
+                    "Place: app.html line 3, column 5\n" +
+                    "Stack:\nat add (app.html:3:5)\nat go\n",
+                "Error 2: Uncaught (in promise) nope\nPlace: not in app.html\n",
+            )
+            .forEach { assertTrue(text, it in text) }
+        assertFalse(text, "The user adds" in text)
+        assertEquals(
+            "<main><button>Start</button><button>Pause</button></main>",
+            store.apps.getValue(APP.info.id).html,
+        )
+    }
+
+    @Test
+    fun fix_withANote_sendsItAfterTheErrors() = runTest {
+        store.apps[APP.info.id] = APP
+        reply(CHANGE)
+        val error = PageError("Uncaught Error: boom", 3, 5, null, null)
+
+        generator
+            .change(APP.info.id, "It broke when I tapped Start.", MODEL, listOf(error))
+            .toList()
+
+        val text = llm.requests.single().messages.single().text
+        assertTrue(text, text.endsWith("The user adds:\n\nIt broke when I tapped Start."))
+        assertTrue(
+            text,
+            text.indexOf("Error 1: Uncaught Error: boom") < text.indexOf("The user adds"),
+        )
     }
 
     @Test

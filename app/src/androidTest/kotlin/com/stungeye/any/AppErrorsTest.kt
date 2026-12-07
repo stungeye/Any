@@ -88,6 +88,21 @@ class AppErrorsTest {
     }
 
     @Test
+    fun fix_opensTheFixScreen_withTheErrorsAttached() {
+        withFailingOpen { scenario ->
+            scenario.evaluateInApp(failing.info.id, "fail()")
+            composeTestRule.awaitText("Something went wrong in this app.")
+            scenario.evaluateInApp(failing.info.id, "reject()")
+            composeTestRule.awaitText("Something went wrong in this app (2 errors).")
+
+            composeTestRule.onNodeWithText("Fix").performClick()
+
+            composeTestRule.awaitText("Fixing 2 errors")
+            composeTestRule.onNodeWithText("Fix app").assertIsDisplayed()
+        }
+    }
+
+    @Test
     fun dismissingTheBar_hidesIt() {
         withFailingOpen { scenario ->
             scenario.evaluateInApp(failing.info.id, "fail()")

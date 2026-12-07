@@ -294,6 +294,7 @@ class AppBridgeTest {
                             any.assetReader,
                             onBack = {},
                             onChangeApp = {},
+                            onFixErrors = {},
                         )
                     }
                 }

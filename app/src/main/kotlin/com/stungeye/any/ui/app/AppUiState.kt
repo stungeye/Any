@@ -39,8 +39,24 @@ sealed interface AppUiState {
     data object Stopped : AppUiState
 }
 
-/** The first error since the bar was last dismissed, and how many there have been. */
-data class PageErrors(val first: PageError, val count: Int)
+/**
+ * The errors since the bar was last dismissed: the first [MAX_KEPT] of them, in order, in [kept],
+ * and how many there have been in all.
+ */
+data class PageErrors(val kept: List<PageError>, val count: Int) {
+    /** Usually the cause of the rest. */
+    val first: PageError
+        get() = kept.first()
+
+    /** With [error] counted, and kept if there is room. */
+    operator fun plus(error: PageError) =
+        PageErrors(if (kept.size < MAX_KEPT) kept + error else kept, count + 1)
+
+    companion object {
+        /** The most errors kept, and sent to the LLM by Fix. */
+        const val MAX_KEPT = 20
+    }
+}
 
 /** What a call through the bridge asks the user. */
 sealed interface BridgeQuestion {

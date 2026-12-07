@@ -2,6 +2,7 @@ package com.stungeye.any
 
 import androidx.navigation3.runtime.NavKey
 import com.stungeye.any.apps.AppId
+import com.stungeye.any.runtime.PageError
 import com.stungeye.llm.ProviderId
 import com.stungeye.llm.SavedModelId
 import java.util.UUID
@@ -28,12 +29,14 @@ data class NewApp(val visit: String) : NavKey {
 }
 
 /**
- * The change screen for the [app] screen below it. Like [OpenApp], each opening is its own screen.
+ * The change screen for the [app] screen below it, fixing the page [errors] if there are any. Like
+ * [OpenApp], each opening is its own screen.
  */
 @Serializable
-data class ChangeApp(val app: OpenApp, val visit: String) : NavKey {
+data class ChangeApp(val app: OpenApp, val errors: List<PageError>, val visit: String) : NavKey {
     companion object {
-        fun of(app: OpenApp) = ChangeApp(app, newVisit())
+        fun of(app: OpenApp, errors: List<PageError> = emptyList()) =
+            ChangeApp(app, errors, newVisit())
     }
 }
 

@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.stungeye.any.apps.AppId
 import com.stungeye.any.generator.Generator
 import com.stungeye.any.generator.MakeEvent
+import com.stungeye.any.runtime.PageError
 import com.stungeye.any.ui.generate.GenerateUiState.Form
 import com.stungeye.llm.LlmSettings
 import com.stungeye.llm.SavedModelId
@@ -20,14 +21,15 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /**
- * The New app screen, or, given the app it is [changing], the change screen. Making runs in
- * [viewModelScope], so it goes on in the background and through rotation, and stops when the
- * screen's nav entry is cleared. [timeSource] times it.
+ * The New app screen, or, given the app it is [changing], the change screen, which fixes the page
+ * [errors] if there are any. Making runs in [viewModelScope], so it goes on in the background and
+ * through rotation, and stops when the screen's nav entry is cleared. [timeSource] times it.
  */
 class GenerateViewModel(
     private val settings: LlmSettings,
     private val generator: Generator,
     private val changing: AppId? = null,
+    private val errors: List<PageError> = emptyList(),
     private val timeSource: TimeSource = TimeSource.Monotonic,
 ) : ViewModel() {
     private val mutableState = MutableStateFlow<GenerateUiState>(GenerateUiState.Loading)
@@ -63,7 +65,7 @@ class GenerateViewModel(
             val words = form.description.trim()
             val events =
                 if (changing == null) generator.make(words, model)
-                else generator.change(changing, words, model)
+                else generator.change(changing, words, model, errors)
             events.collect { event ->
                 when (event) {
                     is MakeEvent.Progress ->
@@ -103,7 +105,7 @@ class GenerateViewModel(
             val snapshot = settings.snapshots.first()
             val models = snapshot.models
             val default = models.find { it.id == snapshot.defaultModelId } ?: models.firstOrNull()
-            Form(models, default?.id, changing = changing != null)
+            Form(models, default?.id, changing = changing != null, errorsToFix = errors.size)
         } catch (_: IOException) {
             GenerateUiState.LoadFailed
         }
