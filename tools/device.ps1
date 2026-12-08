@@ -29,7 +29,7 @@ param(
     [string]$Class
 )
 
-$Emulator = 'emulator-5554'
+$SharedEmulator = 'emulator-5554'
 $RepoRoot = Split-Path $PSScriptRoot
 $Avd = 'Medium_Phone_API_36.1'
 $WaitMinutes = 5
@@ -120,7 +120,7 @@ function Get-DeviceRun {
     if (-not $bootId) { $bootId = 'none (not reachable)' }
     $starts = (adb -s $Device shell getprop sys.system_server.start_count 2>$null | Out-String).Trim()
     $run = "boot ID $bootId, system_server start $starts"
-    if ($Device -eq $Emulator) {
+    if ($Device -eq $SharedEmulator) {
         $process = Get-EmulatorProcess
         $processId = if ($process) { $process.ProcessId } else { 'none' }
         $run += ", emulator process $processId"
@@ -283,15 +283,15 @@ function Test-Device {
     for ($try = 1; ; $try++) {
         $problem = if (Test-Responsive) { Invoke-DeviceTests } else { "$Device did not answer within $AnswerSeconds s" }
         if (-not $problem) { return }
-        if ($Device -ne $Emulator) { throw "$problem. Check $Device, then test again." }
+        if ($Device -ne $SharedEmulator) { throw "$problem. Check $Device, then test again." }
         if ($try -eq 2) { throw "$problem, even after a cold boot. Tell the human." }
         Write-Host "$problem. Cold-booting $Device, then running the tests once more."
         Restart-Emulator
     }
 }
 
-if ($Action -eq 'restart' -and $Device -ne $Emulator) {
-    throw "restart works only on the emulator ($Emulator), not $Device."
+if ($Action -eq 'restart' -and $Device -ne $SharedEmulator) {
+    throw "restart works only on the emulator ($SharedEmulator), not $Device."
 }
 if ($Class -and $Action -ne 'test') {
     throw '-Class works only with test.'
@@ -303,7 +303,7 @@ try {
         Restart-Emulator
     } else {
         $starter = $null
-        if ($Device -eq $Emulator) {
+        if ($Device -eq $SharedEmulator) {
             if (-not (Test-EmulatorRunning)) { $starter = Start-Emulator }
         } elseif (-not (Test-Attached)) {
             throw "$Device is not attached. Connect it, unlock it, and allow USB debugging."
