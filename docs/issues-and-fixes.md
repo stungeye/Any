@@ -31,7 +31,7 @@ Kotlin paths below are relative to `app/src/main/kotlin/com/stungeye/any/` unles
 
 ## Issue 55: The shared emulator breaks during device tests now and then (Low)
 
-Status: OPEN. Identified: 2026-12-07. Effort: Medium.
+Status: PLANNED (Phase 1). Identified: 2026-12-07. Effort: Medium.
 
 - Files: `tools/device.ps1`, `docs/build-and-release.md` (Devices), the AVD.
 - Seen at least five times from 2026-12-04 to 2026-12-07: the emulator slowed to a crawl (Issue 25, and once in the generator plan), its `system_server` died, or its activity manager stopped answering (Issue 51, and once more). A cold boot fixed it each time. On 2026-12-07, after 10 hours up, Android's watchdog killed `system_server` mid-run: the window manager and display thread were blocked for 72 s during `NewAppTest`, while the low-memory killer was killing Google apps.
