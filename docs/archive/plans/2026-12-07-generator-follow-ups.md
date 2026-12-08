@@ -1,6 +1,6 @@
 # Plan: Generator follow-ups
 
-Status: Phase 3 awaiting review.
+Status: COMPLETE 2026-12-07.
 
 ## Goal
 
@@ -84,8 +84,10 @@ Findings, 2026-12-07:
   - 1-minute limit: stopped 61 s after Gradle's last line, force-stopped `com.stungeye.any.debug` and `.debug.test`, and threw "a test may be stuck". After it: no Gradle client, the daemon `IDLE`, no test app on the emulator.
   - A check that always fails (`adb shell sleep 20`), cold boot stubbed: two 10 s checks, one "Cold-booting" line, then "even after a cold boot", in 21 s. `ready` then took the lock at once.
   - The real `restart`, after the tidy: cold boot in 28 s, then `ready` at once.
-  - Not checked: the phone (not attached), and a real `system_server` crash mid-run (one cannot be caused on a Play Store image without root). The crash changes the start count, which takes the same path as a failed check.
+  - Not checked: the phone (not attached).
 - Full runs with the real script: the first failed 7 tests with "Failed to inject touch input" (6 in `AppDialogsTest`, 1 in `AppNetworkTest`), which passed in the run before; noted in Issue 55. The next one met a real crash: `system_server` restarted mid-run (start count 1 to 2, same boot ID), `test` said so, cold-booted the emulator, and the second try passed, 92 of 92, in 404 s in all. The emulator had been cold-booted only 17 minutes before.
+
+Done and OK'd 2026-12-07. Issue 51 is archived.
 
 ## Open questions
 
@@ -108,10 +110,10 @@ Findings, 2026-12-07:
 - 2026-12-07: Phase 3 widened with the human's OK: a health check, and `test` restarts a stuck emulator itself (Open question 7).
 - 2026-12-07: Phase 3 built: the health check, the 15-minute silence limit, and a cold boot and one more run for a stuck or crashed emulator (Issue 51). Issue 55 logged for a test-only emulator.
 
+- 2026-12-07: Phase 3 OK'd by the human, and the whole plan accepted as done. Docs tidied, and the plan archived.
+
 ## Handoff
 
-Phases 1 and 2 are done and OK'd. Phase 3 is built and awaits the human's review. Issue 51 is archived. Issue 55 is open, outside this plan.
+None. The plan is complete. Issue 55 (a test-only emulator) is open, outside this plan.
 
-Timing, 2026-12-07: `:app` and `:llm` run their tests side by side, and Gradle prints nothing until both end, so the silence is the whole test phase. After a cold boot it was 2 min 49 s, and the run 3 min in all: `:app` (the slowest) 163 s of tests, `:llm` 1.6 s. The first try, on the emulator after 10 hours up, was silent 5 min 12 s, then `system_server` crashed (the watchdog found the window manager blocked 72 s, with memory low) and only 41 of 58 `:app` tests ran. Phase 2's full run took 4 min 55 s. The human OK'd a 15-minute limit: three times the slowest silence seen.
-
-Next: the human reviews Phase 3. This is the last phase, so after their OK and their acceptance of the whole plan, finish it (`docs/feature-forge.md` step 7).
+Timing behind the 15-minute limit, 2026-12-07: `:app` and `:llm` run their tests side by side, and Gradle prints nothing until both end, so the silence is the whole test phase. After a cold boot it was 2 min 49 s, and the run 3 min in all: `:app` (the slowest) 163 s of tests, `:llm` 1.6 s. The first try, on the emulator after 10 hours up, was silent 5 min 12 s, then `system_server` crashed (the watchdog found the window manager blocked 72 s, with memory low) and only 41 of 58 `:app` tests ran. Phase 2's full run took 4 min 55 s. The human OK'd a 15-minute limit: three times the slowest silence seen.
