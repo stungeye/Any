@@ -24,7 +24,7 @@ One focused test class, for the red/green loop (use your test class name):
 .\gradlew.bat --console=plain :app:testDebugUnitTest --tests "*SomeTest"
 ```
 
-The device tests. `test` gets the device ready as `ready` does (see Devices), then runs `connectedDebugAndroidTest` on that device only. It fails unless each module that ran reported at least one test and the device stayed up. Do not run `connectedDebugAndroidTest` directly: it can report `BUILD SUCCESSFUL` having run no tests.
+The device tests. `test` cold-boots the test emulator (see Devices), runs `connectedDebugAndroidTest` on that device only, and stops the emulator. It fails unless each module that ran reported at least one test and the device stayed up. Do not run `connectedDebugAndroidTest` directly: it can report `BUILD SUCCESSFUL` having run no tests.
 
 ```powershell
 .\tools\device.ps1 test
@@ -51,21 +51,27 @@ One device test class, in `:app`. A name without a package is taken to be in `co
 
 ## Devices
 
-- Emulator: `Medium_Phone_API_36.1`. `test` gets the device ready itself. Before using a device any other way, such as for a demo, run `ready`. It starts the emulator if it is not running, and returns once Android has booted, or at once if it already has. It stops with a reason if the device is not ready within 5 minutes. `ready` and `test` take `-Device <serial>` for the phone.
+- Test emulator: `Any_Test`, on `emulator-5556`. Only `test` uses it. It runs an ATD image (made for automated tests, no Play Store) with 4 GB of RAM and no window. Each `test` run cold-boots it (about 20 s) and stops it after: left running, it slows down and crashes, as the shared one did (Issue 55). Set it up once per PC. `setup` writes the AVD if it is missing. If the system image is missing, `setup` and `test` stop and print the one command that installs it (about 900 MB). Ask the human before running it.
+
+  ```powershell
+  .\tools\device.ps1 setup
+  ```
+
+- Shared emulator: `Medium_Phone_API_36.1`, on `emulator-5554`. It is for demos and the smoke test. Before using it, run `ready`. It starts the emulator if it is not running, and returns once Android has booted, or at once if it already has. It stops with a reason if the emulator is not ready within 5 minutes. `ready` takes `-Device <serial>` for the phone.
 
   ```powershell
   .\tools\device.ps1 ready
   ```
 
-  `restart` stops the emulator and cold-boots it, such as when it has slowed down. Ask the human first: another session may be using it.
-
-  `test` checks that the device answers before the run: its activity manager must reply within 10 s (a well one takes about 50 ms). Gradle prints nothing while the tests run, so if it prints nothing for 15 minutes, `test` stops it and checks again. If the emulator does not answer, or restarts or its `system_server` crashes during the run, `test` cold-boots it and runs the tests once more. This is the one time a script restarts the emulator unasked: a stuck emulator is no use to any session. If it fails again, or the device is the phone, `test` stops with the reason.
+  `restart` stops the shared emulator and cold-boots it, such as when it has slowed down. Ask the human first: another session may be using it.
 
   ```powershell
   .\tools\device.ps1 restart
   ```
 
-  Sessions take turns: the script holds a lock on the device while it works. A second session waits up to 5 minutes, showing which folder holds the lock, then stops. A lock left by a killed process frees itself. The lock does not cover commands run by hand, such as installing a demo build.
+- `test -Device <serial>` runs the tests on another device: the phone, or `emulator-5554` for the shared emulator, which it starts if needed.
+- `test` checks that the device answers before the run: its activity manager must reply within 10 s (a well one takes about 50 ms). Gradle prints nothing while the tests run, so if it prints nothing for 15 minutes, `test` stops it and checks again. If the test emulator does not answer, or restarts or its `system_server` crashes during the run, `test` cold-boots it and runs the tests once more. If it fails again, or the device is not the test emulator, `test` stops with the reason.
+- Sessions take turns: the script holds a lock on each device while it works. A second session waits up to 5 minutes, showing which folder holds the lock, then stops. A lock left by a killed process frees itself. The emulators have a lock each, so `ready` on the shared emulator does not wait for a `test` run. The lock does not cover commands run by hand, such as installing a demo build.
 
 - To check a device from PowerShell, loop in PowerShell and send `adb shell` one plain command each time. Never send a quoted script through `adb shell`: Windows PowerShell 5.1 drops the quotes inside it.
 
@@ -83,11 +89,11 @@ One device test class, in `:app`. A name without a package is taken to be in `co
 - The device tests uninstall the debug build when they finish, which deletes that build's data. The release build is left alone.
 - To put a file in the debug build's data for a demo, such as a made-up `files/llm/settings.json`, force-stop the app, then pipe the file in from Git Bash: `adb exec-in run-as com.stungeye.any.debug sh -c 'mkdir -p files/llm && cat > files/llm/settings.json' < settings.json`. Writing JSON with `adb shell` from PowerShell loses its quotes.
 - Phone: Pixel 8 Pro, serial `38231FDJG00136`. Before device tests, unlock it and set a long screen timeout: a test that runs after the screen locks fails with "No compose hierarchies found".
-- Another session may share the emulator and add load. If runs slow down for no reason, ask the human, or use the phone.
+- Both emulators can run at once: the test emulator takes 3 to 4 GB of memory, the idle shared one about 2 GB. If runs slow down for no reason, the PC may be short of memory. Ask the human.
 
 ## Driving the screens
 
-To drive the screens from the command line, as the smoke test does, `tools/screen.ps1` lists what is on screen and taps by text. It works on the emulator unless given `-Device`.
+To drive the screens from the command line, as the smoke test does, `tools/screen.ps1` lists what is on screen and taps by text. It works on the shared emulator unless given `-Device`.
 
 ```powershell
 .\tools\screen.ps1 texts
@@ -131,7 +137,7 @@ Each module's `build.gradle.kts` sets `warningsAsErrors = true`, so `lintDebug` 
 
 ### Stuck emulator
 
-Now and then the emulator stops answering: its activity manager hangs, or Android's watchdog kills `system_server` and the tests stop with "System has crashed". `adb` still answers `getprop`, so it looks up, but `am` commands and installs hang. `test` finds this and cold-boots it (see Devices). If it happens outside `test`, ask the human, then run `.\tools\device.ps1 restart`. Issue 55 tracks making it happen less.
+An emulator left running for hours stops answering now and then: its activity manager hangs, or Android's watchdog kills `system_server` and the tests stop with "System has crashed". `adb` still answers `getprop`, so it looks up, but `am` commands and installs hang. `test` no longer uses the shared emulator, and cold-boots its own for each run, so this is rare there. If `test` finds it anyway, it cold-boots the test emulator and runs again (see Devices). If the shared emulator breaks, ask the human, then run `.\tools\device.ps1 restart`.
 
 ### Gradle daemon crash
 

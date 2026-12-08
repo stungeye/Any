@@ -3,12 +3,16 @@
 Gets a device ready and runs the device tests on it, taking turns with other sessions.
 
 .EXAMPLE
+.\tools\device.ps1 setup
+Makes the test emulator's AVD if it is missing. Run once per PC.
+
+.EXAMPLE
 .\tools\device.ps1 ready
-Starts the emulator if it is not running, and returns once Android has booted.
+Starts the shared emulator if it is not running, and returns once Android has booted.
 
 .EXAMPLE
 .\tools\device.ps1 restart
-Stops the emulator, cold-boots it, and returns once Android has booted.
+Stops the shared emulator, cold-boots it, and returns once Android has booted.
 
 .EXAMPLE
 .\tools\device.ps1 ready -Device 38231FDJG00136
@@ -16,27 +20,45 @@ Returns once the phone is attached and booted.
 
 .EXAMPLE
 .\tools\device.ps1 test
-Gets the emulator ready, runs every module's device tests on it, and fails unless tests ran
-and the emulator stayed up.
+Cold-boots the test emulator, runs every module's device tests on it, and stops it. Fails
+unless tests ran and the emulator stayed up.
 
 .EXAMPLE
 .\tools\device.ps1 test -Class AppListTest
 Runs one device test class in :app. A name without a package is taken to be in com.stungeye.any.
+
+.EXAMPLE
+.\tools\device.ps1 test -Device emulator-5554
+Runs the device tests on the shared emulator, starting it if it is not running.
 #>
 param(
-    [Parameter(Mandatory)][ValidateSet('ready', 'restart', 'test')][string]$Action,
-    [string]$Device = 'emulator-5554',
+    [Parameter(Mandatory)][ValidateSet('setup', 'ready', 'restart', 'test')][string]$Action,
+    # By default, test uses the test emulator, and ready and restart the shared one.
+    [string]$Device,
     [string]$Class
 )
 
+# For demos and the smoke test. Other sessions may be using it.
 $SharedEmulator = 'emulator-5554'
+$SharedAvd = 'Medium_Phone_API_36.1'
+# For test only. Left running, it slows down and crashes (issue 55), so each run cold-boots it
+# and stops it after.
+$TestPort = 5556
+$TestEmulator = "emulator-$TestPort"
+$TestAvd = 'Any_Test'
+$TestImage = 'system-images/android-37.0/google_atd/x86_64'
+$Sdk = Join-Path $env:LOCALAPPDATA 'Android\Sdk'
+$AvdHome = Join-Path $HOME '.android\avd'
 $RepoRoot = Split-Path $PSScriptRoot
-$Avd = 'Medium_Phone_API_36.1'
 $WaitMinutes = 5
 # Gradle prints nothing while the tests run, so this must be well above the whole test phase.
 $SilenceMinutes = 15
 # A well device answers in about 50 ms, even mid-run.
 $AnswerSeconds = 10
+
+if (-not $Device) { $Device = if ($Action -eq 'test') { $TestEmulator } else { $SharedEmulator } }
+# The AVD behind $Device, or none for the phone.
+$Avd = @{ $SharedEmulator = $SharedAvd; $TestEmulator = $TestAvd }[$Device]
 
 # One lock per device, outside the repo, so sessions in other folders share it.
 # The lock is an open file handle, so Windows frees it when the process ends, even if killed.
@@ -120,7 +142,7 @@ function Get-DeviceRun {
     if (-not $bootId) { $bootId = 'none (not reachable)' }
     $starts = (adb -s $Device shell getprop sys.system_server.start_count 2>$null | Out-String).Trim()
     $run = "boot ID $bootId, system_server start $starts"
-    if ($Device -eq $SharedEmulator) {
+    if ($Avd) {
         $process = Get-EmulatorProcess
         $processId = if ($process) { $process.ProcessId } else { 'none' }
         $run += ", emulator process $processId"
@@ -129,12 +151,21 @@ function Get-DeviceRun {
 }
 
 function Start-Emulator([switch]$Cold) {
-    $arguments = @('emulator', 'start')
-    if ($Cold) { $arguments += '--cold' }
-    $arguments += $Avd
-    Write-Host "Starting $Avd$(if ($Cold) { ' (cold boot)' })."
+    if ($Avd -eq $TestAvd) {
+        # `android emulator start` takes the first free port, which is the shared emulator's
+        # when that one is stopped. With no snapshot, every start is a cold boot.
+        $program = Join-Path $Sdk 'emulator\emulator.exe'
+        $arguments = @('-avd', $Avd, '-port', $TestPort, '-no-window', '-no-snapshot', '-no-boot-anim', '-no-audio')
+        Write-Host "Starting $Avd (cold boot, no window)."
+    } else {
+        $program = 'android'
+        $arguments = @('emulator', 'start')
+        if ($Cold) { $arguments += '--cold' }
+        $arguments += $Avd
+        Write-Host "Starting $Avd$(if ($Cold) { ' (cold boot)' })."
+    }
     # Detached, so this script owns the wait and its time limit.
-    $starter = Start-Process android -ArgumentList $arguments -WindowStyle Hidden -PassThru -ErrorAction Stop
+    $starter = Start-Process $program -ArgumentList $arguments -WindowStyle Hidden -PassThru -ErrorAction Stop
     $null = $starter.Handle # Without the handle, ExitCode stays empty in PowerShell 5.1.
     $starter
 }
@@ -145,7 +176,7 @@ function Wait-Booted($starter) {
     # loses its quotes in Windows PowerShell 5.1 (issue 27).
     while ((adb -s $Device shell getprop sys.boot_completed 2>$null | Out-String).Trim() -ne '1') {
         if ($starter -and $starter.HasExited -and $starter.ExitCode -ne 0) {
-            throw "The emulator did not start: android emulator start exited with code $($starter.ExitCode)."
+            throw "$Avd did not start: the start command exited with code $($starter.ExitCode)."
         }
         if ((Get-Date) -gt $deadline) { throw "$Device did not finish booting within $WaitMinutes minutes." }
         Start-Sleep -Seconds 2
@@ -166,6 +197,80 @@ function Stop-Emulator {
 function Restart-Emulator {
     if (Test-EmulatorRunning) { Stop-Emulator }
     Wait-Booted (Start-Emulator -Cold)
+}
+
+# No script downloads the image: it is about 900 MB, so a person decides when.
+function Assert-TestImage {
+    if (Test-Path (Join-Path $Sdk "$TestImage\system.img")) { return }
+    throw "The test emulator's system image is missing. Ask the human, then install it once (about 900 MB):`n  android sdk install $TestImage`nThen run .\tools\device.ps1 setup."
+}
+
+# The settings the spike for issue 55 tested: no Play Store, 4 GB of RAM, 4 cores, host GPU.
+function Install-TestAvd {
+    Assert-TestImage
+    $folder = Join-Path $AvdHome "$TestAvd.avd"
+    $files = [ordered]@{
+        (Join-Path $AvdHome "$TestAvd.ini") = @(
+            'avd.ini.encoding=UTF-8'
+            "path=$folder"
+            "path.rel=avd\$TestAvd.avd"
+            'target=android-37.0'
+        )
+        (Join-Path $folder 'config.ini') = @(
+            "AvdId=$TestAvd"
+            'PlayStore.enabled=false'
+            'abi.type=x86_64'
+            'avd.ini.displayname=Any Test'
+            'avd.ini.encoding=UTF-8'
+            'disk.dataPartition.size=6G'
+            'fastboot.forceColdBoot=yes'
+            'fastboot.forceFastBoot=no'
+            'hw.accelerometer=yes'
+            'hw.audioInput=no'
+            'hw.battery=yes'
+            'hw.camera.back=none'
+            'hw.camera.front=none'
+            'hw.cpu.arch=x86_64'
+            'hw.cpu.ncore=4'
+            'hw.dPad=no'
+            'hw.device.manufacturer=Generic'
+            'hw.device.name=medium_phone'
+            'hw.gps=no'
+            'hw.gpu.enabled=yes'
+            'hw.gpu.mode=host'
+            'hw.initialOrientation=portrait'
+            'hw.keyboard=yes'
+            'hw.lcd.density=420'
+            'hw.lcd.height=2400'
+            'hw.lcd.width=1080'
+            'hw.mainKeys=no'
+            'hw.ramSize=4096'
+            'hw.sdCard=no'
+            'hw.trackBall=no'
+            "image.sysdir.1=$($TestImage.Replace('/', '\'))\"
+            'runtime.network.latency=none'
+            'runtime.network.speed=full'
+            'showDeviceFrame=no'
+            'tag.display=Google APIs ATD'
+            'tag.id=google_atd'
+            'target=android-37.0'
+            'vm.heapSize=512'
+        )
+    }
+    foreach ($path in $files.Keys) {
+        if (Test-Path $path) { continue }
+        $null = New-Item -ItemType Directory -Force (Split-Path $path)
+        Set-Content $path $files[$path] -Encoding ASCII
+        Write-Host "Wrote $path."
+    }
+    Write-Host "$TestAvd is set up. .\tools\device.ps1 test runs on it."
+}
+
+function Assert-TestAvd {
+    Assert-TestImage
+    if (-not (Test-Path (Join-Path $AvdHome "$TestAvd.ini"))) {
+        throw "The test emulator's AVD, $TestAvd, is missing. Run .\tools\device.ps1 setup once."
+    }
 }
 
 function Get-ResultFiles($module) {
@@ -278,28 +383,37 @@ function Invoke-DeviceTests {
     Write-Host "Device tests passed: $total tests on $Device, which stayed up ($after)."
 }
 
-# A stuck or crashed emulator is no use to any session, so it is cold-booted, once.
+# A stuck or crashed test emulator is cold-booted, once. Any other device may be in use
+# for something else, so the script leaves it alone.
 function Test-Device {
     for ($try = 1; ; $try++) {
         $problem = if (Test-Responsive) { Invoke-DeviceTests } else { "$Device did not answer within $AnswerSeconds s" }
         if (-not $problem) { return }
-        if ($Device -ne $SharedEmulator) { throw "$problem. Check $Device, then test again." }
+        if ($Device -ne $TestEmulator) { throw "$problem. Check $Device, then test again." }
         if ($try -eq 2) { throw "$problem, even after a cold boot. Tell the human." }
         Write-Host "$problem. Cold-booting $Device, then running the tests once more."
         Restart-Emulator
     }
 }
 
+if ($Action -eq 'setup') {
+    Install-TestAvd
+    return
+}
 if ($Action -eq 'restart' -and $Device -ne $SharedEmulator) {
-    throw "restart works only on the emulator ($SharedEmulator), not $Device."
+    throw "restart works only on the shared emulator ($SharedEmulator), not $Device."
+}
+if ($Action -eq 'ready' -and $Device -eq $TestEmulator) {
+    throw "ready does not work on the test emulator ($TestEmulator). test starts and stops it itself."
 }
 if ($Class -and $Action -ne 'test') {
     throw '-Class works only with test.'
 }
+if ($Device -eq $TestEmulator) { Assert-TestAvd }
 
 $lock = Enter-DeviceLock
 try {
-    if ($Action -eq 'restart') {
+    if ($Action -eq 'restart' -or $Device -eq $TestEmulator) {
         Restart-Emulator
     } else {
         $starter = $null
@@ -316,5 +430,10 @@ try {
         Write-Host "$Device is ready. Boot ID: $(Get-BootId)"
     }
 } finally {
-    $lock.Dispose()
+    try {
+        # It frees 3 to 4 GB, and the next run cold-boots it anyway.
+        if ($Device -eq $TestEmulator -and (Test-EmulatorRunning)) { Stop-Emulator }
+    } finally {
+        $lock.Dispose()
+    }
 }

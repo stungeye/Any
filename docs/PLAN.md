@@ -1,6 +1,6 @@
 # Plan: Test-only emulator
 
-Status: ACCEPTED 2026-12-08. Phase 1 is next.
+Status: Phase 1 awaiting review.
 
 ## Goal
 
@@ -37,11 +37,23 @@ Goal: `test` uses `Any_Test`, cold-booted for each run and stopped after; Issue 
 Needs from the human: OK to delete the spike branch and worktree at the end. Issue 55 is `PLANNED (Phase 1)`.
 Core rules: none.
 
-- [ ] `tools/device.ps1`: `test` with no `-Device` uses `Any_Test` on `emulator-5556`: stops it if running, cold-boots it headless (`emulator -avd Any_Test -port 5556 -no-window -no-snapshot -no-boot-anim -no-audio`), runs, and stops it after. The health check, silence limit, and one cold-boot rerun stay. `ready` and `restart` stay on the shared emulator.
-- [ ] `tools/device.ps1 setup`: if `Any_Test` is missing, writes its `.ini` and `config.ini` (the spike's settings). If the system image is missing, `test` and `setup` stop and print the one install command instead.
-- [ ] `docs/build-and-release.md`: Devices names both emulators and what each is for; the setup command; the Stuck emulator Gotcha says `test` no longer uses the shared one.
-- [ ] Checks by hand: `setup` on a machine with the AVD removed; one full `test`; a `test -Class`; the phone with `-Device` if attached; a second session running `ready` on the shared emulator while `test` runs (no wait, separate locks); then 20 `test` runs in a row with no crash, hang, or crawl.
-- [ ] Close Issue 55 (archive it). Delete the spike branch and worktree.
+- [x] `tools/device.ps1`: `test` with no `-Device` uses `Any_Test` on `emulator-5556`: stops it if running, cold-boots it headless (`emulator -avd Any_Test -port 5556 -no-window -no-snapshot -no-boot-anim -no-audio`), runs, and stops it after. The health check, silence limit, and one cold-boot rerun stay. `ready` and `restart` stay on the shared emulator.
+- [x] `tools/device.ps1 setup`: if `Any_Test` is missing, writes its `.ini` and `config.ini` (the spike's settings). If the system image is missing, `test` and `setup` stop and print the one install command instead.
+- [x] `docs/build-and-release.md`: Devices names both emulators and what each is for; the setup command; the Stuck emulator Gotcha says `test` no longer uses the shared one.
+- [x] Checks by hand: `setup` on a machine with the AVD removed; one full `test`; a `test -Class`; the phone with `-Device` if attached; a second session running `ready` on the shared emulator while `test` runs (no wait, separate locks); then 3 `test` runs in a row with no crash, hang, or crawl (cut from 20, see the Progress log).
+- [x] Close Issue 55 (archive it).
+- [ ] Delete the spike branch and worktree: waits for the human's OK.
+
+Findings (2026-12-08):
+
+- Change-cost check: one signal, a name. With two emulators, `$Emulator` no longer said which, so a `[tidy]` commit renamed it `$SharedEmulator`. No PowerShell test harness: it would be bigger than the change, so checks stay by hand.
+- The test emulator starts with `emulator.exe`, not `android emulator start`: that one has `--headless`, but takes the first free port, which is `5554` when the shared emulator is stopped.
+- `setup` with the image moved aside: `setup` and `test` both stop with `android sdk install system-images/android-37.0/google_atd/x86_64` (the CLI's name for the package). With `Any_Test.ini` and `Any_Test.avd` moved aside: `test` says to run `setup`; `setup` writes both files, the spike's config but for the display name; a second `setup` changes nothing.
+- One full `test` on the brand-new AVD (no user data yet): 92 of 92, 6.1 min, emulator stopped after.
+- `test -Class AppListTest`: 1 of 1, 0.6 min. With `Any_Test` started by hand first, `test` stopped it, cold-booted it (new boot ID), and stopped it after.
+- `ready` on the shared emulator while `test` ran: no wait, ready in 11 s. `test -Device emulator-5554 -Class AppListTest`: passed, same boot ID before and after, left running.
+- The phone was not attached: `test -Device 38231FDJG00136` stops with "is not attached". The shared emulator's no-rerun path is the phone's, not forced.
+- 3 runs in a row beside the shared emulator: all 92 of 92, 5.8 to 5.9 min each, no rerun, emulator stopped after each, PC at least 5 GB free, test emulator about 3 GB.
 
 ## Open questions
 
@@ -55,7 +67,8 @@ Core rules: none.
 - 2026-12-07: Spike on a test-only AVD: works, fits beside the shared one, still crashed once when left running.
 - 2026-12-08: Spike round 2: a cold boot before each run gave 20 of 20 clean runs.
 - 2026-12-08: Plan accepted with the suggested answers.
+- 2026-12-08: Phase 1 built. The human cut the 20-run check to 3 runs: the spike's round 2 already ran 20 with the same start command and AVD, so this round checks the wiring.
 
 ## Handoff
 
-Accepted. Phase 1 is next: follow `docs/feature-forge.md`. The spike is recorded above; its code is on branch `spike/test-avd` (worktree `C:\Users\kgeske\AndroidStudioProjects\Any-spike-test-avd`), where `tools/device.ps1` shows the start command and `Start-Emulator` change that worked. The `Any_Test` AVD (`~/.android/avd/Any_Test.ini` and `Any_Test.avd/config.ini`) and its image are already installed on this PC, so `setup` can be checked by moving those two aside. The test AVD is stopped. Gotcha: this shell sets NoDefaultCurrentDirectoryInExePath, so run `.\gradlew.bat`, not `gradlew.bat`. First step: the change-cost check in `docs/tidying-code.md` on `tools/device.ps1`.
+Phase 1, the only phase, is built and awaits the human's review. Next: their OK, then step 7 of `docs/feature-forge.md` (finish the plan). With their OK, also delete the spike branch `spike/test-avd` and its worktree `C:\Users\kgeske\AndroidStudioProjects\Any-spike-test-avd`, and the spike's old AVD, moved aside for the `setup` check to `C:\Users\kgeske\.android\avd-aside-any-test` (5.2 GB). `Any_Test` is now the one `setup` wrote, and it is stopped. The shared emulator was started for the `ready` check and left running. Gotcha: this shell sets NoDefaultCurrentDirectoryInExePath, so run `.\gradlew.bat`, not `gradlew.bat`.
