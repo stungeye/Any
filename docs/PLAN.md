@@ -1,6 +1,6 @@
 # Plan: Generator follow-ups
 
-Status: ACCEPTED 2026-12-06. Phase 3 is next.
+Status: Phase 3 awaiting review.
 
 ## Goal
 
@@ -11,7 +11,7 @@ Fix the four issues still open after the generator plan: tell the LLM the app fr
 - Token counts only, no cost. Only OpenRouter reports a cost, and a price list in Any would go stale.
 - Counts cover the last make, change, or fix, not a running total.
 - The counts are a new optional field in Any's own copy of `app.json`. `AppInfo` is read without `ignoreUnknownKeys`, so an older build cannot read an app saved with counts. Installing an older build over a newer one is not supported (Issue 24), so this is accepted.
-- `device.ps1` never restarts the emulator unasked, since other sessions share it.
+- `device.ps1` restarts the emulator only when its health check fails, under the device lock, since other sessions share it. A slow run alone never restarts it.
 
 ## Spec changes
 
@@ -64,14 +64,28 @@ Done and OK'd 2026-12-07. Issue 49 is archived.
 
 ### Phase 3: Hung device-test run
 
-Goal: `device.ps1 test` stops with a clear message when Gradle goes silent for too long.
+Goal: `device.ps1 test` finds a stuck emulator in seconds, cold-boots it and runs once more, and stops with a clear message when Gradle goes silent for too long.
 Needs from the human: OK on the limit once a full run is timed.
 Core rules: none.
 
-- [ ] Time a full `device.ps1 test` run, module by module, and write the slowest in the Handoff. Set the limit well above it (suggested: three times, and at least 10 minutes).
-- [ ] `tools/device.ps1` `Invoke-Gradle`: if Gradle prints nothing for the limit, stop Gradle and throw: the emulator may be stuck; run `.\tools\device.ps1 restart`, then test again. The device lock is still released.
-- [ ] `docs/build-and-release.md`: the limit under Devices, and a Gotcha with the symptom and the fix.
-- [ ] Manual check, since there is no PowerShell test harness: with the limit set to 1 minute for one run, the run stops with the message and leaves no Gradle run going; with the real limit, a full run passes.
+- [x] Time a full `device.ps1 test` run, module by module, and write the slowest in the Handoff. Set the limit well above it (suggested: three times, and at least 10 minutes).
+- [x] `tools/device.ps1` health check: `adb shell am get-current-user` must answer with a number within 10 s. Mid-run it answered in about 50 ms (2026-12-07).
+- [x] `tools/device.ps1` `Invoke-Gradle`: if Gradle prints nothing for the limit, stop Gradle and any Gradle process it started. The device lock is still released.
+- [x] `test` runs the health check before the run and after a silent stop. If it fails on the emulator, `test` cold-boots it under the lock, says so, and runs once more. On the phone, or a second time, it stops: the device is stuck. If the check passes after a silent stop, it force-stops the test apps (they run on after Gradle stops) and stops: a test may be stuck, and `restart` may help.
+- [x] `docs/build-and-release.md`: the limit and the health check under Devices, and a Gotcha with the symptom and the fix.
+- [x] Log a new issue: a test-only emulator (no Play Store, more RAM, a cold boot each start) might break less often. Needs a spike.
+- [x] Manual check, since there is no PowerShell test harness: with the limit set to 1 minute for one run, the run stops with the message and leaves no Gradle run going; with a check that always fails, `test` cold-boots once and then stops (the cold boot stubbed out, to spare the shared emulator); with the real limit, a full run passes.
+
+Findings, 2026-12-07:
+
+- Gradle runs as a process now. The reader stops when Gradle exits, not at the end of its output: a Gradle daemon the run starts keeps the output open, which hung a first timing wrapper. `cmd` runs `.\gradlew.bat`, since this shell sets `NoDefaultCurrentDirectoryInExePath`.
+- After a silent stop the tests ran on on the device, so `test` force-stops the test apps when the device still answers.
+- Manual checks, each with a throwaway copy of the script, since deleted:
+  - 1-minute limit: stopped 61 s after Gradle's last line, force-stopped `com.stungeye.any.debug` and `.debug.test`, and threw "a test may be stuck". After it: no Gradle client, the daemon `IDLE`, no test app on the emulator.
+  - A check that always fails (`adb shell sleep 20`), cold boot stubbed: two 10 s checks, one "Cold-booting" line, then "even after a cold boot", in 21 s. `ready` then took the lock at once.
+  - The real `restart`, after the tidy: cold boot in 28 s, then `ready` at once.
+  - Not checked: the phone (not attached), and a real `system_server` crash mid-run (one cannot be caused on a Play Store image without root). The crash changes the start count, which takes the same path as a failed check.
+- Full runs with the real script: the first failed 7 tests with "Failed to inject touch input" (6 in `AppDialogsTest`, 1 in `AppNetworkTest`), which passed in the run before; noted in Issue 55. The next one met a real crash: `system_server` restarted mid-run (start count 1 to 2, same boot ID), `test` said so, cold-booted the emulator, and the second try passed, 92 of 92, in 404 s in all. The emulator had been cold-booted only 17 minutes before.
 
 ## Open questions
 
@@ -81,6 +95,7 @@ Core rules: none.
 4. Decided 2026-12-06: counts cover the last make or change only; a retry adds both calls.
 5. Decided 2026-12-06: a silence limit, not a whole-run limit, since a whole-run limit must grow with the tests.
 6. Decided 2026-12-06: three phases, for short reviews.
+7. Decided 2026-12-07: the emulator has hung or crawled several times, and a cold boot fixed it each time. So Phase 3 adds a health check, and `test` cold-boots a stuck emulator itself and runs once more. A stuck emulator is no use to other sessions either. A test-only emulator is logged as an issue for later.
 
 ## Progress log
 
@@ -90,11 +105,13 @@ Core rules: none.
 - 2026-12-06: Phase 1 OK'd by the human, after two apps made on the phone left the frame alone.
 - 2026-12-06: Phase 2 built: each app saves and shows the tokens of its last make, change, or fix (Issue 49). Kotlin 2.5.0 came out mid-phase and lint's `NewerVersionAvailable` failed the unchanged build, so it joined the informational checks in its own `[build]` commit.
 - 2026-12-07: Phase 2 OK'd by the human, after reading the counts in App settings on the phone.
+- 2026-12-07: Phase 3 widened with the human's OK: a health check, and `test` restarts a stuck emulator itself (Open question 7).
+- 2026-12-07: Phase 3 built: the health check, the 15-minute silence limit, and a cold boot and one more run for a stuck or crashed emulator (Issue 51). Issue 55 logged for a test-only emulator.
 
 ## Handoff
 
-Phases 1 and 2 are done and OK'd. Phase 3 is next. Issue 51 is `PLANNED (Phase 3)`.
+Phases 1 and 2 are done and OK'd. Phase 3 is built and awaits the human's review. Issue 51 is archived. Issue 55 is open, outside this plan.
 
-A data point for the limit: the full `device.ps1 test` run at the end of Phase 2 (2026-12-06, emulator already running) took 4 min 55 s in all, not split by module.
+Timing, 2026-12-07: `:app` and `:llm` run their tests side by side, and Gradle prints nothing until both end, so the silence is the whole test phase. After a cold boot it was 2 min 49 s, and the run 3 min in all: `:app` (the slowest) 163 s of tests, `:llm` 1.6 s. The first try, on the emulator after 10 hours up, was silent 5 min 12 s, then `system_server` crashed (the watchdog found the window manager blocked 72 s, with memory low) and only 41 of 58 `:app` tests ran. Phase 2's full run took 4 min 55 s. The human OK'd a 15-minute limit: three times the slowest silence seen.
 
-First step of Phase 3: time a full `.\tools\device.ps1 test` run, module by module, and write the slowest in this Handoff. Then follow `docs/feature-forge.md`.
+Next: the human reviews Phase 3. This is the last phase, so after their OK and their acceptance of the whole plan, finish it (`docs/feature-forge.md` step 7).

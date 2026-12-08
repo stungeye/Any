@@ -33,6 +33,10 @@ $Emulator = 'emulator-5554'
 $RepoRoot = Split-Path $PSScriptRoot
 $Avd = 'Medium_Phone_API_36.1'
 $WaitMinutes = 5
+# Gradle prints nothing while the tests run, so this must be well above the whole test phase.
+$SilenceMinutes = 15
+# A well device answers in about 50 ms, even mid-run.
+$AnswerSeconds = 10
 
 # One lock per device, outside the repo, so sessions in other folders share it.
 # The lock is an open file handle, so Windows frees it when the process ends, even if killed.
@@ -92,12 +96,30 @@ function Get-BootId {
     (adb -s $Device shell cat /proc/sys/kernel/random/boot_id 2>$null | Out-String).Trim()
 }
 
+# A stuck device still answers getprop, but its activity manager does not (issue 51).
+function Test-Responsive {
+    $info = New-Object Diagnostics.ProcessStartInfo 'adb', "-s $Device shell am get-current-user"
+    $info.UseShellExecute = $false
+    $info.RedirectStandardOutput = $true
+    $info.RedirectStandardError = $true
+    $adb = [Diagnostics.Process]::Start($info)
+    $answer = $adb.StandardOutput.ReadToEndAsync()
+    $null = $adb.StandardError.ReadToEndAsync()
+    if (-not $adb.WaitForExit($AnswerSeconds * 1000)) {
+        $adb.Kill()
+        return $false
+    }
+    $answer.Wait(1000) -and $answer.Result.Trim() -match '^\d+$'
+}
+
 # Changes if the device reboots. A snapshot start keeps the emulator's boot ID,
-# so the emulator's Windows process ID is part of it too.
+# so the emulator's Windows process ID is part of it too. A crashed system_server
+# restarts without a reboot, so its start count is part of it as well.
 function Get-DeviceRun {
     $bootId = Get-BootId
     if (-not $bootId) { $bootId = 'none (not reachable)' }
-    $run = "boot ID $bootId"
+    $starts = (adb -s $Device shell getprop sys.system_server.start_count 2>$null | Out-String).Trim()
+    $run = "boot ID $bootId, system_server start $starts"
     if ($Device -eq $Emulator) {
         $process = Get-EmulatorProcess
         $processId = if ($process) { $process.ProcessId } else { 'none' }
@@ -151,7 +173,8 @@ function Get-ResultFiles($module) {
     Get-ChildItem $folder -Filter 'TEST-*.xml' -ErrorAction SilentlyContinue
 }
 
-# Returns the modules whose connectedDebugAndroidTest task ran, and Gradle's exit code.
+# Returns the modules whose connectedDebugAndroidTest task ran, Gradle's exit code, and
+# whether Gradle was stopped for printing nothing for $SilenceMinutes.
 function Invoke-Gradle {
     $arguments = @('--console=plain')
     if ($Class) {
@@ -160,32 +183,74 @@ function Invoke-Gradle {
     } else {
         $arguments += 'connectedDebugAndroidTest'
     }
+    # A process, not a pipeline, so it can be stopped when it goes silent.
+    $info = New-Object Diagnostics.ProcessStartInfo 'cmd.exe', "/c .\gradlew.bat $arguments 2>&1"
+    $info.WorkingDirectory = $RepoRoot
+    $info.UseShellExecute = $false
+    $info.RedirectStandardOutput = $true
+    $info.EnvironmentVariables['ANDROID_SERIAL'] = $Device # Otherwise Gradle tests on every attached device.
+    $gradle = [Diagnostics.Process]::Start($info)
     $ran = @()
-    $oldSerial = $env:ANDROID_SERIAL
-    $env:ANDROID_SERIAL = $Device # Otherwise Gradle tests on every attached device.
-    Push-Location $RepoRoot
-    try {
-        & .\gradlew.bat @arguments | ForEach-Object {
-            Write-Host $_
-            if ($_ -match '^> Task :(\w+):connectedDebugAndroidTest') { $ran += $Matches[1] }
+    $silent = $false
+    $lastLine = Get-Date
+    $read = $gradle.StandardOutput.ReadLineAsync()
+    while ($true) {
+        if ($read.Wait(1000)) {
+            $line = $read.Result
+            if ($null -eq $line) { break }
+            $lastLine = Get-Date
+            Write-Host $line
+            if ($line -match '^> Task :(\w+):connectedDebugAndroidTest') { $ran += $Matches[1] }
+            $read = $gradle.StandardOutput.ReadLineAsync()
+        } elseif ($gradle.HasExited) {
+            # A Gradle daemon this run started keeps the output open, so its end may never come.
+            break
+        } elseif (((Get-Date) - $lastLine).TotalMinutes -ge $SilenceMinutes) {
+            Write-Host "Gradle printed nothing for $SilenceMinutes minutes. Stopping it."
+            taskkill /PID $gradle.Id /T /F 2>$null | Out-Null
+            $silent = $true
+            break
         }
-        $exitCode = $LASTEXITCODE
-    } finally {
-        Pop-Location
-        $env:ANDROID_SERIAL = $oldSerial
+    }
+    $exitCode = $null
+    if (-not $silent) {
+        $gradle.WaitForExit()
+        $exitCode = $gradle.ExitCode
     }
     , @($ran | Select-Object -Unique)
     $exitCode
+    $silent
 }
 
+# The tests go on running on the device after Gradle is stopped.
+function Stop-DeviceTests {
+    $apps = adb -s $Device shell ps -A -o NAME 2>$null |
+        Where-Object { $_ -like 'com.stungeye.*' } |
+        ForEach-Object { ($_ -split ':')[0].Trim() } |
+        Select-Object -Unique
+    foreach ($app in $apps) {
+        Write-Host "Stopping $app on $Device."
+        adb -s $Device shell am force-stop $app 2>$null | Out-Null
+    }
+}
+
+# Throws if the tests fail. Returns why, if the device may be to blame.
 function Invoke-DeviceTests {
     # Old results could pass a run that wrote none.
     Get-ChildItem $RepoRoot -Directory | ForEach-Object { Get-ResultFiles $_.Name } | Remove-Item
     $before = Get-DeviceRun
-    $ran, $exitCode = Invoke-Gradle
+    $ran, $exitCode, $silent = Invoke-Gradle
+    if ($silent) {
+        $problem = "Gradle printed nothing for $SilenceMinutes minutes"
+        if (Test-Responsive) {
+            Stop-DeviceTests
+            throw "$problem, so the run was stopped. $Device still answers, so a test may be stuck. If this happens again, run .\tools\device.ps1 restart, then test again."
+        }
+        return "$problem, and $Device did not answer within $AnswerSeconds s"
+    }
     $after = Get-DeviceRun
     if ($after -ne $before) {
-        throw "$Device restarted during the run, so its results cannot be trusted. Before: $before. After: $after."
+        return "$Device restarted during the run, so its results cannot be trusted. Before: $before. After: $after"
     }
     if (-not $ran) { throw 'No connectedDebugAndroidTest task ran. See the Gradle output above.' }
 
@@ -213,6 +278,18 @@ function Invoke-DeviceTests {
     Write-Host "Device tests passed: $total tests on $Device, which stayed up ($after)."
 }
 
+# A stuck or crashed emulator is no use to any session, so it is cold-booted, once.
+function Test-Device {
+    for ($try = 1; ; $try++) {
+        $problem = if (Test-Responsive) { Invoke-DeviceTests } else { "$Device did not answer within $AnswerSeconds s" }
+        if (-not $problem) { return }
+        if ($Device -ne $Emulator) { throw "$problem. Check $Device, then test again." }
+        if ($try -eq 2) { throw "$problem, even after a cold boot. Tell the human." }
+        Write-Host "$problem. Cold-booting $Device, then running the tests once more."
+        Restart-Emulator
+    }
+}
+
 if ($Action -eq 'restart' -and $Device -ne $Emulator) {
     throw "restart works only on the emulator ($Emulator), not $Device."
 }
@@ -234,7 +311,7 @@ try {
         Wait-Booted $starter
     }
     if ($Action -eq 'test') {
-        Invoke-DeviceTests
+        Test-Device
     } else {
         Write-Host "$Device is ready. Boot ID: $(Get-BootId)"
     }
