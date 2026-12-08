@@ -141,6 +141,11 @@ function Stop-Emulator {
     }
 }
 
+function Restart-Emulator {
+    if (Test-EmulatorRunning) { Stop-Emulator }
+    Wait-Booted (Start-Emulator -Cold)
+}
+
 function Get-ResultFiles($module) {
     $folder = Join-Path $RepoRoot "$module\build\outputs\androidTest-results\connected\debug"
     Get-ChildItem $folder -Filter 'TEST-*.xml' -ErrorAction SilentlyContinue
@@ -217,16 +222,17 @@ if ($Class -and $Action -ne 'test') {
 
 $lock = Enter-DeviceLock
 try {
-    $starter = $null
     if ($Action -eq 'restart') {
-        if (Test-EmulatorRunning) { Stop-Emulator }
-        $starter = Start-Emulator -Cold
-    } elseif ($Device -eq $Emulator) {
-        if (-not (Test-EmulatorRunning)) { $starter = Start-Emulator }
-    } elseif (-not (Test-Attached)) {
-        throw "$Device is not attached. Connect it, unlock it, and allow USB debugging."
+        Restart-Emulator
+    } else {
+        $starter = $null
+        if ($Device -eq $Emulator) {
+            if (-not (Test-EmulatorRunning)) { $starter = Start-Emulator }
+        } elseif (-not (Test-Attached)) {
+            throw "$Device is not attached. Connect it, unlock it, and allow USB debugging."
+        }
+        Wait-Booted $starter
     }
-    Wait-Booted $starter
     if ($Action -eq 'test') {
         Invoke-DeviceTests
     } else {
