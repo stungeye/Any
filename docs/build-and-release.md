@@ -59,7 +59,7 @@ One device test class, in `:app`. A name without a package is taken to be in `co
 
   `restart` stops the emulator and cold-boots it, such as when it has slowed down. Ask the human first: another session may be using it.
 
-  `test` checks that the device answers before the run: its activity manager must reply within 10 s (a well one takes about 50 ms). Gradle prints nothing while the tests run, so if it prints nothing for 15 minutes, `test` stops it and checks again. On 2026-12-07 the test phase took about 3 minutes on a fresh emulator, and 5 on one up for 10 hours. If the emulator does not answer, or restarts or its `system_server` crashes during the run, `test` cold-boots it and runs the tests once more. This is the one time a script restarts the emulator unasked: a stuck emulator is no use to any session. If it fails again, or the device is the phone, `test` stops with the reason.
+  `test` checks that the device answers before the run: its activity manager must reply within 10 s (a well one takes about 50 ms). Gradle prints nothing while the tests run, so if it prints nothing for 15 minutes, `test` stops it and checks again. If the emulator does not answer, or restarts or its `system_server` crashes during the run, `test` cold-boots it and runs the tests once more. This is the one time a script restarts the emulator unasked: a stuck emulator is no use to any session. If it fails again, or the device is the phone, `test` stops with the reason.
 
   ```powershell
   .\tools\device.ps1 restart
