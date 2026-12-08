@@ -51,7 +51,7 @@ One device test class, in `:app`. A name without a package is taken to be in `co
 
 ## Devices
 
-- Test emulator: `Any_Test`, on `emulator-5556`. Only `test` uses it. It runs an ATD image (made for automated tests, no Play Store) with 4 GB of RAM and no window. Each `test` run cold-boots it (about 20 s) and stops it after: left running, it slows down and crashes, as the shared one did (Issue 55). Set it up once per PC. `setup` writes the AVD if it is missing. If the system image is missing, `setup` and `test` stop and print the one command that installs it (about 900 MB). Ask the human before running it.
+- Test emulator: `Any_Test`, on `emulator-5556`. Only `test` uses it. It runs an ATD image (made for automated tests, no Play Store) with 4 GB of RAM and no window. Each `test` run cold-boots it (about 20 s) and stops it after: left running, it slows down and crashes. Set it up once per PC. `setup` writes the AVD if it is missing. If the system image is missing, `setup` and `test` stop and print the one command that installs it (about 900 MB). Ask the human before running it.
 
   ```powershell
   .\tools\device.ps1 setup
@@ -137,7 +137,7 @@ Each module's `build.gradle.kts` sets `warningsAsErrors = true`, so `lintDebug` 
 
 ### Stuck emulator
 
-An emulator left running for hours stops answering now and then: its activity manager hangs, or Android's watchdog kills `system_server` and the tests stop with "System has crashed". `adb` still answers `getprop`, so it looks up, but `am` commands and installs hang. `test` no longer uses the shared emulator, and cold-boots its own for each run, so this is rare there. If `test` finds it anyway, it cold-boots the test emulator and runs again (see Devices). If the shared emulator breaks, ask the human, then run `.\tools\device.ps1 restart`.
+An emulator left running for hours stops answering now and then: its activity manager hangs, or Android's watchdog kills `system_server` and the tests stop with "System has crashed". `adb` still answers `getprop`, so it looks up, but `am` commands and installs hang. `test` cold-boots its own emulator for each run, so this is rare there. If `test` finds it anyway, it cold-boots the test emulator and runs again (see Devices). If the shared emulator breaks, ask the human, then run `.\tools\device.ps1 restart`.
 
 ### Gradle daemon crash
 
