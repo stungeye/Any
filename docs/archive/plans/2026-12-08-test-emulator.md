@@ -1,6 +1,6 @@
 # Plan: Test-only emulator
 
-Status: Phase 1 awaiting review.
+Status: COMPLETE 2026-12-08.
 
 ## Goal
 
@@ -42,7 +42,7 @@ Core rules: none.
 - [x] `docs/build-and-release.md`: Devices names both emulators and what each is for; the setup command; the Stuck emulator Gotcha says `test` no longer uses the shared one.
 - [x] Checks by hand: `setup` on a machine with the AVD removed; one full `test`; a `test -Class`; the phone with `-Device` if attached; a second session running `ready` on the shared emulator while `test` runs (no wait, separate locks); then 3 `test` runs in a row with no crash, hang, or crawl (cut from 20, see the Progress log).
 - [x] Close Issue 55 (archive it).
-- [ ] Delete the spike branch and worktree: waits for the human's OK.
+- [x] Delete the spike branch and worktree (the human's OK, 2026-12-08), and the spike's old AVD.
 
 Findings (2026-12-08):
 
@@ -68,7 +68,8 @@ Findings (2026-12-08):
 - 2026-12-08: Spike round 2: a cold boot before each run gave 20 of 20 clean runs.
 - 2026-12-08: Plan accepted with the suggested answers.
 - 2026-12-08: Phase 1 built. The human cut the 20-run check to 3 runs: the spike's round 2 already ran 20 with the same start command and AVD, so this round checks the wiring.
+- 2026-12-08: The human approved Phase 1, the only phase. Spike branch, worktree, and old AVD deleted. Plan complete.
 
 ## Handoff
 
-Phase 1, the only phase, is built and awaits the human's review. Next: their OK, then step 7 of `docs/feature-forge.md` (finish the plan). With their OK, also delete the spike branch `spike/test-avd` and its worktree `C:\Users\kgeske\AndroidStudioProjects\Any-spike-test-avd`, and the spike's old AVD, moved aside for the `setup` check to `C:\Users\kgeske\.android\avd-aside-any-test` (5.2 GB). `Any_Test` is now the one `setup` wrote, and it is stopped. The shared emulator was started for the `ready` check and left running. Gotcha: this shell sets NoDefaultCurrentDirectoryInExePath, so run `.\gradlew.bat`, not `gradlew.bat`.
+Complete. Nothing left to do.
