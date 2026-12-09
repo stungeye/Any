@@ -50,7 +50,10 @@ $TestImage = 'system-images/android-37.0/google_atd/x86_64'
 $Sdk = Join-Path $env:LOCALAPPDATA 'Android\Sdk'
 $AvdHome = Join-Path $HOME '.android\avd'
 $RepoRoot = Split-Path $PSScriptRoot
-$WaitMinutes = 5
+# A test run holds its locks for about 6 minutes, and about 40 with a rerun (issue 59).
+$LockMinutes = if ($Action -eq 'test') { 45 } else { 5 }
+$BootMinutes = 5
+$StopMinutes = 1
 # Gradle prints nothing while the tests run, so this must be well above the whole test phase.
 $SilenceMinutes = 15
 # A well device answers in about 50 ms, even mid-run.
@@ -60,13 +63,18 @@ if (-not $Device) { $Device = if ($Action -eq 'test') { $TestEmulator } else { $
 # The AVD behind $Device, or none for the phone.
 $Avd = @{ $SharedEmulator = $SharedAvd; $TestEmulator = $TestAvd }[$Device]
 
-# One lock per device, outside the repo, so sessions in other folders share it.
-# The lock is an open file handle, so Windows frees it when the process ends, even if killed.
-$LockPath = Join-Path ([IO.Path]::GetTempPath()) "any-device-$Device.lock"
+# Locks live outside the repo: the device lock so sessions in other folders share it, the
+# folder lock so `gradlew clean` cannot delete it. A lock is an open file handle, so Windows
+# frees it when the process ends, even if killed.
+$DeviceLockPath = Join-Path ([IO.Path]::GetTempPath()) "any-device-$Device.lock"
+# Runs on two devices from one folder share build/ and its test results (issue 58).
+$folderHash = [Security.Cryptography.SHA256]::Create().ComputeHash([Text.Encoding]::UTF8.GetBytes($RepoRoot.ToLowerInvariant()))
+$folderHash = [BitConverter]::ToString($folderHash, 0, 8).Replace('-', '').ToLowerInvariant()
+$FolderLockPath = Join-Path ([IO.Path]::GetTempPath()) "any-folder-$folderHash.lock"
 
-function Read-LockHolder {
+function Read-LockHolder($path) {
     try {
-        $reader = New-Object IO.StreamReader ([IO.File]::Open($LockPath, 'Open', 'Read', 'ReadWrite'))
+        $reader = New-Object IO.StreamReader ([IO.File]::Open($path, 'Open', 'Read', 'ReadWrite'))
         $holder = $reader.ReadToEnd()
         $reader.Dispose()
         if ($holder) { return $holder }
@@ -74,25 +82,27 @@ function Read-LockHolder {
     'another session'
 }
 
-function Enter-DeviceLock {
-    $deadline = (Get-Date).AddMinutes($WaitMinutes)
+# $what names the thing locked, for the messages. $holder is written to the file, so a
+# waiting session can say who it waits for.
+function Enter-Lock($path, $what, $holder) {
+    $deadline = (Get-Date).AddMinutes($LockMinutes)
     $shown = $null
     while ($true) {
         try {
-            $lock = [IO.File]::Open($LockPath, 'OpenOrCreate', 'ReadWrite', 'Read')
-            $bytes = [Text.Encoding]::UTF8.GetBytes("$RepoRoot (process $PID, since $(Get-Date -Format s))")
+            $lock = [IO.File]::Open($path, 'OpenOrCreate', 'ReadWrite', 'Read')
+            $bytes = [Text.Encoding]::UTF8.GetBytes("$holder (process $PID, since $(Get-Date -Format s))")
             $lock.SetLength(0)
             $lock.Write($bytes, 0, $bytes.Length)
             $lock.Flush()
             return $lock
         } catch {
-            $holder = Read-LockHolder
+            $other = Read-LockHolder $path
             if ((Get-Date) -gt $deadline) {
-                throw "Gave up after $WaitMinutes minutes. $Device is still in use by $holder."
+                throw "Gave up after $LockMinutes minutes. $what is still in use by $other."
             }
-            if ($holder -ne $shown) {
-                Write-Host "Waiting for $Device. In use by $holder."
-                $shown = $holder
+            if ($other -ne $shown) {
+                Write-Host "Waiting for $what. In use by $other."
+                $shown = $other
             }
             Start-Sleep -Seconds 5
         }
@@ -112,6 +122,15 @@ function Get-EmulatorProcess {
 
 function Test-EmulatorRunning {
     [bool](Get-EmulatorProcess)
+}
+
+# Another AVD may hold the serial, such as one started from Android Studio (issue 57).
+# Nothing on the serial is fine: that is how a start begins.
+function Assert-OwnAvd {
+    $found = (adb -s $Device emu avd name 2>$null | Select-Object -First 1 | Out-String).Trim()
+    if ($found -and $found -ne $Avd) {
+        throw "$Device is $found, not $Avd. Leaving $found running. Stop it, or ask the human, then try again."
+    }
 }
 
 function Get-BootId {
@@ -151,6 +170,7 @@ function Get-DeviceRun {
 }
 
 function Start-Emulator([switch]$Cold) {
+    Assert-OwnAvd
     if ($Avd -eq $TestAvd) {
         # `android emulator start` takes the first free port, which is the shared emulator's
         # when that one is stopped. With no snapshot, every start is a cold boot.
@@ -171,27 +191,42 @@ function Start-Emulator([switch]$Cold) {
 }
 
 function Wait-Booted($starter) {
-    $deadline = (Get-Date).AddMinutes($WaitMinutes)
+    $deadline = (Get-Date).AddMinutes($BootMinutes)
     # The loop runs here, in PowerShell. A loop sent as a quoted script through adb shell
     # loses its quotes in Windows PowerShell 5.1 (issue 27).
     while ((adb -s $Device shell getprop sys.boot_completed 2>$null | Out-String).Trim() -ne '1') {
         if ($starter -and $starter.HasExited -and $starter.ExitCode -ne 0) {
             throw "$Avd did not start: the start command exited with code $($starter.ExitCode)."
         }
-        if ((Get-Date) -gt $deadline) { throw "$Device did not finish booting within $WaitMinutes minutes." }
+        if ((Get-Date) -gt $deadline) { throw "$Device did not finish booting within $BootMinutes minutes." }
         Start-Sleep -Seconds 2
     }
+    if ($Avd) { Assert-OwnAvd }
+}
+
+# A new emulator will not start while the old one still holds the AVD.
+function Wait-EmulatorGone($minutes) {
+    $deadline = (Get-Date).AddMinutes($minutes)
+    while (Test-EmulatorRunning) {
+        if ((Get-Date) -gt $deadline) { return $false }
+        Start-Sleep -Seconds 1
+    }
+    $true
 }
 
 function Stop-Emulator {
+    Assert-OwnAvd
     Write-Host "Stopping $Device."
     adb -s $Device emu kill 2>$null | Out-Null
-    $deadline = (Get-Date).AddMinutes(1)
-    # A new emulator will not start while the old one still holds the AVD.
-    while (Test-EmulatorRunning) {
-        if ((Get-Date) -gt $deadline) { throw "$Device did not stop within 1 minute." }
-        Start-Sleep -Seconds 1
+    if (Wait-EmulatorGone $StopMinutes) { return }
+    # Each test run cold-boots the test emulator, so ending it loses nothing. The shared one
+    # may hold another session's work.
+    if ($Avd -ne $TestAvd) {
+        throw "$Device did not stop within $StopMinutes minute. Ask the human to close $Avd."
     }
+    Write-Host "$Device did not stop within $StopMinutes minute. Ending its process."
+    Get-EmulatorProcess | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+    if (-not (Wait-EmulatorGone 1)) { throw "$Device did not stop, even after ending its process." }
 }
 
 function Restart-Emulator {
@@ -411,8 +446,14 @@ if ($Class -and $Action -ne 'test') {
 }
 if ($Device -eq $TestEmulator) { Assert-TestAvd }
 
-$lock = Enter-DeviceLock
+$folderLock = $null
+$deviceLock = $null
+$failed = $true
 try {
+    # Folder first, then device, always in that order, so two runs cannot each hold the
+    # lock the other waits for.
+    if ($Action -eq 'test') { $folderLock = Enter-Lock $FolderLockPath "this folder ($RepoRoot)" "test on $Device" }
+    $deviceLock = Enter-Lock $DeviceLockPath $Device $RepoRoot
     if ($Action -eq 'restart' -or $Device -eq $TestEmulator) {
         Restart-Emulator
     } else {
@@ -429,11 +470,18 @@ try {
     } else {
         Write-Host "$Device is ready. Boot ID: $(Get-BootId)"
     }
+    $failed = $false
 } finally {
     try {
-        # It frees 3 to 4 GB, and the next run cold-boots it anyway.
-        if ($Device -eq $TestEmulator -and (Test-EmulatorRunning)) { Stop-Emulator }
+        # It frees 3 to 4 GB, and the next run cold-boots it anyway. Without the device
+        # lock, the emulator may be another run's.
+        if ($deviceLock -and $Device -eq $TestEmulator -and (Test-EmulatorRunning)) { Stop-Emulator }
+    } catch {
+        # A throw here would replace the run's own error.
+        if (-not $failed) { throw }
+        Write-Warning "Could not stop ${Device}: $_"
     } finally {
-        $lock.Dispose()
+        if ($deviceLock) { $deviceLock.Dispose() }
+        if ($folderLock) { $folderLock.Dispose() }
     }
 }
