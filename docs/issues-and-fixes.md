@@ -29,15 +29,6 @@ Kotlin paths below are relative to `app/src/main/kotlin/com/stungeye/any/` unles
 
 ---
 
-## Issue 56: An error at line 0 is said to be in Any's shell (Low)
-
-Status: OPEN. Identified: 2026-12-08. Effort: Small.
-
-- Files: `runtime/PageError.kt` (`parsePageError`, `appLine`), `runtime/AppPage.kt` (the error hook).
-- The hook sends `event.lineno`. A browser sends 0 for an error with no source place, such as "ResizeObserver loop completed with undelivered notifications." or "Script error.". Line 0 maps to no app line, so `inShell` is true, and Fix tells the LLM "Place: in Any's shell". The LLM is told it cannot change the shell, so it looks away from the app. Found in a review of the generator follow-ups plan; not yet seen on a device.
-- Possible direction: treat a line of 0 or less as no place.
-- Acceptance: a test shows a report with line 0 gives "Place: unknown", not the shell.
-
 ## Issue 57: `test` can run on, or stop, an emulator that is not the test emulator (Low)
 
 Status: OPEN. Identified: 2026-12-08. Effort: Small.

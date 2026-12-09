@@ -35,7 +35,9 @@ fun parsePageError(json: String): PageError? {
         } catch (_: IllegalArgumentException) {
             return null
         }
-    val line = report.line?.let { appLine(it, report.firstLine) }
+    // A browser sends line 0 for an error with no place, such as "Script error.".
+    val pageLine = report.line?.takeIf { it > 0 }
+    val line = pageLine?.let { appLine(it, report.firstLine) }
     val frames = report.stack?.let { frames(it.take(MAX_TEXT), report.message) }.orEmpty()
     return PageError(
         message = report.message.take(MAX_TEXT),
@@ -44,7 +46,7 @@ fun parsePageError(json: String): PageError? {
         stack = namedCalls(frames),
         fullStack =
             frames.joinToString("\n") { withAppPlaces(it, report.firstLine) }.ifEmpty { null },
-        inShell = report.line != null && line == null,
+        inShell = pageLine != null && line == null,
     )
 }
 

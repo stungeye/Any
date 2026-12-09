@@ -129,6 +129,14 @@ class PageErrorTest {
     }
 
     @Test
+    fun parsePageError_withLineZero_hasNoPlace_andIsNotInTheShell() {
+        val error =
+            parsePageError("""{"message":"Script error.","line":0,"column":0,"firstLine":10}""")
+
+        assertEquals(PageError("Script error.", null, null, null), error)
+    }
+
+    @Test
     fun parsePageError_withNoLine_isNotInTheShell() {
         val error = parsePageError("""{"message":"Uncaught (in promise) nope","firstLine":10}""")
 
