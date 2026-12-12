@@ -2,13 +2,10 @@ package com.stungeye.any.ui.provider
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.State
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.LocalSaveableStateRegistry
 import androidx.compose.runtime.saveable.SaveableStateRegistry
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -21,6 +18,8 @@ import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.stungeye.any.testing.FakeLlm
 import com.stungeye.any.testing.TEST_KEY
+import com.stungeye.any.testing.showsCharacters
+import com.stungeye.any.testing.spelledOut
 import com.stungeye.any.ui.theme.AnyTheme
 import com.stungeye.llm.ProviderId
 import org.junit.Assert.assertEquals
@@ -138,19 +137,4 @@ class ProviderRouteTest {
     }
 
     private fun field(label: String) = composeTestRule.onNode(hasText(label) and hasSetTextAction())
-
-    /** Not every collection in saved state has a toString that shows what is in it. */
-    private fun Any?.spelledOut(): String =
-        when (this) {
-            is Map<*, *> -> entries.joinToString { it.key.spelledOut() + it.value.spelledOut() }
-            is Iterable<*> -> joinToString { it.spelledOut() }
-            is Array<*> -> joinToString { it.spelledOut() }
-            is State<*> -> value.spelledOut()
-            else -> toString()
-        }
-
-    private fun showsCharacters(count: Int) =
-        SemanticsMatcher("shows $count characters") {
-            it.config[SemanticsProperties.EditableText].length == count
-        }
 }

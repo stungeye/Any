@@ -1,5 +1,6 @@
 package com.stungeye.any.ui.provider
 
+import com.stungeye.any.ui.common.TypedKey
 import com.stungeye.llm.Provider
 import com.stungeye.llm.ProviderProblem
 import com.stungeye.llm.ProviderType
@@ -32,12 +33,6 @@ sealed interface ProviderUiState {
         val asking: ProviderQuestion? = null,
         override val isBusy: Boolean = false,
     ) : ProviderUiState
-}
-
-/** A key as typed so far. Its toString leaves the key out. */
-@JvmInline
-value class TypedKey(val value: String) {
-    override fun toString(): String = "TypedKey(hidden)"
 }
 
 enum class ProviderFailure {

@@ -11,28 +11,20 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.text.input.TextFieldState
-import androidx.compose.foundation.text.input.TextObfuscationMode
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.editableText
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
@@ -43,12 +35,13 @@ import com.stungeye.any.ui.common.BackTopBar
 import com.stungeye.any.ui.common.ChoiceList
 import com.stungeye.any.ui.common.DeleteDialog
 import com.stungeye.any.ui.common.FormField
+import com.stungeye.any.ui.common.KeyField
+import com.stungeye.any.ui.common.TypedKey
 import com.stungeye.any.ui.theme.AnyTheme
 import com.stungeye.llm.Provider
 import com.stungeye.llm.ProviderId
 import com.stungeye.llm.ProviderProblem
 import com.stungeye.llm.ProviderType
-import kotlinx.coroutines.flow.drop
 
 @Composable
 fun ProviderRoute(
@@ -204,41 +197,6 @@ private fun KeyFields(
             }
         }
     }
-}
-
-@Composable
-private fun KeyField(
-    key: TypedKey,
-    onKeyChange: (TypedKey) -> Unit,
-    @StringRes label: Int,
-    @StringRes error: Int?,
-    enabled: Boolean,
-    modifier: Modifier = Modifier,
-) {
-    // Core rule: rememberTextFieldState would put the typed key in saved state.
-    val fieldState = remember { TextFieldState(key.value) }
-    val currentOnKeyChange by rememberUpdatedState(onKeyChange)
-    LaunchedEffect(fieldState) {
-        snapshotFlow { fieldState.text.toString() }
-            .drop(1) // The text it started with.
-            .collect { currentOnKeyChange(TypedKey(it)) }
-    }
-    OutlinedSecureTextField(
-        state = fieldState,
-        modifier =
-            modifier.fillMaxWidth().semantics {
-                // Compose would give accessibility services the key itself. A classic
-                // password field gives them dots.
-                editableText = AnnotatedString("•".repeat(fieldState.text.length))
-            },
-        enabled = enabled,
-        label = { Text(stringResource(label)) },
-        supportingText = error?.let { { Text(stringResource(it)) } },
-        isError = error != null,
-        // At once, because rotation or Save may come right after the last edit.
-        inputTransformation = { onKeyChange(TypedKey(asCharSequence().toString())) },
-        textObfuscationMode = TextObfuscationMode.Hidden,
-    )
 }
 
 @Composable

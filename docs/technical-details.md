@@ -47,6 +47,7 @@ The main screen lists apps from `AppStore`, and the App screen runs one in a Web
 | Model form         | `ui/model/`             | Adds, edits, deletes, and tests a saved model. Effort labels |
 | `BackTopBar`       | `ui/common/BackTopBar.kt` | Top bar with a title and a back arrow          |
 | Form parts         | `ui/common/FormParts.kt` | Text field, radio list, and delete dialog for forms |
+| Key field          | `ui/common/KeyField.kt` | The field for a typed key or token, and `TypedKey`, which holds one |
 | LLM error words    | `ui/common/LlmErrorText.kt` | The words for each `LlmError`, for any screen that calls a model |
 | Theme              | `ui/theme/`             | `AnyTheme`: the phone's wallpaper colours (dynamic color), and typography |
 
@@ -98,7 +99,7 @@ These are the target shape for all new code, and the one place they are written 
 - **No logic in composables** beyond layout decisions. Formatting and branching on data go in the ViewModel or a plain function, where a unit test can reach them.
 - **Text:** all user-facing text and accessibility labels live in `app/src/main/res/values/strings.xml`.
 - **Previews** for each stateless screen, covering its main states.
-- **Typed secrets:** a key field is an `OutlinedSecureTextField` with its `TextFieldState` in plain `remember`. `rememberTextFieldState` and `rememberSaveable` would put the text in saved state. It reports each edit through an `InputTransformation`, so none is lost if the screen goes away, and through `snapshotFlow`, which also sees undo. A typed key is held in `TypedKey`, whose `toString` leaves it out.
+- **Typed secrets:** use `KeyField`. It is an `OutlinedSecureTextField` with its `TextFieldState` in plain `remember`. `rememberTextFieldState` and `rememberSaveable` would put the text in saved state. It reports each edit through an `InputTransformation`, so none is lost if the screen goes away, and through `snapshotFlow`, which also sees undo. A typed key is held in `TypedKey`, whose `toString` leaves it out.
 - **Navigation:** screens take navigation lambdas such as `onItemClick: (NavKey) -> Unit`. Only `Navigation.kt` touches the back stack. Pass IDs in keys, not whole objects.
 
 ### ViewModels and data
@@ -171,7 +172,7 @@ These are the target shape for all new code, and the one place they are written 
 
 ## Persistence and backup
 
-- Each app is a folder, `filesDir/apps/<id>/`, holding `app.html`, `spec.md` if the app has one, and `app.json` (`AppInfo`). Each file is written to a temporary file, then moved into place, in that order, so a half-saved new app has no `app.json`. Saving an app with no spec deletes an old `spec.md`. A save that replaces an app first copies its files into `previous.tmp/`, then renames that to `previous/`, in place of an older one. A crash leaves the app as it was, and a whole previous version or none. Undo writes the files back in the order a save does, then deletes `previous/`, so an undo stopped halfway leaves a readable app and can be done again. `replaceFile` tries a refused move again a few times: on Windows, where the JVM tests run, a file just read can be held for a moment, such as by a virus scanner. A folder with a missing or unreadable `app.json`, or one whose ID is not the folder's name, is left out of the list.
+- Each app is a folder, `filesDir/apps/<id>/`, holding `app.html`, `spec.md` if the app has one, and `app.json` (`AppInfo`). Each file is written to a temporary file, then moved into place (`apps/ReplaceFile.kt`), in that order, so a half-saved new app has no `app.json`. Saving an app with no spec deletes an old `spec.md`. A save that replaces an app first copies its files into `previous.tmp/`, then renames that to `previous/`, in place of an older one. A crash leaves the app as it was, and a whole previous version or none. Undo writes the files back in the order a save does, then deletes `previous/`, so an undo stopped halfway leaves a readable app and can be done again. `replaceFile` tries a refused move again a few times: on Windows, where the JVM tests run, a file just read can be held for a moment, such as by a virus scanner. A folder with a missing or unreadable `app.json`, or one whose ID is not the folder's name, is left out of the list.
 - `filesDir/samples-copied` records that the samples were copied in, so a deleted sample does not come back. The main screen's ViewModel copies them before its first list. If a copy fails, the next launch tries again.
 - Providers and saved models are one JSON file, `filesDir/llm/settings.json`, with a version number. A save writes a temporary file, then moves it into place, so a crash cannot leave half a file. Changing a saved property or enum name changes the format.
 - A file with bad content, or another version, is renamed to `settings-unreadable-N.json` in the same folder. If the disk cannot read the file, it stays in place, the read throws `IOException`, and the next read tries again.

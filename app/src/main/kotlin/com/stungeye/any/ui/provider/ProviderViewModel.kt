@@ -2,6 +2,7 @@ package com.stungeye.any.ui.provider
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.stungeye.any.ui.common.TypedKey
 import com.stungeye.any.ui.provider.ProviderUiState.Form
 import com.stungeye.llm.ApiKeys
 import com.stungeye.llm.LlmSettings
@@ -78,9 +79,9 @@ class ProviderViewModel(
         val form = idleForm() ?: return
         val provider = Provider(id, form.name.trim(), form.type, form.baseUrl.trim())
         val problems = provider.problems()
-        val keyIsBlank = form.key.value.isNotEmpty() && form.key.value.isBlank()
+        val keyIsBlank = form.key.isBlank
         // The library refuses to send such a key, so saving it would only fail later.
-        val keyHasSpace = form.key.value.trim().any { it.isWhitespace() }
+        val keyHasSpace = form.key.hasSpace
         if (problems.isNotEmpty() || keyIsBlank || keyHasSpace) {
             mutableState.value =
                 form.copy(
