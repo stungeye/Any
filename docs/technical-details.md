@@ -32,7 +32,7 @@ The main screen lists apps from `AppStore`, and the App screen runs one in a Web
 | `Generator`        | `generator/Generator.kt` | Asks a saved model to write a new app, change one, or fix the errors its page hit, streams its reply with progress, checks it, and saves it: a new app with a new ID and no grants, a change under the app's own ID. Asks once more if a change's edits do not apply |
 | `GeneratorReply`   | `generator/GeneratorReply.kt` | Reads a new app's or a change's tagged blocks, or the check that failed |
 | `Edits`            | `generator/Edits.kt`    | Applies a change's search/replace edits to `app.html`, all or none, naming each that fails |
-| Generator prompt   | `assets/generator/system.md` | The system prompt: the app format, the page's limits, styling, the bridge, changing and fixing an app, and the reply's blocks |
+| Generator prompt   | `assets/generator/system.md` | The system prompt: the app format, the page's limits, styling, the bridge, changing and fixing an app, and the reply's blocks. `docs/shared-repo-guide.md` links to it and names its sections |
 | App page           | `runtime/AppPage.kt`    | Builds the whole page: Any's shell, the theme's colours as `--any-*` CSS variables, and the app's fragment |
 | `AppRequests`      | `runtime/AppRequests.kt` | The app's origin, the answer to every request its page makes (the page, the base CSS, or 404), and the CSP header sent with each |
 | App WebView        | `runtime/AppWebView.kt` | Builds a WebView for one app: its settings, request interceptor, navigation block, the script that removes WebRTC, and the hooks for dialogs, errors, and crashes |

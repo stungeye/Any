@@ -58,6 +58,8 @@ apps/
 
 Moving or renaming a folder makes a new app. The old one stays on the phone and stops syncing.
 
+`docs/shared-repo-guide.md` tells Claude Code how to write these apps. Copy it into each shared repo as its `CLAUDE.md`, and again when it changes.
+
 A fine-grained GitHub token with read-only Contents access to the one repo is enough. A public repo needs no token.
 
 ## Decisions
@@ -67,3 +69,4 @@ A fine-grained GitHub token with read-only Contents access to the one repo is en
 - 2026-12-09: an app changed in both places is skipped, so a phone change is never lost.
 - 2026-12-12: no manifest of apps. GitHub lists the repo's files with a hash for each, so there is nothing to keep in step.
 - 2026-12-12: an app removed from the repo stays, because deleting it would delete its saved data.
+- 2026-12-12: the guide for Claude Code links to the generator prompt on GitHub and does not repeat the app format, so there is one copy to keep right. It needs Any's repo to stay public. A test fails if the prompt moves or its sections change.

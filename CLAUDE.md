@@ -75,6 +75,7 @@ Read a doc when the task needs it. When a change alters something a doc describe
 - `docs/spec/<feature>.md`: what one feature does and why. Read the ones the work touches.
 - `docs/technical-details.md`: hard constraints, architecture, and Kotlin/Android conventions. Read before writing or changing code.
 - `docs/build-and-release.md`: commands (PowerShell), toolchain, devices, gotchas, signing, release, and the smoke test. Read before building, testing, upgrading, or releasing.
+- `docs/shared-repo-guide.md`: how Claude Code writes apps in a shared repo. A copy is that repo's `CLAUDE.md`. Read when changing the app format, the generator prompt's sections, or Sync's rules.
 - `docs/PLAN.md`: the active plan. Only exists while work is in progress.
 - `docs/issues-and-fixes.md`: open issues. Read when fixing or logging one.
 - `docs/no-fix-issues.md`: issues decided as not worth fixing. Read when work touches that behaviour.

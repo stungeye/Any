@@ -2,7 +2,7 @@
 
 Open issues only. Each entry gives just enough context to fix it without repeating the investigation. Fix one with a mend brief from `docs/mind-meld.md`, or schedule it in a plan.
 
-Next issue number: 65. Numbers are never reused.
+Next issue number: 66. Numbers are never reused.
 
 Statuses:
 
@@ -55,3 +55,16 @@ Status: OPEN. Identified: 2026-12-12. Effort: Small.
 - If the test emulator dies during a run, `test` cold-boots it and runs the tests once more. The debug build and its data are still there, so an app a test had not deleted yet is listed twice. Seen once: `AppOriginTest` failed in the rerun because it found two "Origin A" rows. The next full run, on a clean device, is the one to trust.
 - Possible direction: uninstall `com.stungeye.any.debug` and its test package before the rerun.
 - Acceptance: kill the test emulator during a run, and the rerun starts with no debug build installed.
+
+## Issue 65: The generator prompt leaves out things an app's author has to guess (Low)
+
+Status: OPEN. Identified: 2026-12-12. Effort: Small.
+
+- Files: `app/src/main/assets/generator/system.md`
+- An agent wrote an app from the prompt through `docs/shared-repo-guide.md`, and had to guess these:
+  - Whether each `onText` part is only the new text. It is.
+  - What a retry does after `denied` or `no-model`. A denied host is not asked about again until it is removed in App settings. A cancelled model question is asked again. So "let them try again" misleads for `denied`.
+  - Which codes `any.llm` can give. It wrote messages for `denied` and `private-address`, which only `any.fetch` gives.
+  - That Pico makes submit buttons full width (`button[type=submit]`). A plain `button { width: auto }` loses to it, so a submit button squashed the search box beside it.
+- Possible direction: one short line for each in the prompt.
+- Acceptance: the prompt answers each of these, and an app made on the phone with a search row has a search box of a usable width.
