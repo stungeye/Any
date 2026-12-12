@@ -3,12 +3,14 @@ package com.stungeye.any.ui.settings
 import android.content.res.Configuration
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
@@ -28,6 +30,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.stungeye.any.R
+import com.stungeye.any.apps.GitHubFolder
+import com.stungeye.any.apps.SavedRepo
 import com.stungeye.any.ui.common.BackTopBar
 import com.stungeye.any.ui.model.label
 import com.stungeye.any.ui.theme.AnyTheme
@@ -43,6 +47,7 @@ fun SettingsRoute(
     onOpenProvider: (ProviderId) -> Unit,
     onAddModel: () -> Unit,
     onOpenModel: (SavedModelId) -> Unit,
+    onOpenSharedRepo: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -54,6 +59,7 @@ fun SettingsRoute(
         onAddModel = onAddModel,
         onOpenModel = onOpenModel,
         onChooseDefault = viewModel::chooseDefault,
+        onOpenSharedRepo = onOpenSharedRepo,
         modifier = modifier,
     )
 }
@@ -67,6 +73,7 @@ fun SettingsScreen(
     onAddModel: () -> Unit,
     onOpenModel: (SavedModelId) -> Unit,
     onChooseDefault: (SavedModelId) -> Unit,
+    onOpenSharedRepo: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Scaffold(
@@ -88,6 +95,7 @@ fun SettingsScreen(
                     onAddModel = onAddModel,
                     onOpenModel = onOpenModel,
                     onChooseDefault = onChooseDefault,
+                    onOpenSharedRepo = onOpenSharedRepo,
                     innerPadding = innerPadding,
                 )
         }
@@ -102,6 +110,7 @@ private fun SettingsContent(
     onAddModel: () -> Unit,
     onOpenModel: (SavedModelId) -> Unit,
     onChooseDefault: (SavedModelId) -> Unit,
+    onOpenSharedRepo: () -> Unit,
     innerPadding: PaddingValues,
     modifier: Modifier = Modifier,
 ) {
@@ -159,6 +168,10 @@ private fun SettingsContent(
                     Text(stringResource(R.string.settings_add_model))
                 }
             }
+        }
+        item {
+            HorizontalDivider()
+            SharedRepoRow(content.sharedRepo, onClick = onOpenSharedRepo)
         }
     }
 }
@@ -218,6 +231,31 @@ private fun ModelRow(
     }
 }
 
+@Composable
+private fun SharedRepoRow(
+    sharedRepo: SavedRepo,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    ListItem(
+        modifier = modifier.clickable(role = Role.Button, onClick = onClick),
+        supportingContent = {
+            Column {
+                Text(
+                    sharedRepo.folder?.url ?: stringResource(R.string.settings_shared_repo_not_set)
+                )
+                if (sharedRepo.hasToken) {
+                    Text(stringResource(R.string.token_saved))
+                } else if (sharedRepo.folder != null) {
+                    Text(stringResource(R.string.settings_shared_repo_no_token))
+                }
+            }
+        },
+    ) {
+        Text(stringResource(R.string.settings_shared_repo))
+    }
+}
+
 private val previewProviders =
     listOf(
         ProviderItem(ProviderId("1"), "Claude", hasKey = true),
@@ -238,7 +276,13 @@ private val previewModels =
 @Composable
 private fun SettingsScreenPreview() {
     SettingsScreenPreview(
-        SettingsUiState.Content(previewProviders, startedOver = false, models = previewModels)
+        SettingsUiState.Content(
+            previewProviders,
+            startedOver = false,
+            models = previewModels,
+            sharedRepo =
+                SavedRepo(GitHubFolder("owner", "repo", "main", listOf("apps")), hasToken = true),
+        )
     )
 }
 
@@ -256,5 +300,5 @@ private fun SettingsScreenLoadFailedPreview() {
 
 @Composable
 private fun SettingsScreenPreview(state: SettingsUiState) {
-    AnyTheme { SettingsScreen(state, {}, {}, {}, {}, {}, {}) }
+    AnyTheme { SettingsScreen(state, {}, {}, {}, {}, {}, {}, {}) }
 }

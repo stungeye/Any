@@ -13,6 +13,7 @@ import com.stungeye.any.apps.AppId
 import com.stungeye.any.apps.AppStore
 import com.stungeye.any.apps.AssetReader
 import com.stungeye.any.apps.ImportResult
+import com.stungeye.any.apps.SharedRepo
 import com.stungeye.any.generator.Generator
 import com.stungeye.any.runtime.FetchClient
 import com.stungeye.any.runtime.NetworkLock
@@ -28,6 +29,8 @@ import com.stungeye.any.ui.provider.ProviderRoute
 import com.stungeye.any.ui.provider.ProviderViewModel
 import com.stungeye.any.ui.settings.SettingsRoute
 import com.stungeye.any.ui.settings.SettingsViewModel
+import com.stungeye.any.ui.sharedrepo.SharedRepoRoute
+import com.stungeye.any.ui.sharedrepo.SharedRepoViewModel
 import com.stungeye.llm.ApiKeys
 import com.stungeye.llm.LlmClient
 import com.stungeye.llm.LlmSettings
@@ -46,6 +49,7 @@ fun MainNavigation(
     networkLock: NetworkLock,
     assets: AssetReader,
     generator: Generator,
+    sharedRepo: SharedRepo,
 ) {
     val backStack = rememberNavBackStack(Main)
 
@@ -119,7 +123,8 @@ fun MainNavigation(
                 }
                 entry<Settings> { key ->
                     SettingsRoute(
-                        viewModel = viewModel { SettingsViewModel(llmSettings, apiKeys) },
+                        viewModel =
+                            viewModel { SettingsViewModel(llmSettings, apiKeys, sharedRepo) },
                         onBack = { backStack.remove(key) },
                         onAddProvider = { backStack.open(from = key, to = EditProvider.adding()) },
                         onOpenProvider = {
@@ -127,6 +132,9 @@ fun MainNavigation(
                         },
                         onAddModel = { backStack.open(from = key, to = EditModel.adding()) },
                         onOpenModel = { backStack.open(from = key, to = EditModel.editing(it)) },
+                        onOpenSharedRepo = {
+                            backStack.open(from = key, to = EditSharedRepo.create())
+                        },
                     )
                 }
                 entry<EditProvider> { key ->
@@ -135,6 +143,12 @@ fun MainNavigation(
                             viewModel {
                                 ProviderViewModel(key.id, key.isNew, llmSettings, apiKeys)
                             },
+                        onClose = { backStack.remove(key) },
+                    )
+                }
+                entry<EditSharedRepo> { key ->
+                    SharedRepoRoute(
+                        viewModel = viewModel { SharedRepoViewModel(sharedRepo) },
                         onClose = { backStack.remove(key) },
                     )
                 }

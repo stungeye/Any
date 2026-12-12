@@ -12,7 +12,7 @@ private const val MOVE_RETRY_WAIT_MS = 50L
 
 /** Writes a temporary file, then moves it into place, so a crash cannot leave half a file. */
 internal fun replaceFile(file: File, content: ByteArray) {
-    val tempFile = File("${file.path}.tmp")
+    val tempFile = tempFileOf(file)
     Files.createDirectories(file.toPath().parent)
     FileOutputStream(tempFile).use {
         it.write(content)
@@ -30,3 +30,6 @@ internal fun replaceFile(file: File, content: ByteArray) {
     }
     Files.move(tempFile.toPath(), file.toPath(), ATOMIC_MOVE, REPLACE_EXISTING)
 }
+
+/** A crash while [file] is replaced can leave this file behind. */
+internal fun tempFileOf(file: File) = File("${file.path}.tmp")

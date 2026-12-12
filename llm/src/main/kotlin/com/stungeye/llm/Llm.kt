@@ -13,6 +13,17 @@ public class Llm(context: Context) {
 
     public val keys: ApiKeys = StoredApiKeys(fileSettings, vault)
 
+    /** The caller's own, such as a token for another service. */
+    public val secrets: Secrets =
+        StoredSecrets(
+            EncryptedKeyFiles(
+                File(context.noBackupFilesDir, "llm-secrets"),
+                KeystoreCipher(),
+                aliasPrefix = "com.stungeye.llm.secret.",
+            ),
+            Dispatchers.IO,
+        )
+
     public val client: LlmClient =
         HttpLlmClient(fileSettings, vault, llmHttpClient(), Dispatchers.IO)
 }

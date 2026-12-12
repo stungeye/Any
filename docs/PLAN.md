@@ -1,6 +1,6 @@
 # Plan: Sync
 
-Status: Phase 1 in progress. Accepted 2026-12-12.
+Status: Phase 1 awaiting review. Accepted 2026-12-12.
 
 ## Goal
 
@@ -40,10 +40,15 @@ Goal: the user can save, change, and remove the shared repo and its token.
 Needs from the human: nothing to start. At review, try the form on the phone.
 Core rules: tokens are stored encrypted. Proved by the device tests in the first task. The rule on apps never seeing secrets is proved in Phase 2, when the token is first used.
 
-- [ ] `:llm`: a small public secret store over `EncryptedKeyFiles`, with its own folder in `noBackupFilesDir` and its own Keystore alias prefix. Device tests first: the file does not hold the secret, it reads back after a restart, delete removes it, and neither a secret nor a provider key can be read through the other. Provider keys saved before still read.
-- [ ] `:app`: `apps/SharedRepo.kt`, an interface and its file store. The folder URL is kept in `filesDir`, so it is backed up. The token goes to the secret store. JVM tests first: it saves the URL written one way, a missing or damaged file reads as no repo, and `toString` never shows the token.
-- [ ] `ui/sharedrepo/`: route, form, and ViewModel, after `ui/provider/`. JVM and Robolectric tests first: a URL that is not a GitHub folder is refused, an empty token field keeps the saved token, a token with a space or line break is refused, "Token saved" shows with no way to see it, deleting asks first, and a failed save says so.
-- [ ] Settings row and navigation. Robolectric test first for the row ("Not set", the URL, and "Token saved"). Device test first: save a repo and token, leave, return, and see both still set.
+- [x] `:llm`: a small public secret store over `EncryptedKeyFiles`, with its own folder in `noBackupFilesDir` and its own Keystore alias prefix. Device tests first: the file does not hold the secret, it reads back after a restart, delete removes it, and neither a secret nor a provider key can be read through the other. Provider keys saved before still read.
+- [x] `:app`: `apps/SharedRepo.kt`, an interface and its file store. The folder URL is kept in `filesDir`, so it is backed up. The token goes to the secret store. JVM tests first: it saves the URL written one way, a missing or damaged file reads as no repo, and `toString` never shows the token.
+- [x] `ui/sharedrepo/`: route, form, and ViewModel, after `ui/provider/`. JVM and Robolectric tests first: a URL that is not a GitHub folder is refused, an empty token field keeps the saved token, a token with a space or line break is refused, "Token saved" shows with no way to see it, deleting asks first, and a failed save says so.
+- [x] Settings row and navigation. Robolectric test first for the row ("Not set", the URL, and "Token saved"). Device test first: save a repo and token, leave, return, and see both still set.
+
+Findings:
+
+- `SharedRepo.read()` says only whether there is a token. Phase 2 has to add a way to read it, as a `GitHubToken`, whose `toString` hides it.
+- The form accepts a token with an invisible character in it, as the provider form does. OkHttp throws on one in a header. See the `GitHubRepo` task.
 
 ### Phase 2: Sync
 
@@ -54,7 +59,7 @@ Core rules: apps never see the token, and it goes only to GitHub. Proved by the 
 #### Checkpoint 2a: The sync engine
 
 - [ ] `AppInfo` gets the git hashes of the files it came from, and `changedOnPhone`, false by default. Tests first: an old `app.json` still loads, `AppImporter` records the hashes of the bytes it fetched and clears the mark, `Generator` sets the mark on a change or fix, and Undo puts back the old values.
-- [ ] `apps/GitHubRepo.kt`: lists the tree and fetches a file by hash, with the token if there is one. `MockWebServer` tests first: 401, 404, other errors, offline, a truncated tree, a file over its limit, and a subfolder. *(core)* A redirect to a second server sends it nothing.
+- [ ] `apps/GitHubRepo.kt`: lists the tree and fetches a file by hash, with the token if there is one. `MockWebServer` tests first: 401, 404, other errors, offline, a truncated tree, a file over its limit, a subfolder, and a token with a character a header cannot hold, which counts as refused and never throws. *(core)* A redirect to a second server sends it nothing.
 - [ ] `apps/AppSync.kt`: compares the repo with `AppStore` and installs, updates, skips, or leaves each app. One test first for each rule in `sync.md`, including that an unchanged app is not downloaded, and that apps saved before an error stay and are listed.
 - [ ] *(core)* A JVM test with a fake GitHub that echoes the token in every answer: no sync result or saved file holds it. A test that `BridgeHttp` sends no `Authorization` header to `api.github.com` unless the app set one.
 
@@ -82,11 +87,15 @@ Core rules: apps never see the token, and it goes only to GitHub. Proved by the 
 - 2026-12-09: planning started. First round of questions answered.
 - 2026-12-12: the human took every suggestion in round two. Checked the GitHub API. Phases written.
 - 2026-12-12: plan accepted. Two-way sync joined the roadmap as step 6.
+- 2026-12-12: Phase 1 built and reviewed. The review found no leak. Issues 60 and 61 logged.
 
 ## Handoff
 
-The plan is accepted and its rules are in `docs/spec/`, marked *(planned)*. No code has changed.
+Phase 1 is built and waits for the human's review. Settings has a Shared repo row and form. The folder is in `apps/SharedRepo.kt`, and the token in `:llm`'s new `Secrets` store. Nothing uses the token yet.
 
-Next: Phase 1, following `docs/feature-forge.md`. Set the status to `Phase 1 in progress`, run the tidy-first check on the `:llm` key storage, then write the device tests for the secret store in the first task.
+Next, once the human OKs it: checkpoint 2a. Read the Phase 1 findings first. The human needs a private test repo and a read-only token before the Phase 2 review.
 
-Gotcha: providers' key files and Keystore aliases must keep their names, or every saved key is lost (`docs/technical-details.md`, Persistence and backup).
+Gotchas:
+
+- Key and secret files, Keystore aliases, and the name `github-token` must not change, or what is saved is lost (`docs/technical-details.md`, Persistence and backup).
+- `apps/ReplaceFile.kt` has the safe write for any new file in `:app`.

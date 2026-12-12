@@ -6,7 +6,9 @@ import com.stungeye.any.apps.AppImporter
 import com.stungeye.any.apps.AppStore
 import com.stungeye.any.apps.AssetReader
 import com.stungeye.any.apps.FileAppStore
+import com.stungeye.any.apps.FileSharedRepo
 import com.stungeye.any.apps.SampleApps
+import com.stungeye.any.apps.SharedRepo
 import com.stungeye.any.generator.Generator
 import com.stungeye.any.runtime.AppDataWiper
 import com.stungeye.any.runtime.BridgeHttp
@@ -41,6 +43,10 @@ class AnyApplication : Application() {
     }
 
     val appImporter: AppImporter by lazy { AppImporter(apps, OkHttpClient()) }
+
+    val sharedRepo: SharedRepo by lazy {
+        FileSharedRepo(File(filesDir, "shared-repo.txt"), llm.secrets)
+    }
 
     val generator: Generator by lazy { Generator(llm.client, apps, assetReader) }
 

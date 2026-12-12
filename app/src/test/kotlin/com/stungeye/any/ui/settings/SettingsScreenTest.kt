@@ -10,6 +10,9 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.stungeye.any.apps.SavedRepo
+import com.stungeye.any.testing.TEST_REPO
+import com.stungeye.any.testing.TEST_REPO_URL
 import com.stungeye.any.ui.theme.AnyTheme
 import com.stungeye.llm.Effort
 import com.stungeye.llm.ProviderId
@@ -192,6 +195,45 @@ class SettingsScreenTest {
             .assertDoesNotExist()
     }
 
+    // Shared repo
+
+    @Test
+    fun settingsScreen_withNoSharedRepo_saysNotSet_evenWithNoProviders() {
+        show(content())
+
+        composeTestRule
+            .onNode(hasText("Shared repo") and hasText("Not set"))
+            .performScrollTo()
+            .assertIsDisplayed()
+        composeTestRule.onNodeWithText("No token", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun settingsScreen_withASharedRepoAndAToken_showsItsUrl_andSaysTokenSaved() {
+        show(content().copy(sharedRepo = SavedRepo(TEST_REPO, hasToken = true)))
+
+        composeTestRule
+            .onNode(hasText("Shared repo") and hasText(TEST_REPO_URL) and hasText("Token saved"))
+            .performScrollTo()
+            .assertIsDisplayed()
+    }
+
+    @Test
+    fun settingsScreen_withASharedRepoAndNoToken_saysNoToken() {
+        show(content().copy(sharedRepo = SavedRepo(TEST_REPO)))
+
+        composeTestRule.onNode(hasText(TEST_REPO_URL) and hasText("No token")).assertExists()
+    }
+
+    @Test
+    fun settingsScreen_tapSharedRepo_opensIt() {
+        show(content())
+
+        composeTestRule.onNodeWithText("Shared repo").performScrollTo().performClick()
+
+        assertEquals(listOf("open shared repo"), events)
+    }
+
     private fun defaultButtonFor(name: String) =
         composeTestRule.onNodeWithContentDescription("Default model: $name").performScrollTo()
 
@@ -212,6 +254,7 @@ class SettingsScreenTest {
                     onAddModel = { events += "add model" },
                     onOpenModel = { events += "open model ${it.value}" },
                     onChooseDefault = { events += "default ${it.value}" },
+                    onOpenSharedRepo = { events += "open shared repo" },
                 )
             }
         }

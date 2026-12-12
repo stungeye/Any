@@ -4,7 +4,7 @@ import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
-/** A folder in a public GitHub repo. [path] is empty for the repo's top folder. */
+/** A folder in a GitHub repo. [path] is empty for the repo's top folder. */
 data class GitHubFolder(
     val owner: String,
     val repo: String,

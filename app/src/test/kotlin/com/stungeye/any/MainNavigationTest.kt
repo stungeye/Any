@@ -18,6 +18,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.stungeye.any.generator.Generator
 import com.stungeye.any.testing.FakeAppStore
 import com.stungeye.any.testing.FakeLlm
+import com.stungeye.any.testing.FakeSharedRepo
 import com.stungeye.any.testing.NEW_APP_REPLY
 import com.stungeye.any.testing.TEST_KEY
 import com.stungeye.any.testing.testApp
@@ -180,6 +181,7 @@ class MainNavigationTest {
                     networkLock = { true },
                     assets = { "" },
                     generator = Generator(llm.client, apps, assets = { "" }),
+                    sharedRepo = FakeSharedRepo(),
                 )
             }
         }

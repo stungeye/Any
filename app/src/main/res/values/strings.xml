@@ -6,8 +6,10 @@
     <string name="cancel">Cancel</string>
     <string name="ok">OK</string>
     <string name="delete">Delete</string>
+    <string name="remove">Remove</string>
     <string name="key_saved">Key saved</string>
     <string name="key_needed">Key needed</string>
+    <string name="token_saved">Token saved</string>
 
     <string name="main_no_apps">No apps yet</string>
     <string name="main_open_settings">Settings</string>
@@ -139,6 +141,9 @@
     <string name="settings_model_details">%1$s · Effort: %2$s</string>
     <string name="settings_default_model">Default model: %1$s</string>
     <string name="settings_default_not_chosen">The default model could not be changed.</string>
+    <string name="settings_shared_repo">Shared repo</string>
+    <string name="settings_shared_repo_not_set">Not set</string>
+    <string name="settings_shared_repo_no_token">No token</string>
 
     <string name="effort_model_default">Model default</string>
     <string name="effort_none">None</string>
@@ -181,6 +186,25 @@
     <string name="provider_key_not_saved">The provider was saved, but its key was not.</string>
     <string name="provider_not_deleted">The provider could not be deleted.</string>
     <string name="provider_key_not_deleted">The key could not be deleted.</string>
+
+    <string name="shared_repo_title">Shared repo</string>
+    <string name="shared_repo_url">Folder URL</string>
+    <string name="shared_repo_url_hint">The GitHub folder that holds your apps, such as https://github.com/owner/repo/tree/main/apps</string>
+    <string name="shared_repo_token">Token</string>
+    <string name="shared_repo_new_token">New token</string>
+    <string name="shared_repo_token_hint">A private repo needs a GitHub token. A fine-grained one with read-only Contents access to the repo is enough.</string>
+    <string name="shared_repo_token_blank">The token is only spaces</string>
+    <string name="shared_repo_token_has_space">The token has a space or line break in it. Paste it again.</string>
+    <string name="shared_repo_delete_token">Delete token</string>
+    <string name="shared_repo_delete_token_question">Delete the token?</string>
+    <string name="shared_repo_delete_token_explanation">Any cannot get it back.</string>
+    <string name="shared_repo_remove">Remove shared repo</string>
+    <string name="shared_repo_remove_question">Remove the shared repo?</string>
+    <string name="shared_repo_remove_explanation">Any forgets its URL and token. Apps already installed stay.</string>
+    <string name="shared_repo_not_saved">The shared repo could not be saved.</string>
+    <string name="shared_repo_token_not_saved">The shared repo was saved, but its token was not.</string>
+    <string name="shared_repo_not_removed">The shared repo could not be removed.</string>
+    <string name="shared_repo_token_not_deleted">The token could not be deleted.</string>
 
     <string name="model_title">Model</string>
     <string name="model_add">Add model</string>

@@ -21,7 +21,7 @@ Any is for its owner's personal use first. If it is ever released, each user bri
 - Each app that needs an LLM uses one saved model, which the user assigns. Apps do not suggest models.
 - Each app runs in its own origin, so apps cannot read each other's data.
 - Apps reach the network only through Any. The user approves each host. Private addresses are blocked unless the user marks the host as on their home network, and loopback always is. No cookies are sent. The WebRTC gap and the missed phone addresses in `docs/no-fix-issues.md` are the only exceptions.
-- Keys and tokens are stored encrypted and never committed to a repo. Built for provider keys. Repo tokens are *(planned)*.
+- Keys and tokens are stored encrypted and never committed to a repo.
 
 ## Roadmap
 
@@ -39,7 +39,7 @@ Each step is one plan, built in this order.
 | Feature   | Spec           | Covers                                                   |
 | --------- | -------------- | -------------------------------------------------------- |
 | LLM       | `llm.md`       | Providers, saved models, keys, the client API            |
-| Settings  | `settings.md`  | Any's screens for providers, models, and Test            |
+| Settings  | `settings.md`  | Any's screens for providers, models, Test, and the shared repo |
 | Runtime   | `runtime.md`   | Storing, running, and importing apps; isolation          |
 | Bridge    | `bridge.md`    | LLM and network calls from apps; approvals; limits       |
 | Generator | `generator.md` | Making, changing, and fixing apps; undo; each app's spec |

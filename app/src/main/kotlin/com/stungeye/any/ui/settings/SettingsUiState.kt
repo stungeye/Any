@@ -1,5 +1,6 @@
 package com.stungeye.any.ui.settings
 
+import com.stungeye.any.apps.SavedRepo
 import com.stungeye.llm.Effort
 import com.stungeye.llm.ProviderId
 import com.stungeye.llm.SavedModelId
@@ -18,6 +19,7 @@ sealed interface SettingsUiState {
         val startedOver: Boolean,
         val models: List<ModelItem> = emptyList(),
         val defaultNotChosen: Boolean = false,
+        val sharedRepo: SavedRepo = SavedRepo(),
     ) : SettingsUiState
 }
 

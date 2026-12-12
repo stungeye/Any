@@ -85,11 +85,12 @@ fun DeleteDialog(
     onYes: () -> Unit,
     onNo: () -> Unit,
     modifier: Modifier = Modifier,
+    @StringRes confirm: Int = R.string.delete,
 ) {
     AlertDialog(
         onDismissRequest = onNo,
         confirmButton = {
-            TextButton(onClick = onYes) { Text(stringResource(R.string.delete)) }
+            TextButton(onClick = onYes) { Text(stringResource(confirm)) }
         },
         modifier = modifier,
         dismissButton = {

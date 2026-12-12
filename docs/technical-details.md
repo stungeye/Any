@@ -15,7 +15,7 @@ The main screen lists apps from `AppStore`, and the App screen runs one in a Web
 
 | Piece              | File                    | Job                                              |
 | ------------------ | ----------------------- | ------------------------------------------------ |
-| `AnyApplication`   | `AnyApplication.kt`     | Builds the one `Llm`, the `AppStore` (also the `AppGrantsStore`), `SampleApps`, `AppImporter`, the asset reader, `AppDataWiper`, `BridgeHttp`, `NetworkLock`, and the `Generator` in the process |
+| `AnyApplication`   | `AnyApplication.kt`     | Builds the one `Llm`, the `AppStore` (also the `AppGrantsStore`), `SampleApps`, `AppImporter`, the asset reader, `AppDataWiper`, `BridgeHttp`, `NetworkLock`, the `SharedRepo`, and the `Generator` in the process |
 | `MainActivity`     | `MainActivity.kt`       | Edge-to-edge, `AnyTheme`, hosts `MainNavigation` with the `Llm` settings, keys, and client, and the apps' pieces |
 | `MainNavigation`   | `Navigation.kt`         | Navigation 3 back stack, `NavDisplay` entries, a ViewModel store for each entry |
 | Navigation keys    | `NavigationKeys.kt`     | One `@Serializable` `NavKey` per destination     |
@@ -25,6 +25,7 @@ The main screen lists apps from `AppStore`, and the App screen runs one in a Web
 | `SampleApps`       | `apps/SampleApps.kt`    | Copies the samples from `assets/samples/` on first launch |
 | `GitHubFolder`     | `apps/GitHubFolder.kt`  | Reads a GitHub folder URL, writes it one way, and gives its files' raw URLs |
 | `AppImporter`      | `apps/AppImporter.kt`   | Fetches a folder's `app.json`, `app.html`, and `spec.md` if it has one, checks them, and saves a new app or updates the one from the same folder |
+| `SharedRepo`       | `apps/SharedRepo.kt`    | Keeps the shared repo's folder, and its token in `:llm`'s `Secrets`. Says only whether there is a token |
 | `Generator`        | `generator/Generator.kt` | Asks a saved model to write a new app, change one, or fix the errors its page hit, streams its reply with progress, checks it, and saves it: a new app with a new ID and no grants, a change under the app's own ID. Asks once more if a change's edits do not apply |
 | `GeneratorReply`   | `generator/GeneratorReply.kt` | Reads a new app's or a change's tagged blocks, or the check that failed |
 | `Edits`            | `generator/Edits.kt`    | Applies a change's search/replace edits to `app.html`, all or none, naming each that fails |
@@ -42,9 +43,10 @@ The main screen lists apps from `AppStore`, and the App screen runs one in a Web
 | Main screen        | `ui/main/`              | Lists apps. A tap opens one; a row menu deletes one after a confirm. The import dialog (`ImportDialog.kt`) imports one. The gear opens Settings, and the New app button the New app screen |
 | App screen         | `ui/app/`               | Runs one app under a thin top bar, with its dialogs (`JsDialog.kt`), error bar (`ErrorBar.kt`), whose Fix opens the change screen with the errors, the bridge's questions (`BridgeDialogs.kt`), and App settings (`AppSettingsSheet.kt`), with About this app. Its menu also has Change app and Undo last change. `PageThemes.kt` maps Material's colours to the page's |
 | New app screen     | `ui/generate/`          | A description, a model, and Make; for Change app, what should change; for Fix, how many errors and an optional note. Shows progress and Stop, asks before Back leaves while making, and gives way to the new or changed app |
-| Settings           | `ui/settings/`          | Lists providers and whether each has a key, and models with the default |
+| Settings           | `ui/settings/`          | Lists providers and whether each has a key, models with the default, and the shared repo |
 | Provider form      | `ui/provider/`          | Adds, edits, and deletes a provider and its key  |
 | Model form         | `ui/model/`             | Adds, edits, deletes, and tests a saved model. Effort labels |
+| Shared repo form   | `ui/sharedrepo/`        | Sets, changes, and removes the shared repo and its token |
 | `BackTopBar`       | `ui/common/BackTopBar.kt` | Top bar with a title and a back arrow          |
 | Form parts         | `ui/common/FormParts.kt` | Text field, radio list, and delete dialog for forms |
 | Key field          | `ui/common/KeyField.kt` | The field for a typed key or token, and `TypedKey`, which holds one |
@@ -62,8 +64,10 @@ In `:llm`:
 | `SettingsFile`              | `SettingsFile.kt`    | The JSON file: read, write, set aside                    |
 | `ApiKeys`                   | `ApiKeys.kt`         | Public interface: save, delete, and check for a key      |
 | `StoredApiKeys`             | `StoredApiKeys.kt`   | Ties each key to its provider's saved host               |
+| `Secrets`                   | `Secrets.kt`         | Public interface: save, read, and delete secrets of the caller's own |
+| `StoredSecrets`             | `StoredSecrets.kt`   | Keeps them in an `EncryptedKeyFiles` of their own, apart from keys |
 | `KeyVault`                  | `KeyVault.kt`        | Internal: write, read, and delete keys. The only way to read one |
-| `EncryptedKeyFiles`         | `EncryptedKeyFiles.kt` | The key files                                          |
+| `EncryptedKeyFiles`         | `EncryptedKeyFiles.kt` | The key files: one folder and one alias prefix for each use |
 | `KeyCipher`                 | `KeyCipher.kt`       | Internal: encrypt and decrypt with a named AES key       |
 | `KeystoreCipher`            | `KeystoreCipher.kt`  | AES-256-GCM with keys in Android Keystore                |
 | `LlmClient`                 | `LlmClient.kt`       | Public interface: stream a reply. Requests and events    |
@@ -178,6 +182,8 @@ These are the target shape for all new code, and the one place they are written 
 - A file with bad content, or another version, is renamed to `settings-unreadable-N.json` in the same folder. If the disk cannot read the file, it stays in place, the read throws `IOException`, and the next read tries again.
 - Each provider's key is one file in `noBackupFilesDir/llm/`, named by a hash of the provider's ID. It holds the IV, then the encrypted key. The provider's host and ID are authenticated with it, so it decrypts only for that pair. The host is as OkHttp, which makes the calls, reads it: lower case, and an IPv6 address without brackets. Its AES key is in Keystore, under `com.stungeye.llm.api-key.` and the same hash. Changing any of these loses every saved key.
 - Every save makes a fresh AES key for that provider, so a broken one needs no special case. Deleting a key deletes the file, then the AES key. If the AES key cannot be deleted, it stays, unused.
+- The caller's own secrets are kept the same way, each named by a hash of its name, in `noBackupFilesDir/llm-secrets/`, with AES keys under `com.stungeye.llm.secret.`. They are tied to no host. Changing the folder, the prefix, or a secret's name loses it.
+- The shared repo's folder URL is plain text in `filesDir/shared-repo.txt`, written by `GitHubFolder.url`, which drops a user name or query pasted into it. A missing or damaged file reads as no repo. Its token is the secret named `github-token`. Removing the repo also deletes a temporary file a crash left. It deletes the token first, so a failure never leaves a token with no repo to show for it.
 - Keys are saved, deleted, and checked under the same lock as settings changes, so a key is never tied to a host that is no longer saved.
 - An app's grants (its model and hosts) are `grants.json` in its folder. Each change reads, changes, and writes the file under one lock, so a call's answer and a change in App settings cannot undo each other. Saving the app leaves the file alone, so a re-import keeps them. Deleting the folder deletes them, under the same lock. A missing or damaged file reads as no grants, and the next save replaces it. Unknown fields are ignored on read and dropped on the next write, so an older version loses what a newer one added (issue 24). A field added later must default to the safe answer when it is missing, so a lost field asks again and never grants more. A save for an app with no folder does nothing, so a call that ends after its app was deleted cannot bring the folder back.
 - An app's saved data (`localStorage`, IndexedDB, Cache Storage) is in WebView's own folder, `app_webview/`, keyed by the app's origin.

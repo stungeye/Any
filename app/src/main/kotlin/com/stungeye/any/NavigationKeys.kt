@@ -63,4 +63,12 @@ data class EditModel(val id: SavedModelId, val isNew: Boolean, val visit: String
     }
 }
 
+/** Like [OpenApp]: each opening is its own screen, so a form still closing is never reused. */
+@Serializable
+data class EditSharedRepo(val visit: String) : NavKey {
+    companion object {
+        fun create() = EditSharedRepo(newVisit())
+    }
+}
+
 private fun newVisit() = UUID.randomUUID().toString()

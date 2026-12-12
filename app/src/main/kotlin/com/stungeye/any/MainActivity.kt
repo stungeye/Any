@@ -36,6 +36,7 @@ class MainActivity : ComponentActivity() {
                         app.networkLock,
                         app.assetReader,
                         app.generator,
+                        app.sharedRepo,
                     )
                 }
             }

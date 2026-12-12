@@ -54,6 +54,12 @@ class NavigationTest {
         assertNotEquals(ChangeApp.of(app), ChangeApp.of(app))
     }
 
+    // A form that is still closing must never be reused.
+    @Test
+    fun eachOpening_ofTheSharedRepo_isItsOwnScreen() {
+        assertNotEquals(EditSharedRepo.create(), EditSharedRepo.create())
+    }
+
     @Test
     fun replace_putsTheNewScreenInPlaceOfTheOld_soBackSkipsIt() {
         val newApp = NewApp.create()

@@ -1,8 +1,12 @@
 package com.stungeye.any.ui.settings
 
+import com.stungeye.any.apps.SavedRepo
 import com.stungeye.any.testing.FakeLlm
+import com.stungeye.any.testing.FakeSharedRepo
 import com.stungeye.any.testing.MainDispatcherRule
 import com.stungeye.any.testing.TEST_KEY
+import com.stungeye.any.testing.TEST_REPO
+import com.stungeye.any.testing.TEST_TOKEN
 import com.stungeye.any.testing.testModel
 import com.stungeye.any.testing.testProvider
 import com.stungeye.llm.Effort
@@ -27,6 +31,7 @@ class SettingsViewModelTest {
     @get:Rule val mainDispatcherRule = MainDispatcherRule()
 
     private val llm = FakeLlm()
+    private val sharedRepo = FakeSharedRepo()
 
     @Test
     fun state_beforeTheSettingsAreRead_isLoading() = runTest {
@@ -215,7 +220,22 @@ class SettingsViewModelTest {
         assertFalse(contentOf(viewModel).defaultNotChosen)
     }
 
-    private fun viewModel() = SettingsViewModel(llm.settings, llm.keys)
+    // Shared repo
+
+    @Test
+    fun state_showsTheSharedRepo_andReadsItAgainWhenTheScreenComesBack() = runTest {
+        val viewModel = viewModel()
+        watch(viewModel).cancel()
+        runCurrent()
+
+        sharedRepo.folder = TEST_REPO
+        sharedRepo.token = TEST_TOKEN
+        watch(viewModel)
+
+        assertEquals(SavedRepo(TEST_REPO, hasToken = true), contentOf(viewModel).sharedRepo)
+    }
+
+    private fun viewModel() = SettingsViewModel(llm.settings, llm.keys, sharedRepo)
 
     /** Collects the state, as the screen does while it is showing. */
     private fun TestScope.watch(viewModel: SettingsViewModel) =

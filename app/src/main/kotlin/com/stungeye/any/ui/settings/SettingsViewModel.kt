@@ -2,6 +2,7 @@ package com.stungeye.any.ui.settings
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.stungeye.any.apps.SharedRepo
 import com.stungeye.llm.ApiKeys
 import com.stungeye.llm.LlmSettings
 import com.stungeye.llm.SavedModelId
@@ -18,14 +19,18 @@ import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-class SettingsViewModel(private val settings: LlmSettings, keys: ApiKeys) : ViewModel() {
+class SettingsViewModel(
+    private val settings: LlmSettings,
+    keys: ApiKeys,
+    sharedRepo: SharedRepo,
+) : ViewModel() {
 
     private val defaultNotChosen = MutableStateFlow(false)
 
     val state: StateFlow<SettingsUiState> =
         settings.snapshots
             .onStart { defaultNotChosen.value = false }
-            .map { it.toContent(keys) }
+            .map { it.toContent(keys).copy(sharedRepo = sharedRepo.read()) }
             .combine(defaultNotChosen) { content, failed ->
                 content.copy(defaultNotChosen = failed)
             }
@@ -46,8 +51,9 @@ class SettingsViewModel(private val settings: LlmSettings, keys: ApiKeys) : View
     }
 
     /**
-     * Stops as soon as the screen is hidden, and forgets what it showed. A key change does not
-     * change the settings, so starting over on the next visit is what checks the keys again.
+     * Stops as soon as the screen is hidden, and forgets what it showed. A change to a key or the
+     * shared repo does not change the settings, so starting over on the next visit is what reads
+     * them again.
      */
     private fun Flow<SettingsUiState>.restartingOnEachVisit() =
         stateIn(

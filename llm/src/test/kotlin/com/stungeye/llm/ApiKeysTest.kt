@@ -8,8 +8,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 /**
- * No method of the public interfaces returns a key. A new public class, companion, top-level
- * function, or callback is not covered.
+ * No method of the public interfaces returns a provider's key. [Secrets] returns the caller's own
+ * secrets, and LlmTest proves on a device that it cannot read a key. A new public class, companion,
+ * top-level function, or callback is not covered.
  */
 class ApiKeysTest {
 
@@ -22,13 +23,14 @@ class ApiKeysTest {
     }
 
     @Test
-    fun `Llm offers only the client, settings, and keys interfaces`() {
+    fun `Llm offers only the client, settings, keys, and secrets interfaces`() {
         val offered = Llm::class.java.declaredMethods.filter { Modifier.isPublic(it.modifiers) }
 
         assertEquals(
             listOf(
                 "getClient" to LlmClient::class.java,
                 "getKeys" to ApiKeys::class.java,
+                "getSecrets" to Secrets::class.java,
                 "getSettings" to LlmSettings::class.java,
             ),
             offered.map { it.name to it.returnType }.sortedBy { it.first },
