@@ -21,6 +21,12 @@ data class GitHubFolder(
                 .build()
                 .toString()
 
+    /** True if [url], written as [GitHubFolder.url] is, is this folder's. */
+    fun isAt(url: String?): Boolean = url == this.url
+
+    /** True if [url] is this folder's, or that of a folder inside it. */
+    fun holds(url: String?): Boolean = isAt(url) || url?.startsWith("${this.url}/") == true
+
     /** The URL of the file [name] in this folder, as GitHub serves its raw content. */
     fun fileUrl(name: String, rawBase: HttpUrl = RAW_BASE): HttpUrl =
         rawBase.newBuilder().addPathSegments(listOf(owner, repo, branch) + path + name).build()

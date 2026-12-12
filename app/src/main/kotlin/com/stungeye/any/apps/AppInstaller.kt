@@ -71,7 +71,7 @@ class AppInstaller(
         spec: String?,
         hashes: Map<String, String>,
     ): ImportResult {
-        val earlier = store.list().firstOrNull { it.sourceUrl == folder.url }
+        val earlier = store.list().firstOrNull { folder.isAt(it.sourceUrl) }
         val time = now()
         val info =
             manifest.toInfo(

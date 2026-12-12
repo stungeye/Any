@@ -58,7 +58,7 @@ class AppSync(
             if (repoApps.isEmpty()) throw SyncFailure(SyncProblem.NO_APPS)
             repoApps.forEach { app ->
                 // Read again for each app, so a change saved while the last one came is seen.
-                val here = store.list().firstOrNull { it.sourceUrl == app.folder.url }
+                val here = store.list().firstOrNull { app.folder.isAt(it.sourceUrl) }
                 result =
                     when {
                         here?.sourceHashes == app.hashes -> result
@@ -94,12 +94,10 @@ class AppSync(
         shared: GitHubFolder,
         repoApps: List<RepoApp>,
         phoneApps: List<AppInfo>,
-    ): Int {
-        val inRepo = repoApps.map { it.folder.url }.toSet()
-        return phoneApps
-            .mapNotNull { it.sourceUrl }
-            .count { it !in inRepo && (it == shared.url || it.startsWith("${shared.url}/")) }
-    }
+    ): Int =
+        phoneApps
+            .map { it.sourceUrl }
+            .count { url -> shared.holds(url) && repoApps.none { it.folder.isAt(url) } }
 
     private suspend fun install(app: RepoApp, token: GitHubToken?): ImportResult =
         installer.install(app.folder) { name, maxBytes ->
