@@ -77,12 +77,13 @@ Findings:
 
 - [x] `MainViewModel` and `MainUiState`: start, cancel, result. JVM tests first: with no repo set it says to set one in Settings, Cancel reads the list again, and the list shows new apps when Sync ends.
 - [x] `ui/main/SyncDialog.kt` and a Sync button in the top bar. Robolectric tests first for each state: running, up to date, a long mixed result that scrolls, and each error in plain words.
-- [ ] Device check with the human's repo: the repo's apps install. One changed in the repo updates and keeps its data. One changed in both places is skipped and named. A bad token, airplane mode, and no repo set each give a plain message. Manual, because it needs a real private repo and token.
+- [x] Device check with the human's repo: the repo's apps install. One changed in the repo updates and keeps its data. One changed in both places is skipped and named. A bad token, airplane mode, and no repo set each give a plain message. Manual, because it needs a real private repo and token.
 
 Findings:
 
 - Tidied first: the main screen was one long function, so its top bar and list are now their own.
-- Checked on the test emulator against the real GitHub, with the public samples folder and a throwaway test: six apps installed, a second sync was up to date, an app with other hashes updated and kept its grants, and one marked as changed on the phone was skipped. A made-up token, a folder with no apps, and airplane mode each gave their message. Not checked: a private repo with a real token.
+- Checked on the test emulator against the real GitHub, with the public samples folder and a throwaway test: six apps installed, a second sync was up to date, an app with other hashes updated and kept its grants, and one marked as changed on the phone was skipped. A made-up token, a folder with no apps, and airplane mode each gave their message.
+- Checked by the human on the phone, 2026-12-12, with the private repo `stungeye/any-sync-test` and a read-only token: three apps installed and ran, one changed in the repo updated and kept its data, one changed in both places was skipped, and a bad token and airplane mode each gave their message. The message with no repo set is covered by a device test.
 - The dialog alone does not block the rest of Any: it takes a moment to show, and so does the next screen. `Navigation.kt` now checks at each tap. A tap outside the dialog does nothing, because a second tap on the Sync button would have stopped the sync.
 - The review found no leak and no likely way to overwrite a phone change. It found that a cancelled import or sync could still be saving when a sync or delete began, which could install an app twice or bring a deleted one back. Now a sync or a delete waits for the earlier ones, and `AppSync` allows one sync at a time. So a sync or delete just after a cancelled import may wait for that import's last call to end. Import itself does not wait, so it works as before: cancelling a sync mid-save, then importing the same new app before that save ends, could still make two.
 - Accepted: if Android ever runs two copies of the main screen at once, one could change an app while the other syncs. Nothing in Any opens a second one.
@@ -111,15 +112,15 @@ Findings:
 - 2026-12-12: the human OK'd Phase 1.
 - 2026-12-12: checkpoint 2a built and reviewed. Issue 62 logged.
 - 2026-12-12: checkpoint 2b built and reviewed, all but the check with the human's private repo. Issues 63 and 64 logged.
+- 2026-12-12: the human's check with a private repo passed on the phone.
 
 ## Handoff
 
-Phase 2 is built and waits for the human's review. Sync works from the main screen, and is checked with a public repo.
+Phase 2 is built and waits for the human's OK. Sync works from the main screen, and is checked with a public and a private repo.
 
 Left to do, with the human:
 
-1. The last 2b task: the device check with a private test repo (two or three apps) and a fine-grained token with read-only Contents access. The human types the token on the phone. Tick it only once it is done.
-2. Issue 62 needs their decision: should Sync ignore the case of owner and repo names? If so, the rule for which app came from a folder is in `AppSync` (twice) and `AppInstaller`, so put it in one place first.
-3. Their OK for Phase 2. It is the last phase, so then follow step 7 of `docs/feature-forge.md`.
+1. Issue 62 needs their decision: should Sync ignore the case of owner and repo names? If so, the rule for which app came from a folder is in `AppSync` (twice) and `AppInstaller`, so put it in one place first.
+2. Their OK for Phase 2. It is the last phase, so then follow step 7 of `docs/feature-forge.md`.
 
 Gotcha: key and secret files, Keystore aliases, and the name `github-token` must not change, or what is saved is lost (`docs/technical-details.md`, Persistence and backup).
