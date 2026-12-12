@@ -73,6 +73,25 @@ class LlmTest {
         assertTrue(Llm(context).keys.has(provider.id))
     }
 
+    // Every name here is written out, because changing any of them loses every saved key.
+    @Test
+    fun aKeySavedByAnEarlierVersion_isStillThere() = runBlocking {
+        val llm = Llm(context)
+        llm.settings.saveProvider(provider.copy(id = ProviderId("p1")))
+        val hash = "f64551fcd6f07823cb87971cfb91446425da18286b3ab1ef935e0cbd7a69f68a"
+        val encrypted =
+            KeystoreCipher()
+                .encrypt(
+                    "com.stungeye.llm.api-key.$hash",
+                    KEY.toByteArray(),
+                    "example.com\np1".toByteArray(),
+                )
+        File(context.noBackupFilesDir, "llm").mkdirs()
+        File(context.noBackupFilesDir, "llm/$hash").writeBytes(encrypted)
+
+        assertTrue(llm.keys.has(ProviderId("p1")))
+    }
+
     @Test
     fun changingTheHost_deletesTheKeyFile() = runBlocking {
         val llm = Llm(context)
