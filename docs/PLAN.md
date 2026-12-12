@@ -1,6 +1,6 @@
 # Plan: Sync
 
-Status: ACCEPTED 2026-12-12. Phase 1 is next.
+Status: Phase 1 in progress. Accepted 2026-12-12.
 
 ## Goal
 

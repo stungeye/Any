@@ -1,12 +1,9 @@
 package com.stungeye.any.apps
 
 import java.io.File
-import java.io.FileOutputStream
 import java.io.IOException
-import java.nio.file.AccessDeniedException
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption.ATOMIC_MOVE
-import java.nio.file.StandardCopyOption.REPLACE_EXISTING
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -156,35 +153,12 @@ class FileAppStore(
         Files.move(kept.toPath(), previous.toPath(), ATOMIC_MOVE)
     }
 
-    /** Writes a temporary file, then moves it into place, so a crash cannot leave half a file. */
-    private fun replaceFile(file: File, content: ByteArray) {
-        val tempFile = File("${file.path}.tmp")
-        Files.createDirectories(file.toPath().parent)
-        FileOutputStream(tempFile).use {
-            it.write(content)
-            it.fd.sync()
-        }
-        // Windows, where the JVM tests run, may refuse for a moment to replace a file that was just
-        // read, such as while a virus scanner holds it. Android never does.
-        repeat(MOVE_TRIES - 1) {
-            try {
-                Files.move(tempFile.toPath(), file.toPath(), ATOMIC_MOVE, REPLACE_EXISTING)
-                return
-            } catch (_: AccessDeniedException) {
-                Thread.sleep(MOVE_RETRY_WAIT_MS)
-            }
-        }
-        Files.move(tempFile.toPath(), file.toPath(), ATOMIC_MOVE, REPLACE_EXISTING)
-    }
-
     private companion object {
         const val INFO = "app.json"
         const val HTML = "app.html"
         const val SPEC = "spec.md"
         const val GRANTS = "grants.json"
         const val PREVIOUS = "previous"
-        const val MOVE_TRIES = 5
-        const val MOVE_RETRY_WAIT_MS = 50L
 
         /** A newer version may add grants, which a restore can bring back to this one. */
         val grantsFormat = Json { ignoreUnknownKeys = true }
