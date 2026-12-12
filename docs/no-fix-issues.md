@@ -160,3 +160,11 @@ Status: NO FIX PLANNED. Identified: 2026-12-06. Decided: 2026-12-06.
 - Files: `generator/GeneratorReply.kt` (`contents`, `edits`).
 - Some OpenAI-compatible servers, such as llama.cpp or Ollama with a reasoning model, put thinking in the reply text as `<think>…</think>`. If it holds a draft block, `contents` takes the draft, and `edits` applies draft edits too.
 - Decision: do not fix it until it is seen. Base URLs must be HTTPS, which makes a local llama.cpp or Ollama server unlikely, and hosted reasoning APIs mostly send thinking apart from the text. Reopen if a provider in use does this. The fix then: drop a leading `<think>…</think>` before parsing, with a JVM test in `GeneratorReplyTest`.
+
+## Issue 60: The shared repo cannot be seen or removed while the LLM settings cannot be read
+
+Status: NO FIX PLANNED. Identified: 2026-12-12. Decided: 2026-12-12.
+
+- Files: `ui/settings/SettingsViewModel.kt`, `ui/settings/SettingsScreen.kt`
+- If the disk cannot read `llm/settings.json`, Settings shows only "Settings could not be read." The Shared repo row is hidden too, though it is stored apart.
+- Decision: accept it. It takes a disk error, and the next visit to Settings tries again. Reopen if it is seen. The fix then: show the row under the message, with a JVM and a Robolectric test.
