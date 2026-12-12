@@ -31,6 +31,8 @@ class FakeSharedRepo : SharedRepo {
 
     override suspend fun read() = SavedRepo(folder, hasToken = token != null)
 
+    override suspend fun readToken() = token?.let(::GitHubToken)
+
     override suspend fun saveFolder(folder: GitHubFolder) {
         startChange()
         failIf(saveFolderFails)

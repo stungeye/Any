@@ -295,6 +295,72 @@ class AppImporterTest {
         assertEquals(before, store.apps.values.single())
     }
 
+    // The hashes git gives the files, from `git hash-object`, so Sync can compare them with
+    // GitHub's.
+    @Test
+    fun import_recordsTheGitHashOfEachFile_asGitHubHoldsIt() = runTest {
+        serve(JSON_PATH, """{ "name": "Tally" }""")
+        serve(HTML_PATH, "\uFEFF<main></main>")
+        serve(SPEC_PATH, "# Tally")
+
+        importer.import(URL)
+
+        assertEquals(
+            mapOf(
+                "app.json" to "f7dd7bf1c3e83e9ac3f7c83d9a9a644cac402ad0",
+                "app.html" to "9442e41d9e22bafa1dc2257eb94f102427440364",
+                "spec.md" to "efe3a49c99d461159b310145c2c5c3130e8b7f31",
+            ),
+            store.apps.values.single().info.sourceHashes,
+        )
+    }
+
+    @Test
+    fun import_aFolderWithNoSpecMd_recordsNoHashForIt() = runTest {
+        importer.import(URL)
+
+        assertEquals(
+            setOf("app.json", "app.html"),
+            store.apps.values.single().info.sourceHashes?.keys,
+        )
+    }
+
+    // The app is what the repo holds again, so Sync may update it.
+    @Test
+    fun import_ofAnAppChangedOnThePhone_clearsTheMark() = runTest {
+        importer.import(URL)
+        val app = store.apps.values.single()
+        store.save(app.copy(info = app.info.copy(changedOnPhone = true)))
+
+        importer.import(URL)
+
+        assertEquals(false, store.apps.values.single().info.changedOnPhone)
+    }
+
+    @Test
+    fun import_ignoresHashesAndTheMarkInAppJson() = runTest {
+        serve(
+            JSON_PATH,
+            """{ "name": "Tally", "changedOnPhone": true, "sourceHashes": { "app.json": "x" } }""",
+        )
+
+        importer.import(URL)
+
+        val info = store.apps.values.single().info
+        assertEquals(false, info.changedOnPhone)
+        assertEquals(40, info.sourceHashes?.get("app.json")?.length)
+    }
+
+    @Test
+    fun import_sendsNoToken() = runTest {
+        importer.import(URL)
+
+        repeat(server.requestCount) {
+            assertNull(server.takeRequest().headers["Authorization"])
+        }
+        assertEquals(3, server.requestCount)
+    }
+
     private fun serve(path: String, body: String) {
         files[path] = MockResponse.Builder().body(body).build()
     }

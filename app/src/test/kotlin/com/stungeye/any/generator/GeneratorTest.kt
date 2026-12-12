@@ -328,9 +328,36 @@ class GeneratorTest {
 
         val app = store.apps.values.single()
         assertEquals(MakeEvent.Made(app.info), last)
-        assertEquals(APP.info.copy(updated = NOW, tokens = TokenCounts(10, 20)), app.info)
+        assertEquals(
+            APP.info.copy(updated = NOW, tokens = TokenCounts(10, 20), changedOnPhone = true),
+            app.info,
+        )
         assertEquals("# Pomodoro\n\nWith a pause.", app.spec)
         assertEquals("<main><button>Start</button><button>Pause</button></main>", app.html)
+    }
+
+    // Sync must never overwrite the change. The hashes still say which files it came from.
+    @Test
+    fun change_marksTheAppAsChangedOnThePhone_andKeepsItsHashes() = runTest {
+        val hashes = mapOf("app.json" to "1", "app.html" to "2")
+        store.apps[APP.info.id] = APP.copy(info = APP.info.copy(sourceHashes = hashes))
+
+        reply(CHANGE)
+        generator.change(APP.info.id, "Add a pause.", MODEL).toList()
+
+        val info = store.apps.values.single().info
+        assertTrue(info.changedOnPhone)
+        assertEquals(hashes, info.sourceHashes)
+    }
+
+    @Test
+    fun change_withErrorsToFix_marksTheAppAsChangedOnThePhone() = runTest {
+        store.apps[APP.info.id] = APP
+
+        reply(CHANGE)
+        generator.change(APP.info.id, "", MODEL, listOf(PageError("Oops", 1, 1, null))).toList()
+
+        assertTrue(store.apps.values.single().info.changedOnPhone)
     }
 
     // A sample built on Windows may ship with CRLF line endings. Models write LF.

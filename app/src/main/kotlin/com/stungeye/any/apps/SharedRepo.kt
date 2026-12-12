@@ -12,6 +12,9 @@ import kotlinx.coroutines.withContext
 interface SharedRepo {
     suspend fun read(): SavedRepo
 
+    /** Only for calls to GitHub. Null if there is none, or it cannot be decrypted. */
+    suspend fun readToken(): GitHubToken?
+
     /** Keeps the token. Throws [IOException] if the folder cannot be stored. */
     suspend fun saveFolder(folder: GitHubFolder)
 
@@ -48,6 +51,8 @@ class FileSharedRepo(
 
     override suspend fun read(): SavedRepo =
         SavedRepo(withContext(dispatcher) { readFolder() }, secrets.read(TOKEN) != null)
+
+    override suspend fun readToken(): GitHubToken? = secrets.read(TOKEN)?.let(::GitHubToken)
 
     /** [GitHubFolder.url] leaves out a user name or query, which could hold a secret. */
     override suspend fun saveFolder(folder: GitHubFolder) =

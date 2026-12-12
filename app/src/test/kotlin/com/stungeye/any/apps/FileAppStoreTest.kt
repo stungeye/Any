@@ -3,6 +3,7 @@ package com.stungeye.any.apps
 import com.stungeye.any.testing.testApp
 import com.stungeye.llm.SavedModelId
 import java.io.File
+import java.io.IOException
 import java.util.concurrent.CountDownLatch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.joinAll
@@ -140,7 +141,7 @@ class FileAppStoreTest {
     }
 
     @Test
-    fun read_ofAnAppJsonWithoutTokenCounts_hasNone() = runTest {
+    fun read_ofAnAppJsonFromAnOlderVersion_hasNoTokenCountsHashesOrMark() = runTest {
         File(temp.root, "a1").mkdir()
         File(temp.root, "a1/app.html").writeText("<main></main>")
         File(temp.root, "a1/app.json")
@@ -150,7 +151,10 @@ class FileAppStoreTest {
                     """"shellVersion":1}"""
             )
 
-        assertNull(store.read(AppId("a1"))?.info?.tokens)
+        val info = checkNotNull(store.read(AppId("a1"))).info
+        assertNull(info.tokens)
+        assertNull(info.sourceHashes)
+        assertFalse(info.changedOnPhone)
     }
 
     @Test
@@ -213,6 +217,27 @@ class FileAppStoreTest {
         store.undo(AppId("a1"))
 
         assertEquals(TokenCounts(input = 100, output = 20), store.read(AppId("a1"))?.info?.tokens)
+    }
+
+    // So Sync sees a phone change that was undone as no change, and a repo update as not yet made.
+    @Test
+    fun undo_putsBackTheEarlierHashes_andPhoneChangeMark() = runTest {
+        val before = testApp()
+        val first = before.copy(info = before.info.copy(sourceHashes = mapOf("app.json" to "1")))
+        store.save(first)
+        store.save(
+            first.copy(
+                info =
+                    first.info.copy(
+                        sourceHashes = mapOf("app.json" to "2"),
+                        changedOnPhone = true,
+                    )
+            )
+        )
+
+        store.undo(AppId("a1"))
+
+        assertEquals(first.info, store.read(AppId("a1"))?.info)
     }
 
     @Test
@@ -283,6 +308,51 @@ class FileAppStoreTest {
         assertTrue(store.hasPrevious(AppId("a1")))
         store.undo(AppId("a1"))
         assertEquals(OLD, store.read(AppId("a1")))
+    }
+
+    // Or Sync would take the half-saved change for the repo's version, and overwrite it. A folder
+    // in the way of spec.md stops the save after app.html, as a full disk or a crash could.
+    @Test
+    fun aPhoneChangeThatIsHalfSaved_isStillMarked() = runTest {
+        store.save(OLD)
+        File(temp.root, "a1/spec.md.tmp").mkdirs()
+
+        val thrown = runCatching { store.save(NEW.changedOnPhone()) }.exceptionOrNull()
+
+        assertTrue("$thrown", thrown is IOException)
+        val app = checkNotNull(store.read(AppId("a1")))
+        assertEquals(NEW.html, app.html)
+        assertEquals(OLD.info.copy(changedOnPhone = true), app.info)
+    }
+
+    @Test
+    fun anUndoThatHalfPutsBackAPhoneChange_isStillMarked() = runTest {
+        store.save(NEW.changedOnPhone())
+        store.save(OLD)
+        File(temp.root, "a1/spec.md.tmp").mkdirs()
+
+        val thrown = runCatching { store.undo(AppId("a1")) }.exceptionOrNull()
+
+        assertTrue("$thrown", thrown is IOException)
+        val app = checkNotNull(store.read(AppId("a1")))
+        assertEquals(NEW.html, app.html)
+        assertTrue(app.info.changedOnPhone)
+    }
+
+    // It has no hashes and no mark, so it may hold a phone change. Importing it again gave it
+    // hashes.
+    @Test
+    fun anUndoThatHalfPutsBackAnAppFromBeforeSync_isMarked() = runTest {
+        store.save(NEW.copy(spec = "# New"))
+        store.save(OLD.copy(info = OLD.info.copy(sourceHashes = mapOf("app.json" to "1"))))
+        File(temp.root, "a1/spec.md.tmp").mkdirs()
+
+        val thrown = runCatching { store.undo(AppId("a1")) }.exceptionOrNull()
+
+        assertTrue("$thrown", thrown is IOException)
+        val app = checkNotNull(store.read(AppId("a1")))
+        assertEquals(NEW.html, app.html)
+        assertTrue(app.info.changedOnPhone)
     }
 
     @Test
@@ -477,6 +547,9 @@ class FileAppStoreTest {
 
         assertEquals(listOf(AppId("a1")), store.list().map { it.id })
     }
+
+    private fun App.changedOnPhone() =
+        copy(info = info.copy(changedOnPhone = true), spec = "# Changed")
 
     private companion object {
         val OLD = testApp(name = "Tally", html = "<main>old</main>", spec = "# Tally")

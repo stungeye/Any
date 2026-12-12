@@ -164,6 +164,20 @@ class BridgeHttpTest {
         assertEquals(null, takeRequest().headers["Cookie"])
     }
 
+    // Core rule: apps never see the shared repo's token, so they cannot use it either.
+    @Test
+    fun fetch_toGitHubsApi_sendsOnlyTheAuthorizationTheAppSet() {
+        val toThisServer = bridgeHttp(dns = { listOf(InetAddress.getLoopbackAddress()) })
+        val url = server.url("/user").newBuilder().host("api.github.com").build().toString()
+        repeat(2) { server.enqueue(MockResponse()) }
+
+        fetch(get(url), toThisServer)
+        fetch(get(url).copy(headers = mapOf("Authorization" to "Bearer mine")), toThisServer)
+
+        assertEquals(null, takeRequest().headers["Authorization"])
+        assertEquals("Bearer mine", takeRequest().headers["Authorization"])
+    }
+
     @Test
     fun fetch_redirect_comesBackAsIsAndIsNotFollowed() {
         server.enqueue(
@@ -443,7 +457,11 @@ class BridgeHttpTest {
 
 /** HTTPS for a server on this machine. */
 private object TestTls {
-    private val localhost = HeldCertificate.Builder().addSubjectAlternativeName("localhost").build()
+    private val localhost =
+        HeldCertificate.Builder()
+            .addSubjectAlternativeName("localhost")
+            .addSubjectAlternativeName("api.github.com")
+            .build()
     val server: HandshakeCertificates =
         HandshakeCertificates.Builder().heldCertificate(localhost).build()
     val client: HandshakeCertificates =

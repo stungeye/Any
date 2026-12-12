@@ -57,7 +57,13 @@ data class AppManifest(
     }
 
     /** Any's copy, written for the current shell. */
-    fun toInfo(id: AppId, created: Instant, updated: Instant, sourceUrl: String? = null) =
+    fun toInfo(
+        id: AppId,
+        created: Instant,
+        updated: Instant,
+        sourceUrl: String? = null,
+        sourceHashes: Map<String, String>? = null,
+    ) =
         AppInfo(
             formatVersion = formatVersion,
             name = name,
@@ -67,6 +73,7 @@ data class AppManifest(
             updated = updated,
             shellVersion = SHELL_VERSION,
             sourceUrl = sourceUrl,
+            sourceHashes = sourceHashes,
         )
 }
 
@@ -83,7 +90,21 @@ data class AppInfo(
     val sourceUrl: String? = null,
     /** What the app's last make, change, or fix used, or null if none was saved. */
     val tokens: TokenCounts? = null,
-)
+    /**
+     * The git hash of each file the app was imported or synced from, by name, as GitHub held it.
+     * Null if there is no record, as for an app imported before Any kept one.
+     */
+    val sourceHashes: Map<String, String>? = null,
+    /** True once the app was changed or fixed here, so it is no longer what its source holds. */
+    val changedOnPhone: Boolean = false,
+) {
+    /**
+     * True if Sync must not overwrite the app. With no record of what its source held, Any cannot
+     * tell whether it was changed here.
+     */
+    val mayHoldAPhoneChange: Boolean
+        get() = changedOnPhone || sourceHashes == null
+}
 
 /**
  * Tokens in and out of an LLM call, thinking included. A count is null if the provider sent none.

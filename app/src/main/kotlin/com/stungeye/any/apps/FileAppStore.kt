@@ -126,11 +126,28 @@ class FileAppStore(
         return info.takeIf { it.id.value == appFolder.name }
     }
 
+    /** True if [info], an `app.json`, cannot be read, because then Any cannot tell. */
+    private fun mayHoldAPhoneChange(info: ByteArray): Boolean =
+        try {
+            Json.decodeFromString<AppInfo>(info.decodeToString()).mayHoldAPhoneChange
+        } catch (_: SerializationException) {
+            true
+        }
+
     /**
      * Writes the app's files, `app.json` last, so a half-saved new app has none and is not listed.
      * No [spec] deletes an old `spec.md`.
+     *
+     * A version that may hold a phone change is marked so before its `app.html` is written.
+     * Otherwise a save stopped halfway would look like the repo's version, and Sync would overwrite
+     * it.
      */
     private fun writeApp(appFolder: File, html: ByteArray, spec: ByteArray?, info: ByteArray) {
+        val current = readInfo(appFolder)
+        if (current != null && !current.changedOnPhone && mayHoldAPhoneChange(info)) {
+            val marked = current.copy(changedOnPhone = true)
+            replaceFile(File(appFolder, INFO), Json.encodeToString(marked).toByteArray())
+        }
         replaceFile(File(appFolder, HTML), html)
         val specFile = File(appFolder, SPEC)
         if (spec == null) Files.deleteIfExists(specFile.toPath()) else replaceFile(specFile, spec)

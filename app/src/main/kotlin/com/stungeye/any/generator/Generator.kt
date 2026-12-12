@@ -196,7 +196,8 @@ class Generator(
                     description = manifest.description,
                 )
         // The same ID keeps the app's origin, and so its saved data. Saving keeps its grants.
-        return ChangeOutcome.Changed(App(renamed.copy(updated = now()), html, change.spec))
+        val info = renamed.copy(updated = now(), changedOnPhone = true)
+        return ChangeOutcome.Changed(App(info, html, change.spec))
     }
 
     private suspend fun saved(app: App): MakeEvent =

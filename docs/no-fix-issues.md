@@ -79,7 +79,7 @@ Status: NO FIX PLANNED. Identified: 2026-12-05. Decided: 2026-12-05.
 
 - Files: `apps/FileAppStore.kt` (`save`)
 - `save` replaces `app.html`, then `app.json`. If the second write fails on an update, the app runs the new HTML under the old name. The spec says a failed import changes nothing.
-- Decision: accept it. It needs the disk to fail between two writes, and importing again fixes it. Reopen if apps gain more files, or the store holds data a partial write could lose. The fix then: write both temp files, then move both.
+- Decision: accept it. It needs the disk to fail between two writes, and importing again fixes it. Reopen if apps gain more files, or the store holds data a partial write could lose. Checked 2026-12-12: the store now holds the mark of a phone change, which Sync relies on. It is written first, so a partial write cannot lose it. The fix then: write both temp files, then move both.
 
 ## Issue 34: A sample copy that fails partway makes duplicate samples on the next launch
 
@@ -95,7 +95,7 @@ Status: NO FIX PLANNED. Identified: 2026-12-05. Decided: 2026-12-05.
 
 - Files: `apps/FileAppStore.kt` (`readInfo`)
 - `readInfo` catches `IOException` and `SerializationException`. A `created` that cannot parse may throw a plain `IllegalArgumentException`, which would crash the list on every launch. Unconfirmed.
-- Decision: accept it. Any writes these files itself, so it takes a hand edit of app storage. Reopen if anything other than Any writes them, such as Sync. The fix then: catch `IllegalArgumentException`, the parent of `SerializationException`.
+- Decision: accept it. Any writes these files itself, so it takes a hand edit of app storage. Reopen if anything other than Any writes them. Checked 2026-12-12: Sync does not. It takes only the name, description, and format version from the repo's `app.json`, and Any still writes the dates. The fix then: catch `IllegalArgumentException`, the parent of `SerializationException`.
 
 ## Issue 37: Two equal dialogs in a row can share state
 

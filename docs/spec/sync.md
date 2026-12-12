@@ -19,25 +19,26 @@ Running a sync:
 
 What happens to each app:
 
-- A new app in the repo is installed. *(planned)*
-- An app whose files changed in the repo is updated. It keeps its saved data, model, and hosts, and the old version for Undo last change (`generator.md`). Only apps that changed are downloaded. *(planned)*
-- Apps are matched by folder URL, as Import does, so an app imported from the shared repo is the same app. *(planned)*
-- An app changed on the phone (Change app or Fix) and also in the repo is skipped. One changed only on the phone is left alone, and the result does not mention it. Undoing the phone change lets it update again. *(planned)*
-- An app imported by a version of Any without Sync has no record of what was imported, so it counts as changed on the phone. Importing it again makes the record. *(planned)*
-- Undoing a repo update does not count as a phone change. The next sync updates the app again. *(planned)*
-- An app removed from the repo stays on the phone, and the result counts it. Apps from outside the shared folder are not counted. *(planned)*
-- An app deleted on the phone comes back on the next sync, as a new app with no saved data. To remove it for good, remove it from the repo too. *(planned)*
+- A new app in the repo is installed.
+- An app whose files changed in the repo is updated. It keeps its saved data, model, and hosts, and the old version for Undo last change (`generator.md`). Only apps that changed are downloaded.
+- Apps are matched by folder URL, as Import does, so an app imported from the shared repo is the same app.
+- An app changed on the phone (Change app or Fix) and also in the repo is skipped. One changed only on the phone is left alone, and the result does not mention it. Undoing the phone change lets it update again.
+- An app imported by a version of Any without Sync has no record of what was imported, so it counts as changed on the phone. Importing it again makes the record. Import reads only public repos, so in a private one such an app stays skipped, unless it is deleted and synced again.
+- Undoing a repo update does not count as a phone change. The next sync updates the app again.
+- An app removed from the repo stays on the phone, and the result counts it. Apps from outside the shared folder are not counted.
+- An app deleted on the phone comes back on the next sync, as a new app with no saved data. To remove it for good, remove it from the repo too.
 
 When something goes wrong:
 
-- Import's checks and size limits apply (`runtime.md`). An app that fails one is named with the reason, and the others still sync. *(planned)*
-- If the phone is offline, GitHub refuses the token, the repo or branch is not found, or GitHub answers with another error, the sync stops and says why. Apps already saved stay, and are listed. *(planned)*
-- GitHub's own error text is never shown. *(planned)*
+- Import's checks and size limits apply (`runtime.md`). An app that fails one is named with the reason (by its folder, if it is not on the phone), and the others still sync.
+- If the phone is offline, GitHub refuses the token, the repo or branch is not found, the repo has too many files for GitHub to list, or GitHub answers with another error, the sync stops and says why. Apps already saved stay, and are listed.
+- If the shared folder holds no app, or is not there, the sync says so instead of "up to date".
+- GitHub's own error text is never shown.
 
 The token:
 
-- It goes only to `api.github.com`, over HTTPS. Redirects are never followed. *(planned)*
-- Apps never see it, and Import never uses it. *(planned)*
+- It goes only to `api.github.com`, over HTTPS. Redirects are never followed.
+- Apps never see it, and Import never uses it. An answer that holds it is refused, so it can never end up in an app.
 
 ## Contracts
 

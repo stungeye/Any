@@ -1,6 +1,6 @@
 # Plan: Sync
 
-Status: ACCEPTED 2026-12-12. Phase 2 is next.
+Status: Phase 2 in progress. Accepted 2026-12-12.
 
 ## Goal
 
@@ -57,10 +57,21 @@ Core rules: apps never see the token, and it goes only to GitHub. Proved by the 
 
 #### Checkpoint 2a: The sync engine
 
-- [ ] `AppInfo` gets the git hashes of the files it came from, and `changedOnPhone`, false by default. Tests first: an old `app.json` still loads, `AppImporter` records the hashes of the bytes it fetched and clears the mark, `Generator` sets the mark on a change or fix, and Undo puts back the old values.
-- [ ] `apps/GitHubRepo.kt`: lists the tree and fetches a file by hash, with the token if there is one. `MockWebServer` tests first: 401, 404, other errors, offline, a truncated tree, a file over its limit, a subfolder, and a token with a character a header cannot hold, which counts as refused and never throws. *(core)* A redirect to a second server sends it nothing.
-- [ ] `apps/AppSync.kt`: compares the repo with `AppStore` and installs, updates, skips, or leaves each app. One test first for each rule in `sync.md`, including that an unchanged app is not downloaded, and that apps saved before an error stay and are listed.
-- [ ] *(core)* A JVM test with a fake GitHub that echoes the token in every answer: no sync result or saved file holds it. A test that `BridgeHttp` sends no `Authorization` header to `api.github.com` unless the app set one.
+- [x] `AppInfo` gets the git hashes of the files it came from, and `changedOnPhone`, false by default. Tests first: an old `app.json` still loads, `AppImporter` records the hashes of the bytes it fetched and clears the mark, `Generator` sets the mark on a change or fix, and Undo puts back the old values.
+- [x] `apps/GitHubRepo.kt`: lists the tree and fetches a file by hash, with the token if there is one. `MockWebServer` tests first: 401, 404, other errors, offline, a truncated tree, a file over its limit, a subfolder, and a token with a character a header cannot hold, which counts as refused and never throws. *(core)* A redirect to a second server sends it nothing.
+- [x] `apps/AppSync.kt`: compares the repo with `AppStore` and installs, updates, skips, or leaves each app. One test first for each rule in `sync.md`, including that an unchanged app is not downloaded, and that apps saved before an error stay and are listed.
+- [x] *(core)* A JVM test with a fake GitHub that echoes the token in every answer: no sync result or saved file holds it. A test that `BridgeHttp` sends no `Authorization` header to `api.github.com` unless the app set one.
+
+Findings:
+
+- Tidied first: Import's checks and save moved to `apps/AppInstaller.kt`, so Sync follows the same rules.
+- `AppSync.sync()` gives a `SyncResult`: the names of the apps in each group, a count of those gone from the repo, and why it stopped, if it did.
+- Added while building: a shared folder with no apps in it (or that is not there) stops with `NO_APPS`, because "up to date" would hide a wrong URL. A 403 with a token counts as refused, unless it is a rate limit, because that is what GitHub's docs give for a token without Contents access. A redirect, which GitHub sends for a renamed repo, counts as not found.
+- The core test made a check needed: an answer that holds the token is refused whole, so no app file or name can hold it.
+- The review found no leak of the token, and no way to crash. It found two ways a phone change could be overwritten, now fixed: a change half-saved (the mark is now written first), and one saved while a sync runs (each app is now looked up just before it is compared). Any still cannot see a change saved while that same app downloads, so the Sync dialog must block the rest of Any while it runs.
+- Accepted: GitHub can answer 403 for too many requests with nothing to say so, which then reads as a refused token. A symbolic link in the repo installs as its path text, as with Import.
+- Issue 62 needs a decision: an owner or repo name typed in another case makes second copies.
+- With no token, GitHub allows 60 calls an hour. A public repo with over about 25 new apps stops partway, and a later sync goes on from there.
 
 #### Checkpoint 2b: The Sync button
 
@@ -88,14 +99,18 @@ Core rules: apps never see the token, and it goes only to GitHub. Proved by the 
 - 2026-12-12: plan accepted. Two-way sync joined the roadmap as step 6.
 - 2026-12-12: Phase 1 built and reviewed. The review found no leak. Issues 60 and 61 logged.
 - 2026-12-12: the human OK'd Phase 1.
+- 2026-12-12: checkpoint 2a built and reviewed. Issue 62 logged.
 
 ## Handoff
 
-Phase 1 is done and approved. Settings has a Shared repo row and form. The folder is in `apps/SharedRepo.kt`, and the token in `:llm`'s new `Secrets` store. Nothing uses the token yet.
+Phase 1 is approved. Checkpoint 2a, the sync engine, is built: `AppSync.sync()` does the whole job and says what it did. Nothing calls it yet, and `AnyApplication` does not build it.
 
-Next: checkpoint 2a. Read the Phase 1 findings first. The human needs a private test repo and a read-only token before the Phase 2 review.
+Next: checkpoint 2b, the Sync button and dialog. The human needs a private test repo and a read-only token before the review.
+
+A draft of 2b, never compiled or run, is in the shared notes folder of these sessions, in `sync-2b-draft/`.
 
 Gotchas:
 
+- The dialog must block the rest of Any while a sync runs, and only one sync may run at a time (see the 2a findings).
+- Sync must wait for a running delete. `MainViewModel` hides an app while its data is wiped, but the store still lists it, so a sync then would call it up to date, and it would not come back (issue 32 in `docs/no-fix-issues.md`).
 - Key and secret files, Keystore aliases, and the name `github-token` must not change, or what is saved is lost (`docs/technical-details.md`, Persistence and backup).
-- `apps/ReplaceFile.kt` has the safe write for any new file in `:app`.

@@ -42,6 +42,15 @@ class FileSharedRepoTest {
         assertEquals(SavedRepo(other, hasToken = true), repo.read())
     }
 
+    @Test
+    fun readToken_givesTheSavedToken_orNullIfThereIsNone() = runTest {
+        assertEquals(null, repo.readToken())
+
+        repo.saveToken(GitHubToken(TEST_TOKEN))
+
+        assertEquals(GitHubToken(TEST_TOKEN), repo.readToken())
+    }
+
     // A token pasted into the URL must not reach the file, which is plain text and backed up.
     @Test
     fun saveFolder_writesTheUrlOneWay_withNothingElseThatWasInIt() = runTest {
@@ -144,7 +153,7 @@ class FileSharedRepoTest {
         val token = GitHubToken(TEST_TOKEN)
         repo.saveToken(token)
 
-        listOf(token, listOf(token), repo, repo.read()).forEach {
+        listOf(token, listOf(token), repo, repo.read(), repo.readToken()).forEach {
             assertFalse("$it", TEST_TOKEN in "$it")
         }
     }
