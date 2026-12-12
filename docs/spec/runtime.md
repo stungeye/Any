@@ -13,6 +13,7 @@ The list:
 
 - The main screen lists apps sorted by name. Each row shows the name, with the description as a second line. "No apps yet" shows when there are none.
 - Six sample apps (a tally counter, a to-do list, a small grid game, and a chat, a weather app, and a home dashboard that use the bridge) are copied in on first launch. A deleted sample does not come back.
+- A Sync button installs and updates the apps in the shared repo (`sync.md`). *(planned)*
 - A New app button opens the generator, which writes an app from a description (`generator.md`).
 - Deleting an app, from its row's menu, asks first: "Delete *name*?", then "Its saved data is deleted too. The data cannot be restored." It deletes the app's saved data, then the app.
 
@@ -86,7 +87,7 @@ Any adds its own fields to its copy of `app.json`: the app's ID, created and upd
 
 - 2026-12-02: the LLM writes a body fragment, not a whole page. Any owns `<head>`, so the parts that enforce the core rules cannot be left out or changed, and the output is smaller.
 - 2026-12-02: the base CSS is Pico's classless build plus a thin layer of Any's colours and app frame. Plain HTML looks right with no classes, which saves tokens. Tailwind needs a build step the phone does not have.
-- 2026-12-02: import from public repos only. Private repos need a stored token, which waits for Sync.
+- 2026-12-02: import from public repos only. Private repos need a stored token, which only Sync uses (`sync.md`).
 - 2026-12-02: the WebRTC gap is accepted for now, because the only full fix is a second APK with no `INTERNET` permission. Revisit before any public release.
 - 2026-12-03: an imported app is matched to an earlier import by its folder URL, written one way. GitHub's own names (owner, repo, branch, path) are kept as typed, so a change of case makes a new app.
 - 2026-12-05: the error bar keeps up to 20 errors since it was last dismissed, each with its full stack, and counts the rest, so Fix can send them all. Details still shows the first, which is usually the cause. This replaces the 2026-12-03 decision to keep only the first.

@@ -53,6 +53,7 @@ Backup:
 
 - The library is the Android module `:llm`, package `com.stungeye.llm`. It has no UI.
 - Callers can save, replace, delete, and check for a key. Nothing public returns one.
+- Callers can also keep secrets of their own, such as Any's GitHub token, encrypted the same way and never backed up. They can read those back. They are stored apart from providers' keys, and neither can be read as the other. *(planned)*
 - Callers see one client, whatever the provider. It never throws:
 
 ```kotlin

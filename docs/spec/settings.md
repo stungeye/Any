@@ -4,8 +4,9 @@
 
 - As the user, I want to add my providers, keys, and models on the phone and pick a default, so that Any calls the LLMs I choose.
 - As the user, I want to test a saved model, so that I know its key and model ID work before anything relies on it.
+- As the user, I want to set my shared repo and its token, so that Sync knows where my apps are. *(planned)*
 
-These are Any's screens on top of the LLM library. The rules for providers, models, keys, and calls are in `llm.md`.
+These are Any's screens on top of the LLM library. The rules for providers, models, keys, and calls are in `llm.md`, and for the shared repo in `sync.md`.
 
 ## Behaviour
 
@@ -31,6 +32,14 @@ Model form:
 - Test, on a saved model's screen, sends a fixed short prompt and streams the reply, with a Stop button. It is off while there are unsaved changes, and says so. To test a new model, save it and open it again.
 - When the reply ends, Test says how: done, with the token counts if the provider sent them, stopped, the provider's filter, or the error in plain words. A failed Test also shows the provider's message, if it sent one.
 - Test survives rotation and stops when the user leaves the screen.
+
+Shared repo form:
+
+- A Shared repo row in Settings shows the folder URL, or "Not set", and whether a token is saved. It opens the form. *(planned)*
+- The form takes a GitHub folder URL, in the same form as Import, and a token. A URL that is not a GitHub folder is not saved, and the form says so. *(planned)*
+- The token field follows every rule of the provider form's key field: dots only, never shown again, an empty field keeps the saved one, and not kept in saved state. *(planned)*
+- Removing the shared repo asks first, then deletes the URL and the token. The token can also be deleted alone. Apps already installed stay. *(planned)*
+- The URL is backed up. The token is not, so it is asked for again on a new phone. *(planned)*
 
 ## Decisions
 

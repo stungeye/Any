@@ -1,6 +1,6 @@
 # Plan: Sync
 
-Status: DRAFT 2026-12-12. Written in full. Waiting for the human's review.
+Status: ACCEPTED 2026-12-12. Phase 1 is next.
 
 ## Goal
 
@@ -17,27 +17,7 @@ Install and update the apps that Claude Code pushes to one shared GitHub repo, w
 
 ## Spec changes
 
-`docs/spec/sync.md` (new):
-
-- Sync finds every folder under the shared repo's folder that holds `app.json`. Each is one app, in the format in `runtime.md`. There is no manifest of apps.
-- A new app is installed. An app whose files changed in the repo is updated, and keeps its saved data, model, hosts, and the old version for Undo. Only apps that changed are downloaded.
-- Apps are matched by folder URL, as Import does, so an app imported from the shared repo is the same app.
-- An app changed on the phone (Change app or Fix) and also changed in the repo is skipped and named. One changed only on the phone is left alone, with nothing said. Undo of the phone change lets it update again.
-- An app imported before this version has no record of what was imported, so it counts as changed on the phone. Importing it again makes the record.
-- Undo of a repo update does not count as a phone change: the next Sync updates the app again.
-- An app removed from the repo stays on the phone. The result counts it. Apps from outside the shared folder are not counted.
-- An app deleted on the phone comes back on the next Sync, as a new app with no saved data.
-- Import's checks and size limits apply. An app that fails one is named with the reason, and the others still sync.
-- If the phone goes offline or GitHub answers with an error, Sync stops and says why. Apps already saved stay, and are listed.
-- Sync shows a dialog with a bar and Cancel, then the result. Cancel keeps the apps already saved.
-- The token goes only to `api.github.com`, over HTTPS, and redirects are never followed. GitHub's own error text is never shown.
-
-Other specs:
-
-- `overview.md`: the core rule on tokens loses *(planned)*. Roadmap step 5 is done. `sync.md` joins the list, and its row says "repo layout", not "manifest format".
-- `settings.md`: a Shared repo row in Settings opens a form with the folder URL and the token. The token field follows every rule of the provider key field.
-- `llm.md`: the library can also keep a calling app's own secrets, apart from provider keys. Still, nothing public returns a provider key.
-- `runtime.md`: the main screen gets a Sync button. The 2026-12-02 public-repos decision points to `sync.md`.
+Written into `docs/spec/` and marked *(planned)*: all of `sync.md`, the Shared repo form in `settings.md`, the callers' own secrets in `llm.md`, and the Sync button in `runtime.md`. Building Phase 1 also takes *(planned)* off the repo-token core rule in `overview.md`.
 
 ## Starting point
 
@@ -86,9 +66,9 @@ Core rules: apps never see the token, and it goes only to GitHub. Proved by the 
 
 ## Open questions
 
-1. Open: does Claude Code need a guide in the shared repo, such as a `CLAUDE.md` with the app format and the bridge? Suggested: not in this plan. The format is in `runtime.md` and `bridge.md`. Write the guide once Sync works, as a small change of its own.
-2. Open: Undo of a repo update is put back by the next Sync. Suggested: accept it. Sync only runs on a tap, and Undo works again after it.
-3. Decided 2026-12-09: one way, repo to phone. Pushing back is bigger and can wait.
+1. Decided 2026-12-12: no guide for Claude Code in the shared repo in this plan. Once Sync works, write one (the app format and the bridge) as a small change of its own.
+2. Decided 2026-12-12: after Undo of a repo update, the next Sync updates the app again. Sync only runs on a tap, and Undo works again after it.
+3. Decided 2026-12-09: one way, repo to phone. Confirmed 2026-12-12: sending changes back is roadmap step 6, a plan of its own. The stored hashes and the phone-change mark are what it needs, so build nothing extra for it now. It will have to revisit decision 2.
 4. Decided 2026-12-09: a private repo with a stored token, and a Sync button only.
 5. Decided 2026-12-09: an app changed in both places is skipped, and Sync says so.
 6. Decided 2026-12-12: no manifest. The git tree lists the apps and the hash of each file.
@@ -101,7 +81,12 @@ Core rules: apps never see the token, and it goes only to GitHub. Proved by the 
 
 - 2026-12-09: planning started. First round of questions answered.
 - 2026-12-12: the human took every suggestion in round two. Checked the GitHub API. Phases written.
+- 2026-12-12: plan accepted. Two-way sync joined the roadmap as step 6.
 
 ## Handoff
 
-The plan is written and waits for the human's review. No code has changed. Once they accept it, follow the end of 4a in `docs/mind-meld.md`: set the status, write the spec changes into `docs/spec/` marked *(planned)*, and commit. Phase 1 then starts in a fresh session, with the `:llm` secret store and its device tests.
+The plan is accepted and its rules are in `docs/spec/`, marked *(planned)*. No code has changed.
+
+Next: Phase 1, following `docs/feature-forge.md`. Set the status to `Phase 1 in progress`, run the tidy-first check on the `:llm` key storage, then write the device tests for the secret store in the first task.
+
+Gotcha: providers' key files and Keystore aliases must keep their names, or every saved key is lost (`docs/technical-details.md`, Persistence and backup).
