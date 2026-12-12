@@ -3,6 +3,7 @@ package com.stungeye.any
 import android.app.Application
 import com.stungeye.any.apps.AppGrantsStore
 import com.stungeye.any.apps.AppImporter
+import com.stungeye.any.apps.AppInstaller
 import com.stungeye.any.apps.AppStore
 import com.stungeye.any.apps.AssetReader
 import com.stungeye.any.apps.FileAppStore
@@ -42,7 +43,7 @@ class AnyApplication : Application() {
         )
     }
 
-    val appImporter: AppImporter by lazy { AppImporter(apps, OkHttpClient()) }
+    val appImporter: AppImporter by lazy { AppImporter(AppInstaller(apps), OkHttpClient()) }
 
     val sharedRepo: SharedRepo by lazy {
         FileSharedRepo(File(filesDir, "shared-repo.txt"), llm.secrets)

@@ -20,6 +20,9 @@ const val SHELL_VERSION = 1
 /** The most `app.html` may hold. */
 const val MAX_HTML_BYTES = 1024 * 1024
 
+/** The most an imported `spec.md` may hold. */
+const val MAX_SPEC_BYTES = 100 * 1024
+
 /** True if [html] is a whole page, not the body fragment `app.html` must be. */
 fun isWholePage(html: String): Boolean = WHOLE_PAGE.containsMatchIn(html)
 

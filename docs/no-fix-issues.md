@@ -69,7 +69,7 @@ Status: NO FIX PLANNED. Identified: 2026-12-05. Decided: 2026-12-05.
 
 Status: NO FIX PLANNED. Identified: 2026-12-05. Decided: 2026-12-05.
 
-- Files: `ui/main/MainViewModel.kt`, `apps/AppImporter.kt`, `apps/FileAppStore.kt`
+- Files: `ui/main/MainViewModel.kt`, `apps/AppInstaller.kt`, `apps/FileAppStore.kt`
 - `confirmDelete` hides the app and wipes its data (up to 10 s) before deleting its folder. An import of the same folder in that window finds the app, saves into its folder, and reports an update. Then the delete removes it.
 - Decision: accept it. It takes re-importing an app within seconds of deleting it, and importing again fixes it. Reopen if Sync installs apps in the background, where this could happen without the user. The fix then: block import while a delete runs, or treat an app being deleted as not there, and have `FileAppStore.save` take the lock `delete` takes.
 
@@ -125,7 +125,7 @@ Status: NO FIX PLANNED. Identified: 2026-12-05. Decided: 2026-12-05.
 
 Status: NO FIX PLANNED. Identified: 2026-12-05. Decided: 2026-12-05.
 
-- Files: `ui/app/JsDialog.kt`, `apps/AppImporter.kt`
+- Files: `ui/app/JsDialog.kt`, `apps/AppInstaller.kt`
 - Page dialogs are titled "*name* says" (issue 29), and the name comes from the app's own `app.json`. An app named "Any" can pose as Any.
 - Decision: accept it. Apps come from the owner, who would not be fooled by their own app. Reopen with issue 17, before importing apps from others. The fix then: add something a page cannot set, such as a mark beside the title.
 
@@ -133,9 +133,9 @@ Status: NO FIX PLANNED. Identified: 2026-12-05. Decided: 2026-12-05.
 
 Status: NO FIX PLANNED. Identified: 2026-12-05. Decided: 2026-12-06.
 
-- Files: `generator/GeneratorReply.kt`, `apps/AppImporter.kt` (`MAX_SPEC_BYTES`).
+- Files: `generator/GeneratorReply.kt`, `apps/App.kt` (`MAX_SPEC_BYTES`).
 - Import rejects a `spec.md` over 100 KB, but `parseNewApp` takes one of any size. Such an app would save, then fail to import later.
-- Decision: accept it. Every reply rewrites the whole spec, so it cannot grow over changes, and the default token limit (16,000) holds about 64 KB for the whole reply, `app.html` included. It takes a much higher limit and a very long spec. Reopen if a spec near 100 KB is seen. The fix then: move `MAX_SPEC_BYTES` to `apps/App.kt` beside `MAX_HTML_BYTES`, add a `SPEC_TOO_BIG` reply problem and its check in `generator.md`, with a JVM test that an oversized `spec-md` saves nothing.
+- Decision: accept it. Every reply rewrites the whole spec, so it cannot grow over changes, and the default token limit (16,000) holds about 64 KB for the whole reply, `app.html` included. It takes a much higher limit and a very long spec. Reopen if a spec near 100 KB is seen. The fix then: add a `SPEC_TOO_BIG` reply problem and its check in `generator.md`, with a JVM test that an oversized `spec-md` saves nothing.
 
 ## Issue 50: A save or undo stopped halfway can leave a mixed version, and undo fails silently
 

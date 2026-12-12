@@ -24,7 +24,8 @@ The main screen lists apps from `AppStore`, and the App screen runs one in a Web
 | `AppGrantsStore`   | `apps/AppGrants.kt`, `apps/FileAppStore.kt` | Read and change what each app may use: its model and hosts |
 | `SampleApps`       | `apps/SampleApps.kt`    | Copies the samples from `assets/samples/` on first launch |
 | `GitHubFolder`     | `apps/GitHubFolder.kt`  | Reads a GitHub folder URL, writes it one way, and gives its files' raw URLs |
-| `AppImporter`      | `apps/AppImporter.kt`   | Fetches a folder's `app.json`, `app.html`, and `spec.md` if it has one, checks them, and saves a new app or updates the one from the same folder |
+| `AppInstaller`     | `apps/AppInstaller.kt`  | Checks the `app.json`, `app.html`, and `spec.md`, if any, of a GitHub folder, and saves a new app or updates the one from the same folder |
+| `AppImporter`      | `apps/AppImporter.kt`   | Fetches the files of a public folder for `AppInstaller` |
 | `SharedRepo`       | `apps/SharedRepo.kt`    | Keeps the shared repo's folder, and its token in `:llm`'s `Secrets`. Says only whether there is a token |
 | `Generator`        | `generator/Generator.kt` | Asks a saved model to write a new app, change one, or fix the errors its page hit, streams its reply with progress, checks it, and saves it: a new app with a new ID and no grants, a change under the app's own ID. Asks once more if a change's edits do not apply |
 | `GeneratorReply`   | `generator/GeneratorReply.kt` | Reads a new app's or a change's tagged blocks, or the check that failed |
@@ -167,7 +168,7 @@ These are the target shape for all new code, and the one place they are written 
 - `MainViewModel` updates only the list when it reads the apps again, so a delete that ends while a dialog is open leaves the dialog alone. When an import is cancelled, it waits for the import to stop, then reads the list, because the app may have been saved by then. `MainRoute` has it read the list again each time the screen shows, because its ViewModel lives on under the screens above it, and an app made or stopped there may have been saved.
 - `OpenApp` and `NewApp` carry a `visit`, like the form keys, so a screen that is still closing is never reused. A made app's `OpenApp` takes the place of `NewApp` on the back stack, so Back goes to the list. `ChangeApp` holds the `OpenApp` under it, and for a fix the page's errors themselves, since they have no ID or store to look them up by. So `PageError` is `@Serializable`, and `parsePageError` cuts each error's message and stack to 2,000 characters, because the back stack is saved state with a size limit. When a change is saved, a new `OpenApp` takes that one's place, so a new ViewModel reads the new version and the old page never runs again. Undo stays on the App screen: its ViewModel sets a new `Running` with the old version, and the screen keys the page on the app, so it builds a new one.
 - The New app screen's time comes from a `TimeSource` mark, read each second, not from counting ticks. Its token count is the characters so far over 4, because `LlmClient` gives real counts only at the end.
-- An imported app's ID comes from `AppId.random()`, like every other. `AppImporter` matches an earlier import by `AppInfo.sourceUrl`, which is `GitHubFolder.url`.
+- An imported app's ID comes from `AppId.random()`, like every other. `AppInstaller` matches an earlier import by `AppInfo.sourceUrl`, which is `GitHubFolder.url`.
 
 ## Manifest
 

@@ -26,7 +26,7 @@ class AppImporterTest {
     private var now = NOW
 
     private val importer =
-        AppImporter(store, OkHttpClient(), rawBase = server.url("/"), now = { now })
+        AppImporter(AppInstaller(store) { now }, OkHttpClient(), rawBase = server.url("/"))
 
     init {
         server.dispatcher =
@@ -211,14 +211,14 @@ class AppImporterTest {
 
     @Test
     fun import_aSpecMdOver100Kb_isTooBig() = runTest {
-        serve(SPEC_PATH, "a".repeat(AppImporter.MAX_SPEC_BYTES + 1))
+        serve(SPEC_PATH, "a".repeat(MAX_SPEC_BYTES + 1))
 
         assertFailed(ImportProblem.SPEC_TOO_BIG, importer.import(URL))
     }
 
     @Test
     fun import_aSpecMdOfExactly100Kb_isSaved() = runTest {
-        serve(SPEC_PATH, "a".repeat(AppImporter.MAX_SPEC_BYTES))
+        serve(SPEC_PATH, "a".repeat(MAX_SPEC_BYTES))
 
         assertEquals(true, importer.import(URL) is ImportResult.Imported)
     }
