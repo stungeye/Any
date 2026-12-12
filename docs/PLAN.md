@@ -1,6 +1,6 @@
 # Plan: Sync
 
-Status: Phase 2 awaiting review. Accepted 2026-12-12.
+Status: ACCEPTED 2026-12-12. All phases are done and OK'd. Closing the plan is next.
 
 ## Goal
 
@@ -70,7 +70,7 @@ Findings:
 - The core test made a check needed: an answer that holds the token is refused whole, so no app file or name can hold it.
 - The review found no leak of the token, and no way to crash. It found two ways a phone change could be overwritten, now fixed: a change half-saved (the mark is now written first), and one saved while a sync runs (each app is now looked up just before it is compared). Any still cannot see a change saved while that same app downloads, so the Sync dialog must block the rest of Any while it runs.
 - Accepted: GitHub can answer 403 for too many requests with nothing to say so, which then reads as a refused token. A symbolic link in the repo installs as its path text, as with Import.
-- Issue 62 needs a decision: an owner or repo name typed in another case makes second copies.
+- Issue 62, an owner or repo name typed in another case making second copies, was fixed after the review.
 - With no token, GitHub allows 60 calls an hour. A public repo with over about 25 new apps stops partway, and a later sync goes on from there.
 
 #### Checkpoint 2b: The Sync button
@@ -113,14 +113,10 @@ Findings:
 - 2026-12-12: checkpoint 2a built and reviewed. Issue 62 logged.
 - 2026-12-12: checkpoint 2b built and reviewed, all but the check with the human's private repo. Issues 63 and 64 logged.
 - 2026-12-12: the human's check with a private repo passed on the phone.
+- 2026-12-12: the human OK'd Phase 2 and chose to fix issue 62, now done.
 
 ## Handoff
 
-Phase 2 is built and waits for the human's OK. Sync works from the main screen, and is checked with a public and a private repo.
-
-Left to do, with the human:
-
-1. Issue 62 needs their decision: should Sync ignore the case of owner and repo names? If so, the rule for which app came from a folder is in `AppSync` (twice) and `AppInstaller`, so put it in one place first.
-2. Their OK for Phase 2. It is the last phase, so then follow step 7 of `docs/feature-forge.md`.
+Both phases are built and OK'd, and issue 62 is fixed. Follow step 7 of `docs/feature-forge.md`: tidy the docs, show the human what was cut, then archive this plan.
 
 Gotcha: key and secret files, Keystore aliases, and the name `github-token` must not change, or what is saved is lost (`docs/technical-details.md`, Persistence and backup).

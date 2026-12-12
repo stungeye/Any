@@ -190,6 +190,29 @@ class AppSyncTest {
         assertEquals(1, store.apps.size)
     }
 
+    // GitHub reads "Owner/Repo" and "owner/repo" as one repo.
+    @Test
+    fun anAppFromTheSameRepoInAnotherCase_isTheSameApp() = runTest {
+        sync.sync()
+        val app = store.apps.values.single()
+        val otherCase = "https://github.com/Owner/Repo/tree/main/apps/tally"
+        store.save(app.copy(info = app.info.copy(sourceUrl = otherCase)))
+
+        assertEquals(SyncResult(), sync.sync())
+
+        gitHub.files["apps/tally/app.html"] = "<main>New</main>"
+        assertEquals(SyncResult(updated = listOf("Tally")), sync.sync())
+        assertEquals(app.info.id, store.apps.keys.single())
+    }
+
+    @Test
+    fun anAppFromTheSameRepoInAnotherCase_isCounted_whenRemovedFromTheRepo() = runTest {
+        val otherCase = "https://github.com/Owner/Repo/tree/main/apps/old"
+        store.save(testApp(name = "Old", sourceUrl = otherCase))
+
+        assertEquals(SyncResult(installed = listOf("Tally"), gone = 1), sync.sync())
+    }
+
     @Test
     fun anAppChangedOnThePhoneAndInTheRepo_isSkipped_andNotDownloaded() = runTest {
         sync.sync()

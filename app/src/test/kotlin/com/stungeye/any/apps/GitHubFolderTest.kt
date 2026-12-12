@@ -2,7 +2,9 @@ package com.stungeye.any.apps
 
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class GitHubFolderTest {
@@ -103,6 +105,30 @@ class GitHubFolderTest {
             expected,
             GitHubFolder.parse("https://www.github.com/owner/repo/tree/main/my%20apps?x#y")?.url,
         )
+    }
+
+    // GitHub ignores case in the names of owners and repos, but not of branches and folders.
+    @Test
+    fun isAt_ignoresCase_inTheOwnerAndRepoOnly() {
+        val folder = GitHubFolder("owner", "repo", "main", listOf("tally"))
+
+        assertTrue(folder.isAt("https://github.com/owner/repo/tree/main/tally"))
+        assertTrue(folder.isAt("https://github.com/Owner/REPO/tree/main/tally"))
+        assertFalse(folder.isAt("https://github.com/owner/repo/tree/Main/tally"))
+        assertFalse(folder.isAt("https://github.com/owner/repo/tree/main/Tally"))
+        assertFalse(folder.isAt("https://github.com/owner/repo2/tree/main/tally"))
+        assertFalse(folder.isAt(null))
+    }
+
+    @Test
+    fun holds_ignoresCase_inTheOwnerAndRepoOnly() {
+        val folder = GitHubFolder("owner", "repo", "main", listOf("apps"))
+
+        assertTrue(folder.holds("https://github.com/Owner/REPO/tree/main/apps"))
+        assertTrue(folder.holds("https://github.com/Owner/REPO/tree/main/apps/tally"))
+        assertFalse(folder.holds("https://github.com/owner/repo/tree/main/Apps/tally"))
+        assertFalse(folder.holds("https://github.com/owner/repo/tree/main/apps-old/tally"))
+        assertFalse(folder.holds(null))
     }
 
     @Test

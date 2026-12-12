@@ -41,7 +41,7 @@ Isolation and network:
 Import:
 
 - The main screen's import button asks for the URL of a folder in a public GitHub repo, such as `https://github.com/owner/repo/tree/main/apps/tally`, and imports the app in it. Only branch names without `/` work. A bar shows while it imports; Cancel stops it.
-- Importing the same folder again updates that app and keeps its saved data, and keeps the old version for Undo last change (`generator.md`). The same folder written another way (without `https://`, with `www.` or a trailing `/`) counts as the same. A different folder makes a new app, even with the same name.
+- Importing the same folder again updates that app and keeps its saved data, and keeps the old version for Undo last change (`generator.md`). The same folder written another way (without `https://`, with `www.` or a trailing `/`, or with the owner or repo name in another case) counts as the same. A different folder makes a new app, even with the same name.
 - When it is done, the dialog closes and a message says "Imported *name*." or "Updated *name*."
 - An import fails with a plain message under the URL, and changes nothing, if the URL is not a GitHub folder, the folder or a file is not found or the repo is not public (GitHub answers the same for both), the phone is offline, GitHub answers with another error, `app.html` is over 1 MB, `app.json` does not parse or has no name, or `app.html` is a whole page rather than a fragment (it has `<!doctype` or an `<html>` tag).
 - If the folder has `spec.md`, it is imported too. One over 100 KB fails the import.
@@ -89,5 +89,6 @@ Any adds its own fields to its copy of `app.json`: the app's ID, created and upd
 - 2026-12-02: the base CSS is Pico's classless build plus a thin layer of Any's colours and app frame. Plain HTML looks right with no classes, which saves tokens. Tailwind needs a build step the phone does not have.
 - 2026-12-02: import from public repos only. Private repos need a stored token, which only Sync uses (`sync.md`).
 - 2026-12-02: the WebRTC gap is accepted for now, because the only full fix is a second APK with no `INTERNET` permission. Revisit before any public release.
-- 2026-12-03: an imported app is matched to an earlier import by its folder URL, written one way. GitHub's own names (owner, repo, branch, path) are kept as typed, so a change of case makes a new app.
+- 2026-12-03: an imported app is matched to an earlier import by its folder URL, written one way. Upper and lower case count in the branch and path, as they do on GitHub.
 - 2026-12-05: the error bar keeps up to 20 errors since it was last dismissed, each with its full stack, and counts the rest, so Fix can send them all. Details still shows the first, which is usually the cause. This replaces the 2026-12-03 decision to keep only the first.
+- 2026-12-12: upper and lower case do not count in the owner and repo names, because GitHub ignores case there. Otherwise one capital letter in the shared repo's URL would make Sync install every app again.

@@ -11,21 +11,25 @@ data class GitHubFolder(
     val branch: String,
     val path: List<String>,
 ) {
-    /** The folder's URL, written one way, so the same folder always gives the same text. */
+    /** The folder's URL, written one way, with the owner and repo in the case they were typed. */
     val url: String
-        get() =
-            HttpUrl.Builder()
-                .scheme("https")
-                .host("github.com")
-                .addPathSegments(listOf(owner, repo, "tree", branch) + path)
-                .build()
-                .toString()
+        get() = gitHubUrl(listOf(owner, repo, "tree", branch) + path)
 
     /** True if [url], written as [GitHubFolder.url] is, is this folder's. */
-    fun isAt(url: String?): Boolean = url == this.url
+    fun isAt(url: String?): Boolean = url?.inOurCase() == this.url
 
     /** True if [url] is this folder's, or that of a folder inside it. */
-    fun holds(url: String?): Boolean = isAt(url) || url?.startsWith("${this.url}/") == true
+    fun holds(url: String?): Boolean =
+        isAt(url) || url?.inOurCase()?.startsWith("${this.url}/") == true
+
+    /**
+     * GitHub ignores case in the names of owners and repos, so a URL in this folder's repo gets
+     * them as this folder has them. Case matters in the rest, the branch and path.
+     */
+    private fun String.inOurCase(): String {
+        val repoUrl = gitHubUrl(listOf(owner, repo)) + "/"
+        return if (startsWith(repoUrl, ignoreCase = true)) repoUrl + drop(repoUrl.length) else this
+    }
 
     /** The URL of the file [name] in this folder, as GitHub serves its raw content. */
     fun fileUrl(name: String, rawBase: HttpUrl = RAW_BASE): HttpUrl =
@@ -52,6 +56,14 @@ data class GitHubFolder(
         }
     }
 }
+
+private fun gitHubUrl(segments: List<String>): String =
+    HttpUrl.Builder()
+        .scheme("https")
+        .host("github.com")
+        .addPathSegments(segments)
+        .build()
+        .toString()
 
 private fun HttpUrl.Builder.addPathSegments(segments: List<String>) = apply {
     segments.forEach { addPathSegment(it) }

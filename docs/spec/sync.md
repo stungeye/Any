@@ -22,7 +22,7 @@ What happens to each app:
 
 - A new app in the repo is installed.
 - An app whose files changed in the repo is updated. It keeps its saved data, model, and hosts, and the old version for Undo last change (`generator.md`). Only apps that changed are downloaded.
-- Apps are matched by folder URL, as Import does, so an app imported from the shared repo is the same app.
+- Apps are matched by folder URL, as Import does (`runtime.md`), so an app imported from the shared repo is the same app.
 - An app changed on the phone (Change app or Fix) and also in the repo is skipped. One changed only on the phone is left alone, and the result does not mention it. Undoing the phone change lets it update again.
 - An app imported by a version of Any without Sync has no record of what was imported, so it counts as changed on the phone. Importing it again makes the record. Import reads only public repos, so in a private one such an app stays skipped, unless it is deleted and synced again.
 - Undoing a repo update does not count as a phone change. The next sync updates the app again.

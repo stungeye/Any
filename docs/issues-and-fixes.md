@@ -38,15 +38,6 @@ Status: OPEN. Identified: 2026-12-12. Effort: Small.
 - Possible direction: copy the comment and the field checks from `ui/sharedrepo/`.
 - Acceptance: the comment is right, and the test fails if a field is on while busy.
 
-## Issue 62: An owner or repo name in another case makes Sync install every app again (Low)
-
-Status: NEEDS DECISION. Identified: 2026-12-12. Effort: Small.
-
-- Files: `apps/AppSync.kt`, `apps/AppInstaller.kt`, `apps/GitHubFolder.kt`
-- GitHub ignores case in owner and repo names, but Any keeps them as typed. Say Tally was imported from `github.com/Owner/repo/...`, and the shared repo is set as `github.com/owner/repo/...`. Sync installs a second Tally with no saved data, and the first never updates again. `runtime.md` (2026-12-03) accepts this for Import, one app at a time. Sync does it to every app at once.
-- Possible direction: compare the owner and repo without case when matching an app to its folder. Branches and paths do differ by case.
-- Acceptance: a JVM test that Sync updates an app whose `sourceUrl` has the owner in another case, or the human decides to keep it.
-
 ## Issue 63: Import or Delete tapped while another screen opens waits behind it (Low)
 
 Status: OPEN. Identified: 2026-12-12. Effort: Small.
