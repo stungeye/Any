@@ -31,7 +31,7 @@ Each step is one plan, built in this order.
 2. **App runtime** (done): store apps, import them from GitHub, and run each in a WebView, in its own origin, with no network.
 3. **Bridge** (done): let apps call LLMs and the network through Any, with the user's approval, including the owner's home services (`bridge.md`).
 4. **Generator** (done): turn a description into an app, then change it, fix its errors, and undo a change (`generator.md`).
-5. **Sync:** install apps that Claude Code pushes to a shared repo (`sync.md`).
+5. **Sync** (done): install apps that Claude Code pushes to a shared repo (`sync.md`).
 6. **Save to repo:** send apps made or changed on the phone back to the shared repo.
 
 ## Features

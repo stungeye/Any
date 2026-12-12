@@ -71,7 +71,7 @@ Status: NO FIX PLANNED. Identified: 2026-12-05. Decided: 2026-12-05.
 
 - Files: `ui/main/MainViewModel.kt`, `apps/AppInstaller.kt`, `apps/FileAppStore.kt`
 - `confirmDelete` hides the app and wipes its data (up to 10 s) before deleting its folder. An import of the same folder in that window finds the app, saves into its folder, and reports an update. Then the delete removes it.
-- Decision: accept it. It takes re-importing an app within seconds of deleting it, and importing again fixes it. Reopen if Sync installs apps in the background, where this could happen without the user. Checked 2026-12-12: it does not, and a sync waits for deletes to end. The fix then: block import while a delete runs, or treat an app being deleted as not there, and have `FileAppStore.save` take the lock `delete` takes.
+- Decision: accept it. It takes re-importing an app within seconds of deleting it, and importing again fixes it. A sync waits for deletes to end, so only Import can do it. Reopen if apps are ever installed in the background, where this could happen without the user. The fix then: block import while a delete runs, or treat an app being deleted as not there, and have `FileAppStore.save` take the lock `delete` takes.
 
 ## Issue 33: A failed update can leave the new HTML with the old `app.json`
 
@@ -79,7 +79,7 @@ Status: NO FIX PLANNED. Identified: 2026-12-05. Decided: 2026-12-05.
 
 - Files: `apps/FileAppStore.kt` (`save`)
 - `save` replaces `app.html`, then `app.json`. If the second write fails on an update, the app runs the new HTML under the old name. The spec says a failed import changes nothing.
-- Decision: accept it. It needs the disk to fail between two writes, and importing again fixes it. Reopen if apps gain more files, or the store holds data a partial write could lose. Checked 2026-12-12: the store now holds the mark of a phone change, which Sync relies on. It is written first, so a partial write cannot lose it. The fix then: write both temp files, then move both.
+- Decision: accept it. It needs the disk to fail between two writes, and importing again fixes it. Reopen if apps gain more files, or the store holds data a partial write could lose. The mark of a phone change, which Sync relies on, is written first, so a partial write cannot lose it. The fix then: write both temp files, then move both.
 
 ## Issue 34: A sample copy that fails partway makes duplicate samples on the next launch
 
@@ -95,7 +95,7 @@ Status: NO FIX PLANNED. Identified: 2026-12-05. Decided: 2026-12-05.
 
 - Files: `apps/FileAppStore.kt` (`readInfo`)
 - `readInfo` catches `IOException` and `SerializationException`. A `created` that cannot parse may throw a plain `IllegalArgumentException`, which would crash the list on every launch. Unconfirmed.
-- Decision: accept it. Any writes these files itself, so it takes a hand edit of app storage. Reopen if anything other than Any writes them. Checked 2026-12-12: Sync does not. It takes only the name, description, and format version from the repo's `app.json`, and Any still writes the dates. The fix then: catch `IllegalArgumentException`, the parent of `SerializationException`.
+- Decision: accept it. Any writes these files itself, so it takes a hand edit of app storage. Sync and Import take only the name, description, and format version from the repo's `app.json`, so Any still writes the dates. Reopen if anything other than Any writes them. The fix then: catch `IllegalArgumentException`, the parent of `SerializationException`.
 
 ## Issue 37: Two equal dialogs in a row can share state
 
