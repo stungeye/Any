@@ -34,6 +34,27 @@
     <string name="import_whole_page">app.html is a whole page. It must be only what goes inside &lt;body&gt;.</string>
     <string name="import_not_saved">The app could not be saved.</string>
 
+    <string name="main_sync">Sync</string>
+    <string name="sync_running">Syncing</string>
+    <string name="sync_up_to_date">Everything is up to date.</string>
+    <string name="sync_installed">Installed</string>
+    <string name="sync_updated">Updated</string>
+    <string name="sync_skipped">Skipped</string>
+    <string name="sync_skipped_explanation">Changed on this phone as well as in the repo, so Sync left them alone. An app imported by an older version of Any counts as changed. If its repo is public, import it again to let Sync update it.</string>
+    <string name="sync_failed">Failed</string>
+    <string name="sync_failed_app">%1$s: %2$s</string>
+    <string name="sync_html_missing">app.html is missing.</string>
+    <plurals name="sync_gone">
+        <item quantity="one">%d app is no longer in the repo. It stays on this phone.</item>
+        <item quantity="other">%d apps are no longer in the repo. They stay on this phone.</item>
+    </plurals>
+    <string name="sync_no_repo">Set a shared repo in Settings first.</string>
+    <string name="sync_token_refused">GitHub did not accept the token. It may have expired, or may not have Contents access to the repo. Check it in Settings.</string>
+    <string name="sync_not_found">The shared repo or its branch was not found. Check the URL in Settings. A private repo also needs a token that can read it.</string>
+    <string name="sync_no_apps">The shared folder holds no apps. Check the URL in Settings. Each app is a folder with an app.json.</string>
+    <string name="sync_too_many_files">The shared repo has too many files for GitHub to list.</string>
+    <string name="sync_github_error">GitHub did not answer as expected. Try again later.</string>
+
     <string name="generate_title">New app</string>
     <string name="generate_description">Describe the app</string>
     <string name="generate_description_hint">For example: a tea timer that chimes when the tea is ready.</string>

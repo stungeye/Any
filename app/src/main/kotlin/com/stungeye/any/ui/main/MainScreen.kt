@@ -42,6 +42,7 @@ import com.stungeye.any.ui.theme.AnyTheme
 @Composable
 fun MainRoute(
     viewModel: MainViewModel,
+    onSync: () -> Unit,
     onOpenSettings: () -> Unit,
     onNewApp: () -> Unit,
     onOpenApp: (AppId) -> Unit,
@@ -62,6 +63,8 @@ fun MainRoute(
         onImport = viewModel::import,
         onCancelImport = viewModel::cancelImport,
         onImportedShown = viewModel::importedShown,
+        onSync = onSync,
+        onCloseSync = viewModel::closeSync,
         modifier = modifier,
     )
 }
@@ -79,6 +82,8 @@ fun MainScreen(
     onImport: (String) -> Unit,
     onCancelImport: () -> Unit,
     onImportedShown: () -> Unit,
+    onSync: () -> Unit,
+    onCloseSync: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
@@ -104,7 +109,11 @@ fun MainScreen(
             }
         },
         topBar = {
-            MainTopBar(onOpenImport = onOpenImport, onOpenSettings = onOpenSettings)
+            MainTopBar(
+                onSync = onSync,
+                onOpenImport = onOpenImport,
+                onOpenSettings = onOpenSettings,
+            )
         },
     ) { innerPadding ->
         when (state) {
@@ -127,6 +136,7 @@ fun MainScreen(
                 state.importForm?.let { form ->
                     ImportDialog(form = form, onImport = onImport, onCancel = onCancelImport)
                 }
+                state.sync?.let { SyncDialog(sync = it, onClose = onCloseSync) }
             }
         }
     }
@@ -135,6 +145,7 @@ fun MainScreen(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun MainTopBar(
+    onSync: () -> Unit,
     onOpenImport: () -> Unit,
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
@@ -143,6 +154,9 @@ private fun MainTopBar(
         modifier = modifier,
         title = { Text(stringResource(R.string.app_name)) },
         actions = {
+            IconButton(onClick = onSync) {
+                Icon(painterResource(R.drawable.ic_sync), stringResource(R.string.main_sync))
+            }
             IconButton(onClick = onOpenImport) {
                 Icon(
                     painterResource(R.drawable.ic_import),
@@ -224,7 +238,7 @@ private fun RowMenu(appName: String, onDelete: () -> Unit, modifier: Modifier = 
 
 @Composable
 private fun PreviewScreen(state: MainUiState) {
-    AnyTheme { MainScreen(state, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}) }
+    AnyTheme { MainScreen(state, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}) }
 }
 
 @Preview(name = "Light", showSystemUi = true)

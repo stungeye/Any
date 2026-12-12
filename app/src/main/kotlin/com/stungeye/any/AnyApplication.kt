@@ -5,9 +5,11 @@ import com.stungeye.any.apps.AppGrantsStore
 import com.stungeye.any.apps.AppImporter
 import com.stungeye.any.apps.AppInstaller
 import com.stungeye.any.apps.AppStore
+import com.stungeye.any.apps.AppSync
 import com.stungeye.any.apps.AssetReader
 import com.stungeye.any.apps.FileAppStore
 import com.stungeye.any.apps.FileSharedRepo
+import com.stungeye.any.apps.GitHubRepo
 import com.stungeye.any.apps.SampleApps
 import com.stungeye.any.apps.SharedRepo
 import com.stungeye.any.generator.Generator
@@ -43,11 +45,15 @@ class AnyApplication : Application() {
         )
     }
 
-    val appImporter: AppImporter by lazy { AppImporter(AppInstaller(apps), OkHttpClient()) }
+    private val appInstaller by lazy { AppInstaller(apps) }
+
+    val appImporter: AppImporter by lazy { AppImporter(appInstaller, OkHttpClient()) }
 
     val sharedRepo: SharedRepo by lazy {
         FileSharedRepo(File(filesDir, "shared-repo.txt"), llm.secrets)
     }
+
+    val appSync: AppSync by lazy { AppSync(sharedRepo, GitHubRepo(), apps, appInstaller) }
 
     val generator: Generator by lazy { Generator(llm.client, apps, assetReader) }
 

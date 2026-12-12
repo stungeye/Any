@@ -14,6 +14,7 @@ import com.stungeye.any.apps.AppStore
 import com.stungeye.any.apps.AssetReader
 import com.stungeye.any.apps.ImportResult
 import com.stungeye.any.apps.SharedRepo
+import com.stungeye.any.apps.SyncResult
 import com.stungeye.any.generator.Generator
 import com.stungeye.any.runtime.FetchClient
 import com.stungeye.any.runtime.NetworkLock
@@ -45,6 +46,7 @@ fun MainNavigation(
     copySamples: suspend () -> Unit,
     wipeAppData: suspend (AppId) -> Unit,
     importApp: suspend (String) -> ImportResult,
+    syncApps: suspend () -> SyncResult,
     fetchClient: FetchClient,
     networkLock: NetworkLock,
     assets: AssetReader,
@@ -65,12 +67,21 @@ fun MainNavigation(
         entryProvider =
             entryProvider {
                 entry<Main> {
+                    val viewModel = viewModel {
+                        MainViewModel(apps, copySamples, wipeAppData, importApp, syncApps)
+                    }
+                    // No other screen may be open while a sync runs, so none can change an app
+                    // then. Checked at each tap, because the Sync dialog and the next screen both
+                    // take a moment to show.
+                    val open = { to: NavKey ->
+                        if (!viewModel.isSyncing) backStack.open(from = Main, to = to)
+                    }
                     MainRoute(
-                        viewModel =
-                            viewModel { MainViewModel(apps, copySamples, wipeAppData, importApp) },
-                        onOpenSettings = { backStack.open(from = Main, to = Settings) },
-                        onNewApp = { backStack.open(from = Main, to = NewApp.create()) },
-                        onOpenApp = { backStack.open(from = Main, to = OpenApp.of(it)) },
+                        viewModel = viewModel,
+                        onSync = { if (backStack.lastOrNull() == Main) viewModel.sync() },
+                        onOpenSettings = { open(Settings) },
+                        onNewApp = { open(NewApp.create()) },
+                        onOpenApp = { open(OpenApp.of(it)) },
                     )
                 }
                 entry<OpenApp> { key ->

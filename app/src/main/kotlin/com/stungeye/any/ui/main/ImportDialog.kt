@@ -70,7 +70,7 @@ fun ImportDialog(
 }
 
 @StringRes
-private fun importProblemText(problem: ImportProblem): Int =
+internal fun importProblemText(problem: ImportProblem): Int =
     when (problem) {
         ImportProblem.NOT_A_GITHUB_FOLDER -> R.string.import_not_a_github_folder
         ImportProblem.NOT_FOUND -> R.string.import_not_found

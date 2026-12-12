@@ -2,9 +2,11 @@ package com.stungeye.any
 
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -28,6 +30,7 @@ import com.stungeye.any.ui.theme.AnyTheme
 import com.stungeye.llm.LlmEvent
 import com.stungeye.llm.StopReason
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -42,6 +45,7 @@ class MainNavigationTest {
 
     private val llm = FakeLlm()
     private val apps = FakeAppStore()
+    private var syncs = 0
 
     // Leaving would cancel the save, and Settings could show the key as it was before.
     @Test
@@ -165,6 +169,68 @@ class MainNavigationTest {
         composeTestRule.onNodeWithContentDescription("More options").assertIsDisplayed()
     }
 
+    @Test
+    fun sync_showsTheDialog_andCancelClosesIt() {
+        showNavigation()
+
+        composeTestRule.onNodeWithContentDescription("Sync").performClick()
+        composeTestRule.onNodeWithContentDescription("Syncing").assertIsDisplayed()
+        assertEquals(1, syncs)
+
+        composeTestRule.onNodeWithText("Cancel").performClick()
+        composeTestRule.onNodeWithContentDescription("Syncing").assertDoesNotExist()
+    }
+
+    // Core rule: Sync never overwrites a phone change. It cannot see one saved while that app
+    // downloads, so no other screen may open while a sync runs. The dialog takes a moment to show.
+    @Test
+    fun sync_thenATapBeforeTheDialogShows_opensNoOtherScreen() {
+        runBlocking { apps.save(testApp(name = "Tally")) }
+        showNavigation()
+        composeTestRule.waitForIdle()
+        composeTestRule.mainClock.autoAdvance = false
+
+        tapNow(hasContentDescription("Sync"))
+        tapNow(hasText("Tally") and hasClickAction())
+        tapNow(hasContentDescription("New app"))
+        tapNow(hasContentDescription("Settings"))
+        finishTransitions()
+
+        assertEquals(1, syncs)
+        composeTestRule.onNodeWithContentDescription("Syncing").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Any").assertIsDisplayed()
+    }
+
+    // The main screen is still there for a moment, under the one that is opening.
+    @Test
+    fun sync_whileAnotherScreenOpens_doesNotStart() {
+        showNavigation()
+        composeTestRule.waitForIdle()
+        composeTestRule.mainClock.autoAdvance = false
+
+        tapNow(hasContentDescription("Settings"))
+        tapNow(hasContentDescription("Sync"))
+        composeTestRule.mainClock.advanceTimeUntil(5_000) {
+            composeTestRule.onAllNodes(hasText("Add provider")).fetchSemanticsNodes().isNotEmpty()
+        }
+        tapNow(hasContentDescription("Sync"))
+        finishTransitions()
+
+        assertEquals(0, syncs)
+        composeTestRule.onNodeWithText("Add provider").assertExists()
+    }
+
+    /** As TalkBack does, so it works with the clock stopped. */
+    private fun tapNow(button: SemanticsMatcher) {
+        composeTestRule.onNode(button).performSemanticsAction(SemanticsActions.OnClick)
+    }
+
+    private fun finishTransitions() {
+        composeTestRule.mainClock.advanceTimeBy(2_000)
+        composeTestRule.mainClock.autoAdvance = true
+        composeTestRule.waitForIdle()
+    }
+
     private fun showNavigation() {
         composeTestRule.setContent {
             AnyTheme {
@@ -177,6 +243,10 @@ class MainNavigationTest {
                     copySamples = {},
                     wipeAppData = {},
                     importApp = { error("Not expected") },
+                    syncApps = {
+                        syncs++
+                        awaitCancellation()
+                    },
                     fetchClient = { _, _ -> error("Not expected") },
                     networkLock = { true },
                     assets = { "" },

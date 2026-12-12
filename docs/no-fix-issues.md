@@ -71,7 +71,7 @@ Status: NO FIX PLANNED. Identified: 2026-12-05. Decided: 2026-12-05.
 
 - Files: `ui/main/MainViewModel.kt`, `apps/AppInstaller.kt`, `apps/FileAppStore.kt`
 - `confirmDelete` hides the app and wipes its data (up to 10 s) before deleting its folder. An import of the same folder in that window finds the app, saves into its folder, and reports an update. Then the delete removes it.
-- Decision: accept it. It takes re-importing an app within seconds of deleting it, and importing again fixes it. Reopen if Sync installs apps in the background, where this could happen without the user. The fix then: block import while a delete runs, or treat an app being deleted as not there, and have `FileAppStore.save` take the lock `delete` takes.
+- Decision: accept it. It takes re-importing an app within seconds of deleting it, and importing again fixes it. Reopen if Sync installs apps in the background, where this could happen without the user. Checked 2026-12-12: it does not, and a sync waits for deletes to end. The fix then: block import while a delete runs, or treat an app being deleted as not there, and have `FileAppStore.save` take the lock `delete` takes.
 
 ## Issue 33: A failed update can leave the new HTML with the old `app.json`
 

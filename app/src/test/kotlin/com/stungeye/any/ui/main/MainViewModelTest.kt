@@ -3,16 +3,20 @@ package com.stungeye.any.ui.main
 import com.stungeye.any.apps.AppId
 import com.stungeye.any.apps.ImportProblem
 import com.stungeye.any.apps.ImportResult
+import com.stungeye.any.apps.SyncProblem
+import com.stungeye.any.apps.SyncResult
 import com.stungeye.any.testing.FakeAppStore
 import com.stungeye.any.testing.MainDispatcherRule
 import com.stungeye.any.testing.testApp
 import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -28,7 +32,7 @@ class MainViewModelTest {
     fun state_beforeTheAppsAreListed_isLoading() = runTest {
         assertEquals(
             MainUiState.Loading,
-            MainViewModel(store, copySamples = {}, wipeAppData = {}, importApp = { error("") })
+            MainViewModel(store, {}, {}, importApp = { error("") }, syncApps = { error("") })
                 .state
                 .value,
         )
@@ -340,6 +344,292 @@ class MainViewModelTest {
         assertEquals(emptyList<AppItem>(), appsIn(viewModel))
     }
 
+    @Test
+    fun sync_whileRunning_showsProgress() = runTest {
+        val viewModel = loaded(syncApps = { awaitCancellation() })
+
+        viewModel.sync()
+        runCurrent()
+
+        assertEquals(SyncState.Running, contentOf(viewModel).sync)
+    }
+
+    @Test
+    fun sync_whenDone_showsTheResult_andListsTheNewApps() = runTest {
+        val result = SyncResult(installed = listOf("Tally"))
+        val viewModel =
+            loaded(
+                syncApps = {
+                    store.save(testApp(name = "Tally"))
+                    result
+                }
+            )
+
+        viewModel.sync()
+        runCurrent()
+
+        assertEquals(SyncState.Done(result), contentOf(viewModel).sync)
+        assertEquals(listOf("Tally"), appsIn(viewModel).map { it.name })
+    }
+
+    @Test
+    fun sync_withNoSharedRepo_saysSo() = runTest {
+        val result = SyncResult(stopped = SyncProblem.NO_REPO)
+        val viewModel = loaded(syncApps = { result })
+
+        viewModel.sync()
+        runCurrent()
+
+        assertEquals(SyncState.Done(result), contentOf(viewModel).sync)
+    }
+
+    @Test
+    fun sync_aSecondTimeWhileRunning_doesNothing() = runTest {
+        var calls = 0
+        val viewModel =
+            loaded(
+                syncApps = {
+                    calls++
+                    awaitCancellation()
+                }
+            )
+
+        viewModel.sync()
+        viewModel.sync()
+        runCurrent()
+
+        assertEquals(1, calls)
+    }
+
+    @Test
+    fun closeSync_whileRunning_stopsIt_andListsWhatWasSaved() = runTest {
+        val viewModel =
+            loaded(
+                syncApps = {
+                    store.save(testApp(name = "Tally"))
+                    awaitCancellation()
+                }
+            )
+        viewModel.sync()
+        runCurrent()
+
+        viewModel.closeSync()
+        runCurrent()
+
+        assertEquals(null, contentOf(viewModel).sync)
+        assertEquals(listOf("Tally"), appsIn(viewModel).map { it.name })
+    }
+
+    @Test
+    fun closeSync_whenDone_closesTheDialog_andItCanRunAgain() = runTest {
+        var calls = 0
+        val viewModel =
+            loaded(
+                syncApps = {
+                    calls++
+                    SyncResult()
+                }
+            )
+        viewModel.sync()
+        runCurrent()
+
+        viewModel.closeSync()
+        assertEquals(null, contentOf(viewModel).sync)
+        viewModel.sync()
+        runCurrent()
+
+        assertEquals(2, calls)
+        assertEquals(SyncState.Done(SyncResult()), contentOf(viewModel).sync)
+    }
+
+    // A cancelled sync may still be saving an app. Two at once could install the same app twice.
+    @Test
+    fun sync_afterACancel_waitsForTheFirstToStop() = runTest {
+        val saved = CompletableDeferred<Unit>()
+        var calls = 0
+        val viewModel =
+            loaded(
+                syncApps = {
+                    if (++calls == 1) withContext(NonCancellable) { saved.await() }
+                    SyncResult()
+                }
+            )
+        viewModel.sync()
+        runCurrent()
+        viewModel.closeSync()
+
+        viewModel.sync()
+        runCurrent()
+        assertEquals(1, calls)
+        assertEquals(SyncState.Running, contentOf(viewModel).sync)
+
+        saved.complete(Unit)
+        runCurrent()
+        assertEquals(2, calls)
+        assertEquals(SyncState.Done(SyncResult()), contentOf(viewModel).sync)
+    }
+
+    @Test
+    fun sync_afterTwoCancels_stillWaitsForTheFirstToStop() = runTest {
+        val saved = CompletableDeferred<Unit>()
+        var calls = 0
+        val viewModel =
+            loaded(
+                syncApps = {
+                    if (++calls == 1) withContext(NonCancellable) { saved.await() }
+                    SyncResult()
+                }
+            )
+        repeat(2) {
+            viewModel.sync()
+            runCurrent()
+            viewModel.closeSync()
+            runCurrent()
+            assertEquals(true, viewModel.isSyncing)
+        }
+
+        viewModel.sync()
+        runCurrent()
+
+        assertEquals(1, calls)
+        saved.complete(Unit)
+        runCurrent()
+        assertEquals(2, calls)
+    }
+
+    // Both could install the same app, so there would be two.
+    @Test
+    fun sync_afterACancelledImport_waitsForItToStop() = runTest {
+        val saved = CompletableDeferred<Unit>()
+        var syncs = 0
+        val viewModel =
+            loaded(
+                importApp = {
+                    withContext(NonCancellable) { saved.await() }
+                    imported(it)
+                },
+                syncApps = {
+                    syncs++
+                    SyncResult()
+                },
+            )
+        viewModel.openImport()
+        viewModel.import(URL)
+        runCurrent()
+        viewModel.cancelImport()
+
+        viewModel.sync()
+        runCurrent()
+        assertEquals(0, syncs)
+
+        saved.complete(Unit)
+        runCurrent()
+        assertEquals(1, syncs)
+    }
+
+    // Otherwise the late save would write the deleted app back.
+    @Test
+    fun confirmDelete_afterACancelledSync_waitsForItToStop() = runTest {
+        store.save(testApp(id = "a1"))
+        val saved = CompletableDeferred<Unit>()
+        val viewModel =
+            loaded(
+                syncApps = {
+                    withContext(NonCancellable) {
+                        saved.await()
+                        store.save(testApp(id = "a1"))
+                    }
+                    SyncResult()
+                }
+            )
+        viewModel.sync()
+        runCurrent()
+        viewModel.closeSync()
+
+        viewModel.askToDelete(AppId("a1"))
+        viewModel.confirmDelete()
+        runCurrent()
+        saved.complete(Unit)
+        runCurrent()
+
+        assertEquals(emptyList<AppId>(), store.apps.keys.toList())
+    }
+
+    @Test
+    fun isSyncing_afterACancel_staysTrueUntilTheSyncStops() = runTest {
+        val saved = CompletableDeferred<Unit>()
+        val viewModel =
+            loaded(
+                syncApps = {
+                    withContext(NonCancellable) { saved.await() }
+                    SyncResult()
+                }
+            )
+        viewModel.sync()
+        runCurrent()
+
+        viewModel.closeSync()
+        runCurrent()
+        assertEquals(true, viewModel.isSyncing)
+
+        saved.complete(Unit)
+        runCurrent()
+        assertEquals(false, viewModel.isSyncing)
+    }
+
+    // Until then the store still lists the app, so it would count as up to date, then be gone.
+    @Test
+    fun sync_whileAnAppIsBeingDeleted_waitsForTheDelete() = runTest {
+        store.save(testApp(id = "a1"))
+        val wipe = CompletableDeferred<Unit>()
+        var appsAtSync: Set<AppId>? = null
+        val viewModel =
+            loaded(
+                wipeAppData = { wipe.await() },
+                syncApps = {
+                    appsAtSync = store.apps.keys.toSet()
+                    SyncResult()
+                },
+            )
+        viewModel.askToDelete(AppId("a1"))
+        viewModel.confirmDelete()
+
+        viewModel.sync()
+        runCurrent()
+        assertEquals(null, appsAtSync)
+        assertEquals(SyncState.Running, contentOf(viewModel).sync)
+
+        wipe.complete(Unit)
+        runCurrent()
+        assertEquals(emptySet<AppId>(), appsAtSync)
+    }
+
+    // The dialog takes a moment to cover the screen, so a fast second tap can still get through.
+    @Test
+    fun whileTheSyncDialogIsOpen_noOtherDialogOpens() = runTest {
+        store.save(testApp(id = "a1"))
+        val viewModel = loaded(syncApps = { awaitCancellation() })
+        viewModel.sync()
+
+        viewModel.openImport()
+        viewModel.askToDelete(AppId("a1"))
+
+        assertEquals(null, contentOf(viewModel).importForm)
+        assertEquals(null, contentOf(viewModel).askingToDelete)
+        assertEquals(SyncState.Running, contentOf(viewModel).sync)
+    }
+
+    @Test
+    fun sync_whileAnotherDialogIsOpen_doesNothing() = runTest {
+        val viewModel = loaded()
+        viewModel.openImport()
+
+        viewModel.sync()
+        runCurrent()
+
+        assertEquals(null, contentOf(viewModel).sync)
+    }
+
     // Such as an app made on the New app screen, which leaves this screen's ViewModel alive.
     @Test
     fun refresh_listsTheAppsSavedSinceTheLastList() = runTest {
@@ -356,7 +646,7 @@ class MainViewModelTest {
     fun refresh_beforeTheSamplesAreCopied_listsOnlyAfter() = runTest {
         val copied = CompletableDeferred<Unit>()
         val viewModel =
-            MainViewModel(store, { copied.await() }, wipeAppData = {}, importApp = { error("") })
+            MainViewModel(store, { copied.await() }, {}, { error("") }, syncApps = { error("") })
 
         viewModel.refresh()
         runCurrent()
@@ -372,7 +662,8 @@ class MainViewModelTest {
         copySamples: suspend () -> Unit = {},
         wipeAppData: suspend (AppId) -> Unit = {},
         importApp: suspend (String) -> ImportResult = { error("Not expected") },
-    ) = MainViewModel(store, copySamples, wipeAppData, importApp).also { runCurrent() }
+        syncApps: suspend () -> SyncResult = { error("Not expected") },
+    ) = MainViewModel(store, copySamples, wipeAppData, importApp, syncApps).also { runCurrent() }
 
     /** Saves an app named Tally, as an import would. */
     private suspend fun imported(url: String, isUpdate: Boolean = false): ImportResult {

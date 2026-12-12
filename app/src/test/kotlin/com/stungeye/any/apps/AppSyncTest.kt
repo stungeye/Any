@@ -9,6 +9,7 @@ import com.stungeye.any.testing.TEST_TOKEN
 import com.stungeye.any.testing.testApp
 import com.stungeye.llm.SavedModelId
 import java.io.IOException
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Duration.Companion.seconds
@@ -17,6 +18,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
@@ -75,6 +77,27 @@ class AppSyncTest {
             listOf("$TEST_REPO_URL/tally", "$TEST_REPO_URL/tools/timer"),
             store.apps.values.map { it.info.sourceUrl },
         )
+    }
+
+    // Two at once could both install the same app.
+    @Test
+    fun aSecondSync_waitsForTheFirstToEnd() = runBlocking {
+        val release = CountDownLatch(1)
+        gitHub.change = { _, answer ->
+            release.await(10, TimeUnit.SECONDS)
+            answer
+        }
+        val first = async(Dispatchers.IO) { sync.sync() }
+        withTimeout(10.seconds) { while (gitHub.requests.isEmpty()) delay(10) }
+
+        val second = async(Dispatchers.IO) { sync.sync() }
+        delay(500)
+        assertEquals(1, gitHub.requests.size)
+
+        release.countDown()
+        assertEquals(SyncResult(installed = listOf("Tally")), first.await())
+        assertEquals(SyncResult(), second.await())
+        assertEquals(1, store.apps.size)
     }
 
     @Test

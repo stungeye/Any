@@ -5,13 +5,17 @@ import androidx.lifecycle.viewModelScope
 import com.stungeye.any.apps.AppId
 import com.stungeye.any.apps.AppStore
 import com.stungeye.any.apps.ImportResult
+import com.stungeye.any.apps.SyncResult
 import java.io.IOException
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 
 /**
@@ -23,15 +27,31 @@ class MainViewModel(
     copySamples: suspend () -> Unit,
     private val wipeAppData: suspend (AppId) -> Unit,
     private val importApp: suspend (String) -> ImportResult,
+    private val syncApps: suspend () -> SyncResult,
 ) : ViewModel() {
 
     private val mutableState = MutableStateFlow<MainUiState>(MainUiState.Loading)
     val state: StateFlow<MainUiState> = mutableState.asStateFlow()
 
+    /** True until the Sync dialog closes, and a cancelled sync has stopped saving. */
+    val isSyncing: Boolean
+        get() =
+            (state.value as? MainUiState.Content)?.sync != null || syncJobs.any { !it.isCompleted }
+
     /** Apps being deleted stay off the list, so they cannot be opened or deleted again. */
     private val deleting = mutableSetOf<AppId>()
 
+    /**
+     * Deletes, imports, and syncs that have not ended. A sync or a delete first waits for the
+     * earlier ones: a cancelled import or sync may still be saving an app, and the store still
+     * lists an app that is being deleted.
+     */
+    private var changes = emptyList<Job>()
+
     private var importJob: Job? = null
+
+    /** The last is the one the dialog shows. The others were cancelled, and may still be saving. */
+    private var syncJobs = emptyList<Job>()
 
     private val firstList: Job = viewModelScope.launch {
         try {
@@ -54,7 +74,7 @@ class MainViewModel(
     }
 
     fun askToDelete(id: AppId) {
-        updateContent { content ->
+        openDialog { content ->
             content.copy(askingToDelete = content.apps.firstOrNull { it.id == id })
         }
     }
@@ -67,7 +87,9 @@ class MainViewModel(
         val app = (state.value as? MainUiState.Content)?.askingToDelete ?: return
         deleting += app.id
         updateContent { it.copy(apps = it.apps - app, askingToDelete = null) }
-        viewModelScope.launch {
+        val earlier = changes
+        launchChange {
+            earlier.joinAll()
             // Data first: if Any stops halfway, the app is listed again, so it can be deleted
             // again.
             try {
@@ -84,13 +106,13 @@ class MainViewModel(
     }
 
     fun openImport() {
-        updateContent { it.copy(importForm = ImportForm()) }
+        openDialog { it.copy(importForm = ImportForm()) }
     }
 
     fun import(url: String) {
         if (importJob?.isActive == true) return
         updateContent { it.copy(importForm = ImportForm(inProgress = true)) }
-        importJob = viewModelScope.launch {
+        importJob = launchChange {
             when (val result = importApp(url)) {
                 is ImportResult.Imported -> {
                     updateContent {
@@ -125,6 +147,40 @@ class MainViewModel(
         updateContent { it.copy(imported = null) }
     }
 
+    fun sync() {
+        val content = state.value as? MainUiState.Content ?: return
+        if (content.hasDialogOpen) return
+        updateContent { it.copy(sync = SyncState.Running) }
+        val earlier = changes
+        val job = launchChange {
+            earlier.joinAll()
+            val result = syncApps()
+            // So a cancelled sync never opens the dialog again.
+            currentCoroutineContext().ensureActive()
+            showApps()
+            updateContent { it.copy(sync = SyncState.Done(result)) }
+        }
+        syncJobs = syncJobs.filterNot { it.isCompleted } + job
+    }
+
+    /** Closes the dialog, and stops the sync if it is still running. */
+    fun closeSync() {
+        updateContent { it.copy(sync = null) }
+        val job = syncJobs.lastOrNull()?.takeIf { it.isActive } ?: return
+        job.cancel()
+        // It may have saved some apps before it stopped.
+        viewModelScope.launch {
+            job.join()
+            showApps()
+        }
+    }
+
+    private fun launchChange(change: suspend () -> Unit): Job {
+        val job = viewModelScope.launch { change() }
+        changes = changes.filterNot { it.isCompleted } + job
+        return job
+    }
+
     private suspend fun showApps() {
         val items =
             apps
@@ -135,6 +191,11 @@ class MainViewModel(
         mutableState.update {
             (it as? MainUiState.Content)?.copy(apps = items) ?: MainUiState.Content(items)
         }
+    }
+
+    /** Does nothing if another is open. A fast second tap can come before the first one shows. */
+    private fun openDialog(open: (MainUiState.Content) -> MainUiState.Content) {
+        updateContent { if (it.hasDialogOpen) it else open(it) }
     }
 
     private fun updateContent(change: (MainUiState.Content) -> MainUiState.Content) {

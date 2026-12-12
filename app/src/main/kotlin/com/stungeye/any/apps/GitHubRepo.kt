@@ -1,14 +1,13 @@
 package com.stungeye.any.apps
 
 import java.io.IOException
-import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.Dispatchers
+import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.suspendCancellableCoroutine
-import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import okhttp3.Call
+import okhttp3.Callback
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
@@ -44,7 +43,6 @@ data class RepoFile(val path: List<String>, val hash: String)
 class GitHubRepo(
     http: OkHttpClient = OkHttpClient(),
     private val apiBase: HttpUrl = API_BASE,
-    private val dispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
     private val http = http.newBuilder().followRedirects(false).followSslRedirects(false).build()
 
@@ -99,25 +97,34 @@ class GitHubRepo(
         val request = Request.Builder().url(url).header("Accept", accept)
         if (token != null) request.header("Authorization", "Bearer ${token.value}")
         val call = http.newCall(request.build())
-        val answer =
-            withContext(dispatcher) {
-                // The call blocks this thread. Cancelling ends it at once.
-                suspendCancellableCoroutine { continuation ->
-                    continuation.invokeOnCancellation { call.cancel() }
-                    continuation.resumeWith(runCatching { read(call, maxBytes, token) })
-                }
-            }
-        return answer.takeIf { it.size <= maxBytes }
+        return answer(call, maxBytes, token).takeIf { it.size <= maxBytes }
     }
 
+    /** Runs on OkHttp's threads, so cancelling never waits, not even for a name lookup. */
+    private suspend fun answer(call: Call, maxBytes: Int, token: GitHubToken?): ByteArray =
+        suspendCancellableCoroutine { continuation ->
+            continuation.invokeOnCancellation { call.cancel() }
+            call.enqueue(
+                object : Callback {
+                    override fun onResponse(call: Call, response: Response) {
+                        continuation.resumeWith(
+                            runCatching { response.use { read(it, maxBytes, token) } }
+                        )
+                    }
+
+                    override fun onFailure(call: Call, e: IOException) {
+                        continuation.resumeWithException(SyncFailure(SyncProblem.OFFLINE))
+                    }
+                }
+            )
+        }
+
     /** At most one byte over [maxBytes], so a large answer is never held whole. */
-    private fun read(call: Call, maxBytes: Int, token: GitHubToken?): ByteArray {
+    private fun read(response: Response, maxBytes: Int, token: GitHubToken?): ByteArray {
+        problemIn(response, token)?.let { throw SyncFailure(it) }
         val bytes =
             try {
-                call.execute().use { response ->
-                    problemIn(response, token)?.let { throw SyncFailure(it) }
-                    response.body.byteStream().readNBytes(maxBytes + 1)
-                }
+                response.body.byteStream().readNBytes(maxBytes + 1)
             } catch (_: IOException) {
                 throw SyncFailure(SyncProblem.OFFLINE)
             }

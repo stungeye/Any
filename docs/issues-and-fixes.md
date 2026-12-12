@@ -2,7 +2,7 @@
 
 Open issues only. Each entry gives just enough context to fix it without repeating the investigation. Fix one with a mend brief from `docs/mind-meld.md`, or schedule it in a plan.
 
-Next issue number: 63. Numbers are never reused.
+Next issue number: 65. Numbers are never reused.
 
 Statuses:
 
@@ -46,3 +46,21 @@ Status: NEEDS DECISION. Identified: 2026-12-12. Effort: Small.
 - GitHub ignores case in owner and repo names, but Any keeps them as typed. Say Tally was imported from `github.com/Owner/repo/...`, and the shared repo is set as `github.com/owner/repo/...`. Sync installs a second Tally with no saved data, and the first never updates again. `runtime.md` (2026-12-03) accepts this for Import, one app at a time. Sync does it to every app at once.
 - Possible direction: compare the owner and repo without case when matching an app to its folder. Branches and paths do differ by case.
 - Acceptance: a JVM test that Sync updates an app whose `sourceUrl` has the owner in another case, or the human decides to keep it.
+
+## Issue 63: Import or Delete tapped while another screen opens waits behind it (Low)
+
+Status: OPEN. Identified: 2026-12-12. Effort: Small.
+
+- Files: `Navigation.kt`, `ui/main/MainScreen.kt`
+- The main screen can still be tapped for a moment while another screen opens. Tap Settings, then Import before Settings has covered it: the import dialog is open when you come back. A row's Delete does the same. Nothing is lost, because both dialogs still wait for an answer.
+- Possible direction: check that the main screen is on top, as Sync does in `Navigation.kt`.
+- Acceptance: a test like `sync_whileAnotherScreenOpens_doesNotStart` for both.
+
+## Issue 64: A device test rerun after an emulator crash starts with the last run's apps (Low)
+
+Status: OPEN. Identified: 2026-12-12. Effort: Small.
+
+- Files: `tools/device.ps1`
+- If the test emulator dies during a run, `test` cold-boots it and runs the tests once more. The debug build and its data are still there, so an app a test had not deleted yet is listed twice. Seen once: `AppOriginTest` failed in the rerun because it found two "Origin A" rows. The next full run, on a clean device, is the one to trust.
+- Possible direction: uninstall `com.stungeye.any.debug` and its test package before the rerun.
+- Acceptance: kill the test emulator during a run, and the rerun starts with no debug build installed.

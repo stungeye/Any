@@ -4,8 +4,11 @@ import com.stungeye.any.testing.FakeGitHub
 import com.stungeye.any.testing.TEST_REPO
 import com.stungeye.any.testing.TEST_TOKEN
 import java.io.IOException
+import java.net.UnknownHostException
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
@@ -15,6 +18,8 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
+import mockwebserver3.SocketEffect
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.junit.After
@@ -192,10 +197,61 @@ class GitHubRepoTest {
         gitHub.change = { _, answer ->
             answer.newBuilder().headersDelay(8, TimeUnit.SECONDS).build()
         }
+        val http = OkHttpClient()
+        val repo = GitHubRepo(http, gitHub.server.url("/"))
         val listing = async(Dispatchers.Default) { repo.listFiles(TEST_REPO, token = null) }
         while (gitHub.requests.isEmpty()) delay(10)
 
+        withTimeout(4.seconds) {
+            listing.cancelAndJoin()
+            while (http.dispatcher.runningCallsCount() > 0) delay(10)
+        }
+    }
+
+    @Test
+    fun anAnswerCutOffPartway_isOffline() = runTest {
+        gitHub.change = { _, answer ->
+            answer.newBuilder().onResponseBody(SocketEffect.ShutdownConnection).build()
+        }
+
+        assertStops(SyncProblem.OFFLINE, onlyList = true)
+    }
+
+    @Test
+    fun everyAnswer_isClosed_evenOneOverItsLimit() = runBlocking {
+        val http = OkHttpClient()
+        val repo = GitHubRepo(http, gitHub.server.url("/"))
+        gitHub.files["apps/tally/app.html"] = "x".repeat(1_000_000)
+        val hash = gitHash("x".repeat(1_000_000).toByteArray())
+
+        assertNull(repo.readFile(TEST_REPO, hash, maxBytes = 10, token = null))
+
+        val pool = http.connectionPool
+        withTimeout(4.seconds) {
+            while (pool.connectionCount() != pool.idleConnectionCount()) delay(10)
+        }
+    }
+
+    // Such as on Wi-Fi with no working DNS. Nothing can stop a lookup, so it must not be waited
+    // for.
+    @Test
+    fun cancelling_doesNotWaitForANameLookup() = runBlocking {
+        val lookingUp = CompletableDeferred<Unit>()
+        val release = CountDownLatch(1)
+        val http =
+            OkHttpClient.Builder()
+                .dns {
+                    lookingUp.complete(Unit)
+                    release.await(8, TimeUnit.SECONDS)
+                    throw UnknownHostException()
+                }
+                .build()
+        val repo = GitHubRepo(http, "http://github.test/".toHttpUrl())
+        val listing = async(Dispatchers.Default) { repo.listFiles(TEST_REPO, token = null) }
+        lookingUp.await()
+
         withTimeout(4.seconds) { listing.cancelAndJoin() }
+        release.countDown()
     }
 
     // Core rule: the token goes only to GitHub

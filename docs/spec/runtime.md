@@ -13,7 +13,7 @@ The list:
 
 - The main screen lists apps sorted by name. Each row shows the name, with the description as a second line. "No apps yet" shows when there are none.
 - Six sample apps (a tally counter, a to-do list, a small grid game, and a chat, a weather app, and a home dashboard that use the bridge) are copied in on first launch. A deleted sample does not come back.
-- A Sync button installs and updates the apps in the shared repo (`sync.md`). *(planned)*
+- A Sync button installs and updates the apps in the shared repo (`sync.md`).
 - A New app button opens the generator, which writes an app from a description (`generator.md`).
 - Deleting an app, from its row's menu, asks first: "Delete *name*?", then "Its saved data is deleted too. The data cannot be restored." It deletes the app's saved data, then the app.
 

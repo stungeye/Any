@@ -83,6 +83,22 @@ class SharedRepoNavigationTest {
         assertEquals(SavedRepo(app.sharedRepo.read().folder, hasToken = true), restarted)
     }
 
+    @Test
+    fun sync_withNoSharedRepo_saysToSetOne() {
+        // Sync does nothing until the apps are listed.
+        composeTestRule.waitUntil(WAIT_MILLIS) {
+            composeTestRule
+                .onAllNodes(hasText("Tally") or hasText("No apps yet"))
+                .fetchSemanticsNodes()
+                .isNotEmpty()
+        }
+        composeTestRule.onNodeWithContentDescription("Sync").performClick()
+
+        waitFor("Set a shared repo in Settings first.")
+        composeTestRule.onNodeWithText("OK").performClick()
+        composeTestRule.onNodeWithText("Set a shared repo in Settings first.").assertDoesNotExist()
+    }
+
     private fun openSettings() {
         composeTestRule.onNodeWithContentDescription("Settings").performClick()
         waitFor("Providers")

@@ -2,6 +2,8 @@ package com.stungeye.any.apps
 
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /**
@@ -37,8 +39,14 @@ class AppSync(
     private val installer: AppInstaller,
     private val dispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
-    /** Cancelling stops it, and keeps the apps already saved. */
-    suspend fun sync(): SyncResult = withContext(dispatcher) { syncAll() }
+    /** Two at once could both install the same app. */
+    private val oneAtATime = Mutex()
+
+    /**
+     * Cancelling stops it, and keeps the apps already saved. Waits for any other sync to end, a
+     * cancelled one that is still saving included.
+     */
+    suspend fun sync(): SyncResult = oneAtATime.withLock { withContext(dispatcher) { syncAll() } }
 
     private suspend fun syncAll(): SyncResult {
         val shared = sharedRepo.read().folder ?: return SyncResult(stopped = SyncProblem.NO_REPO)

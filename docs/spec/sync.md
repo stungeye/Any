@@ -12,10 +12,11 @@ The shared repo and its token are set in Settings (`settings.md`).
 
 Running a sync:
 
-- Sync runs only when the user taps the Sync button on the main screen. *(planned)*
-- A dialog shows a bar and Cancel, then the result. Cancel stops the sync and keeps the apps already saved. *(planned)*
-- With no shared repo set, it says to set one in Settings. *(planned)*
-- The result names each app installed, updated, skipped, or failed. If nothing changed, it says everything is up to date. *(planned)*
+- Sync runs only when the user taps the Sync button on the main screen.
+- A dialog shows a bar and Cancel, then the result. Cancel stops the sync and keeps the apps already saved. A tap outside the dialog does nothing.
+- Nothing else in Any can be opened until the dialog closes, so no app is changed while a sync runs.
+- With no shared repo set, it says to set one in Settings.
+- The result names each app installed, updated, skipped, or failed. If nothing changed, it says everything is up to date. It says why an app was skipped.
 
 What happens to each app:
 
