@@ -1,6 +1,6 @@
 # Plan: Sync
 
-Status: Phase 1 awaiting review. Accepted 2026-12-12.
+Status: ACCEPTED 2026-12-12. Phase 2 is next.
 
 ## Goal
 
@@ -48,7 +48,6 @@ Core rules: tokens are stored encrypted. Proved by the device tests in the first
 Findings:
 
 - `SharedRepo.read()` says only whether there is a token. Phase 2 has to add a way to read it, as a `GitHubToken`, whose `toString` hides it.
-- The form accepts a token with an invisible character in it, as the provider form does. OkHttp throws on one in a header. See the `GitHubRepo` task.
 
 ### Phase 2: Sync
 
@@ -88,12 +87,13 @@ Core rules: apps never see the token, and it goes only to GitHub. Proved by the 
 - 2026-12-12: the human took every suggestion in round two. Checked the GitHub API. Phases written.
 - 2026-12-12: plan accepted. Two-way sync joined the roadmap as step 6.
 - 2026-12-12: Phase 1 built and reviewed. The review found no leak. Issues 60 and 61 logged.
+- 2026-12-12: the human OK'd Phase 1.
 
 ## Handoff
 
-Phase 1 is built and waits for the human's review. Settings has a Shared repo row and form. The folder is in `apps/SharedRepo.kt`, and the token in `:llm`'s new `Secrets` store. Nothing uses the token yet.
+Phase 1 is done and approved. Settings has a Shared repo row and form. The folder is in `apps/SharedRepo.kt`, and the token in `:llm`'s new `Secrets` store. Nothing uses the token yet.
 
-Next, once the human OKs it: checkpoint 2a. Read the Phase 1 findings first. The human needs a private test repo and a read-only token before the Phase 2 review.
+Next: checkpoint 2a. Read the Phase 1 findings first. The human needs a private test repo and a read-only token before the Phase 2 review.
 
 Gotchas:
 
