@@ -32,7 +32,8 @@ Each step is one plan, built in this order.
 3. **Bridge** (done): let apps call LLMs and the network through Any, with the user's approval, including the owner's home services (`bridge.md`).
 4. **Generator** (done): turn a description into an app, then change it, fix its errors, and undo a change (`generator.md`).
 5. **Sync** (done): install apps that Claude Code pushes to a shared repo (`sync.md`).
-6. **Save to repo:** send apps made or changed on the phone back to the shared repo.
+6. **Save to repo:** send apps made or changed on the phone back to the shared repo. Plan it with step 7, because with two repos, saving an app means choosing one.
+7. **More than one shared repo:** sync from a private repo and a public one, each with its own token or none.
 
 ## Features
 
